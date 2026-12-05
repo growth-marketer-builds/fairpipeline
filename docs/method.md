@@ -148,57 +148,81 @@ around it.
 
 **The number check.** Every number in a line is read with its unit (money, percent, points, days, months
 or a plain count), including numbers in words ("sixty-five percent", "ninety days", "two million"),
-shares ("half of", "a third", "a fifth", "a tenth", "one in four", "three out of four", "75 per cent"), multiples ("double", "twice", "2x", "three times",
-read as a ratio or as a rise of 100% and 200%) and "a dozen". A number written another way, such as a
-Roman numeral or a spelled-out decimal, is not read, so it is neither checked nor dropped. Each must match a number the page knows about the
+shares ("half of", "a third", "a fifth", "a tenth", "one in four", "three out of four", "3/4", "75 per cent",
+"75 pct"), multiples ("double", "twice", "2x", "three times", read as a ratio or as a rise of 100% and 200%),
+"a dozen", hundreds and decimals in words ("three hundred and twenty", "seventy-five point four percent") and
+"mil" for million. A Roman numeral is not read at all, so it is neither checked nor dropped. Each must match a number the page knows about the
 plan, and that number must be about the same thing the line talks about: both are read into topics (the
 chance, P10, win rate, deal size, days, leads, spend, reps and so on, plus channel names), and they must
 share one. A fact about one channel only counts when the line names that channel. So "Paid search wins
-60% of deals" cannot borrow the 60% chance of hitting the target. Money may be off by rounding (up to
-2.5%), percents and points by 1. Labels such as P10, Q3, FY27 and years are not counted as quoted numbers,
+60% of deals" cannot borrow the 60% chance of hitting the target. To count as the plan's number at all, money
+may be off by 1%, or by its rounding as written up to 2.5%; percents and points by 1; counts and days by 1%
+or half a unit.
+To keep the tick it must then round to the plan's number, or to the figure the page shows, at the precision
+it was written in (below). A trailing zero is rounding only for money ("$18,000", "$7M"): "100%" is not a
+rounded 75%, "70%" is not a rounded 73% and "320" is not a rounded 323. Your target binds without the word
+"target", since it is your own number ("a 75% chance of landing the $7.2M"). Labels such as P10, Q3, FY27 and years are not counted as quoted numbers,
 and counts of one to three are allowed without a source ("two reps", "three channels").
 
 **What takes the tick away.** The check reads numbers, not meaning, so it vouches for the number it marks
 and for nothing else in the sentence. A line whose numbers all pass becomes an "Opinion" only when the
 checked number is quoted as a different kind of figure, or the line leans on something no number can check:
 
-- the figure is not the plan's: a sign ("-75%", "minus 75%", "negative 75%", money in brackets such as
-  "($6.4M)"), another currency before or after it ("£6.4M", "¥6.4M", "CHF 6.4M", "C$6.4M", "6.4M euros",
-  "8.2M GBP" in a dollar plan), points for a level ("climbs 75 points"), money that is a count ("6.4M
-  units", "6.4M qualified sales leads"), a number of days that counts something else ("90 calls to close",
-  "95 leads"), a near miss ("74%" or "75.4%" when the plan says 74.9%, "$6.43M" for $6.40M, "321" for 320:
-  the quote must round to the plan's number at the precision it was written in, and money may also round
-  the three figures the page shows), or the other side of a share in digits ("25%, so three years in four
-  you miss");
-- a word right before the number denies it: "not 75%", "nowhere near 75%", "never won 20%" ("do not read
-  75% as safe" denies a reading, not the number, and keeps the tick);
-- a word right before the number makes it a bound: "more than", "under", "at least", "up to", "higher
-  than", "north of", "capped at", "tops out at" ("adds up to 323" is a sum and keeps the tick);
+- the figure is not the plan's: a sign ("-75%", "- 75%", "minus 75%", "a loss of $6.4M", "75% negative",
+  "$8.2M in the red", or a figure in brackets after a verb such as "is (75%)" or "wins (323) deals"; a bracket
+  after a noun is an aside, so "Spend ($1.37M) is fixed" keeps the tick); a currency other than the plan's
+  (only the plan's own sign, or none, passes: "£6.4M", "¥6.4M", "₩6.4M", "HK$6.4M", "R$6.4M", "SEK 6.4M",
+  "Rs 6.4M", "$6.4M AUD", "6.4M euros" and "6.4M sterling" in a dollar plan do not); a bigger figure after it
+  ("323 billion", "323 thousand", "$18,000 billion"); points for a level ("climbs 75 points"); money with no
+  currency sign followed by anything but a money word, punctuation or a linking word ("6.4M impressions",
+  "6.4M of your best customers"; "6.4M in new customer bookings" keeps the tick); won deals followed by
+  anything but deals, wins, customers, logos or a linking word ("323 leads", "323 opportunities"); days not
+  said as days or weeks and followed by a noun ("95 hrs", "95 working days", "90 follow-ups"; "Content closes
+  in 60." keeps the tick); a win rate given as a share of something other than opportunities ("22% of its
+  leads", "22% of its clicks"); leads given per anything but a month ("320 leads per campaign"); a deal size
+  per seat or per year; a near miss ("74%" or "75.4%" when the plan says 74.9%, "$6.42M" for $6.40M,
+  "$18,050" for $18,000, "320" for 323: the quote must round to the plan's number, or to the figure the page
+  shows, at the precision it was written in); or the other side of a share in digits ("25%, so three years in
+  four you miss");
+- a word right before the number denies it: "not 75%", "isn't 75%", "cannot be 75%", "nothing like 75%",
+  "nowhere near 75%", "never won 20%" ("do not read 75% as safe", "do not mistake 75% for a sure thing" and "I
+  would never call 75% safe" deny a reading, not the number, and keep the tick). A number the line denies is
+  not one it quotes, so "not 100%; it is 75%" is checked on the 75%;
+- a word or sign touching the number makes it a bound: "more than", "under", "at least", "up to", "higher
+  than", "north of", "capped at", "tops out at", "a minimum of", "as much as", "upward of", ">75%", "75%+",
+  "75% or higher", "75%, tops", "75% in the best case" ("adds up to 323" is a sum and keeps the tick);
 - the number is written as a change or a gap when the check is of a level: "falls by 75%", "down 22%",
-  "the chance falls 62%", "sheds 57%", "an extra 115 days", "115 days early", "22% lower", "57% of what it
-  was", "75% of last year", "$8.2M below last year's", "$6.4M adrift of the target", "$1.37M over budget",
-  "75% at best", or as the size of a what-if ("a 62% budget cut") ("$8.2M or more" is how a P50 is read,
-  so it passes; "22% more or less" and "with the budget cut 62% of runs" keep the tick). "75% of the time", "22% of its pipeline" and "115
-  days against the 80 in the plan" are levels and keep the tick;
-- a win rate given as a share of leads: "Paid search wins 22% of its leads" (the plan's win rate is of
-  opportunities);
-- the number is given for another period, or per person: "75% per quarter", "323 deals a month", "323
-  deals before the first quarter is out", "Every month there is a 75% chance", "Your monthly spend is
-  $1.37M", "$18,000 a month" or "$18,000 over a whole year" for a deal size, "320 leads across the whole
-  year" (the plan's leads are per month), "$6.4M a rep", "Each rep has a 75% chance", "The average rep books
-  $8.23M". A period said of another number does not count: "75% on a monthly spend of $114K", "wins 323
-  deals on a monthly budget of $114K" and "Losing the best channel for a quarter gives a 58% chance" keep
-  the tick;
-- a number for the whole plan is pinned on one channel: the channel is the number's subject ("Events
-  alone has a 75% chance", "Outbound gives you a 75% chance"), or is named right after it behind "from",
-  "on", "if", "when" and the like ("$6.4M from Events", "75% if Partners stops"). A channel named elsewhere
-  in the sentence does not count: "Your 75% chance leans hardest on Events leads" and "The plan leans on
-  Events yet wins 323 deals" keep the tick;
+  "the chance falls 62%", "has increased 75%", "+75%", "grew $8.2M", "sheds 57%", "an extra 115 days", "an
+  added 115 days", "115 additional days", "115 days beyond the 80 planned", "115 days early", "22% lower",
+  "a 62% drop", "62% down", "57% of what it was", "75% of last year", "$8.2M below last year's", "$6.4M adrift
+  of the target", "$6.4M short", "a $6.4M hole", "$1.37M over budget", "75% at best", or as the size of a what-if ("a 62% budget cut") ("$8.2M or more" is how a P50 is read,
+  so it passes; "22% more or less", "75% or so", "I stand by 75%" and "with the budget cut 62% of runs" keep the
+  tick). "75% of the time", "22% of its pipeline", "115 days against the 80 in the plan" and "75% over the
+  plan's twelve months" are levels and keep the tick;
+- the number is given for another period, part of the period, or per person, in the words touching it: "75%
+  per quarter", "323 deals a month", "323 deals before the first quarter is out", "323 deals in Q1", "$1.37M
+  in January", "320 leads by March", "Every month there is a 75% chance", "Your monthly spend is $1.37M",
+  "$18,000 a month", "$18,000 per annum" or "$18,000 per seat" for a deal size, "320 leads across the whole
+  year" (the plan's leads are per month), "$6.4M a rep", "323 deals per channel", "for each of the 11 reps",
+  "Each rep has a 75% chance", "Reps each win 323 deals", "The average deal is $8.23M". A period said
+  anywhere else in the sentence is the AI's words and does not count: "Monthly leads give a 75% chance",
+  "Adding up each month gives 323 won deals", "75% chance of hitting the target in every single quarter" and
+  "Losing the best channel for a quarter gives a 58% chance" keep the tick;
+- a number for the whole plan is pinned on one channel: the channel is the number's subject, up to five
+  words before it ("Events alone has a 75% chance", "Events' P10 is $6.4M", "Outbound's share of the plan is
+  323 won deals"), or is named right after it behind "from", "on", "to", "if", "when" and the like, up to
+  four words on ("$6.4M from Events", "All 323 wins come from Events", "75% if Partners stops"). A channel
+  named elsewhere in the sentence does not count, and a sentence that names several channels is about the
+  plan: "Your 75% chance leans hardest on Events leads", "The plan leans on Events yet wins 323 deals" and
+  "Paid search, Events and Partners together give a 75% chance" keep the tick;
 - a count of one to three is about customers, clients, accounts, deals or partners and is not in the plan
   ("you lost 3 of your top 3 customers");
 - it leans on an amount with no number: "hundreds", "thousands", "most firms", "the majority", "nearly all",
   "several", "many", "a few" ("Most of the runs hit the target: 75% of them" puts a number on "most", so it
-  keeps the tick).
+  keeps the tick, and "how many" asks a question rather than claiming an amount).
+
+These are lists of the forms the check reads. A wording not on them can still keep the tick on a true number,
+which is why the tick covers the number alone and the words stay the AI's.
 
 The mark goes on the checked number written in digits where the line has one, at the place it was read,
 and never on the far side of a phrase like "one run in four" (which is read as 25% and as 75%). When the same

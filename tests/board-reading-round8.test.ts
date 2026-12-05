@@ -207,6 +207,9 @@ const CAUGHT = new Set([
   'Paid search brings 320 leads a fortnight.',
   'Paid search deals are worth $18,000 a month each.',
   'The plan wins 323 deals per rep.',
+  // Since the eleventh review: part of the period, and a per-rep count, said right after the number.
+  'The chance of hitting the target is 75% by June.',
+  'Paid search brings 320 leads per rep each month.',
 ]);
 /** Honest lines the AI is told not to write: a new sum, and a bad year that does not name P10. */
 const BY_DESIGN = new Set(['One year in ten you bring in $6.4M or less.', 'Events deals take 95 days to close, five days longer than Outbound.']);

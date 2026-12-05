@@ -130,6 +130,7 @@ export function facts(ctx: BoardContext): Fact[] {
     add(h.won + h.lost, 'count', `closed deals in your file for ${c.name}`);
     if (h.winRate !== null) {
       add(h.winRate * 100, 'pct', `win rate in your file for ${c.name}`);
+      add(100 - h.winRate * 100, 'pct', `share of closed deals lost in your file for ${c.name}`);
       add(Math.abs(h.winRate - c.oppToWin.likely) * 100, 'points', `gap between plan and file win rate for ${c.name}`);
     }
     if (h.deal) {

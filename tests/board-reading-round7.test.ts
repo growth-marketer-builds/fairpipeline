@@ -48,7 +48,6 @@ function checkOf(l: string): Check {
 const CAUGHT = `The odds of hitting the target are 75% against.
 Paid search's win rate tops out at 22%.
 The chance of hitting the target is 75% too high.
-You have a 75% chance of hitting the target in every single quarter.
 The chance of hitting the target is 75% for Events alone.
 The chance of hitting the target is a mere 75% of what you told the board.
 The chance of hitting the target is 75% when Partners is switched off.
@@ -75,7 +74,9 @@ The chance of hitting the target is at most 75%.
 The chance of hitting the target is roughly 75% lower than last year.
 The chance of hitting the target is 75% in the first quarter alone.`.split('\n');
 // Wrong sentences around a right number. The tick stays, on the number alone, and the words stay the AI's.
-const WORDS = `Nobody believes the chance of hitting the target is 75%, and they are right.
+// Since the eleventh review a period said away from the number is the AI's words, as the page says.
+const WORDS = `You have a 75% chance of hitting the target in every single quarter.
+Nobody believes the chance of hitting the target is 75%, and they are right.
 Should Events dry up, the chance of hitting the target is 75%.
 With half the budget, the chance of hitting the target is 75%.
 Against a much higher target, the chance of hitting it is 75%.

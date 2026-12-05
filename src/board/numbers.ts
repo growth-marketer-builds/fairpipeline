@@ -57,12 +57,26 @@ const CUR: Record<string, string> = {
 /** Labels that contain digits but are names, not quoted numbers: "P10", "Q3", "the 10th percentile". */
 const NAMES = /\b(?:P10|P20|P50|P80|P90|Q[1-4]|H[12]|FY\s?\d{2,4}|\d+(?:st|nd|rd|th))\b/gi;
 
-function halfStepOf(digits: string, mult: number): number {
+/**
+ * Half the step of the last digit written. Only money is rounded at a trailing zero ("$7M", "$18,000"): a share,
+ * a count or a number of days is read as exact, so "100%" or "70%" is not a rounded 75%, nor "320" a rounded 323.
+ */
+function halfStepOf(digits: string, mult: number, money = true): number {
   const [int = '', dec = ''] = digits.split('.');
   if (dec) return (0.5 * mult) / 10 ** dec.length;
+  if (!money) return 0.5 * mult;
   const trailing = int.match(/0*$/)![0].length;
   return 0.5 * mult * 10 ** Math.min(trailing, Math.max(0, int.length - 1));
 }
+
+/** A noun right before a bracket: "Spend ($1.37M)", "the bad year figure ($6.4M)". A verb or a preposition is not. */
+const ASIDE_BEFORE = new RegExp(
+  String.raw`(?:\b[A-Za-z][\w'’-]*|\bP\d{2})\s*$(?<!\b(?:is|are|was|were|be|been|being|at|of|to|by|from|with|for|on|in|into|than|about|around|roughly` +
+    String.raw`|wins?|won|books?|booked|gives?|gave|shows?|showed|reads?|totalled|makes?|made|hits?|nets?|netted` +
+    String.raw`|brings?|brought|comes?|came|stands?|sits?|lands?|landed|ends?|ended|spent|earned|loses?|lost` +
+    String.raw`|takes?|took|needs?|needed|leaves?|left|puts?|reaches|reached|equals?)\s*)`,
+  'i',
+);
 
 /** Finds every number in a line and what it seems to measure. */
 export function quotedNumbers(text: string): Quoted[] {
@@ -80,11 +94,20 @@ export function quotedNumbers(text: string): Quoted[] {
     return blank(m);
   });
 
+  // "3/4", "1/5": a share written as a fraction, read as a percent.
+  s = s.replace(/(?<![\d/.$£€])\b(\d)\s?\/\s?(\d{1,2})\b(?![\d/])/g, (m: string, a: string, b: string, at: number) => {
+    const n = Number(a);
+    const d = Number(b);
+    if (!(n > 0 && d > n && d <= 10)) return m;
+    out.push({ raw: m, value: (100 * n) / d, unit: 'pct', halfStep: 0.5, at });
+    return blank(m);
+  });
+
   // A currency before the figure ("$", "¥", "C$", "CHF") or written after it ("euros", "GBP", "Swiss francs").
   const re = new RegExp(
     String.raw`((?:\bUS|\b[CA])?[$£€¥₹]|\b(?:USD|GBP|EUR|JPY|INR|CHF|CAD|AUD)\s?)?(-?\d(?:[\d,]*\d)?(?:\.\d+)?)\s*` +
-      String.raw`(%|\s?per\s?cent\b|\s?(?:points?|pts|percentage points)\b|\s?(?:million|mm|mn|m|bn|k|thousand)\b` +
-      String.raw`|\s?days?\b|\s?(?:months?|weeks?)\b|\s?(?:x|times)\b)?` +
+      String.raw`(%|\s?(?:per\s?cent|pct)\b|\s?(?:points?|pts|percentage points)\b|\s?(?:million|mil|mm|mn|m|bn|k|thousand)\b` +
+      String.raw`|[\s-]?days?\b|[\s-]?(?:months?|weeks?)\b|\s?(?:x|times)\b)?` +
       String.raw`(\s*(?:(?:US|Swiss|Canadian|Australian|Hong\s+Kong|Singapore|New\s+Zealand)\s+)?(?:dollars?|bucks|euros?|pounds|quid|yen|rupees|francs|USD|GBP|EUR|JPY|INR|CHF|CAD|AUD)\b)?`,
     'gi',
   );
@@ -99,37 +122,43 @@ export function quotedNumbers(text: string): Quoted[] {
     const end = at + m[0].trimEnd().length;
     const afterFigure = (i: number) => /(?:\d|%|\d\s?(?:[mk]|mm|bn|million|thousand|days?|points?))\s*$/i.test(s.slice(0, i));
     const negative = m[2]!.startsWith('-') && (!!m[1] || !afterFigure(minusAt));
-    const signBefore = !!m[1] && /-\s*$/.test(s.slice(0, at)) && !afterFigure(s.slice(0, at).lastIndexOf('-'));
-    const signWord = /\b(?:minus|negative)\s+$/i.test(s.slice(0, at));
-    const brackets = (!!m[1] || !!m[4]) && /\(\s*$/.test(s.slice(0, at)) && /^\s*\)/.test(s.slice(end));
+    const signBefore = /-\s*$/.test(s.slice(0, at)) && !afterFigure(s.slice(0, at).lastIndexOf('-'));
+    // "Minus 75%", "a loss of $6.4M", "75% negative", "$8.2M in the red": a sign said in words, touching the figure.
+    const signWord =
+      /\b(?:minus|negative|(?:a\s+|net\s+)?loss\s+of|deficit\s+of)\s+$/i.test(s.slice(0, at)) ||
+      /^\s*(?:negative|below\s+zero|in\s+the\s+red|in\s+deficit|in\s+the\s+hole|under\s+water|underwater)\b/i.test(s.slice(end));
+    // "(75%)" and "is ($6.4M)" are negative, the way accounts write a loss. A bracket after a noun is an aside:
+    // "Spend ($1.37M) is fixed", "P50 ($8.2M)".
+    const brackets = /\(\s*$/.test(s.slice(0, at)) && /^\s*\)/.test(s.slice(end)) && !ASIDE_BEFORE.test(text.slice(0, at).replace(/\(\s*$/, ''));
     const tail = (m[3] ?? '').trim().toLowerCase();
     let value = Number(digits);
     let mult = 1;
     let unit: Quoted['unit'] = m[1] || m[4] ? 'money' : 'plain';
-    if (/^(million|mm|mn|m)$/.test(tail)) [mult, unit] = [1e6, 'money'];
+    if (/^(million|mil|mm|mn|m)$/.test(tail)) [mult, unit] = [1e6, 'money'];
     else if (tail === 'bn') [mult, unit] = [1e9, 'money'];
     else if (/^(k|thousand)$/.test(tail)) [mult, unit] = [1e3, 'money'];
-    else if (tail === '%' || /^per\s?cent$/.test(tail)) unit = 'pct';
+    else if (tail === '%' || /^(?:per\s?cent|pct)$/.test(tail)) unit = 'pct';
     else if (/point|pts/.test(tail)) unit = 'points';
-    else if (/^days?$/.test(tail)) unit = 'days';
-    else if (/^months?$/.test(tail)) unit = 'months';
-    else if (/^weeks?$/.test(tail)) [mult, unit] = [7, 'days'];
+    else if (/^-?days?$/.test(tail)) unit = 'days';
+    else if (/^-?months?$/.test(tail)) unit = 'months';
+    else if (/^-?weeks?$/.test(tail)) [mult, unit] = [7, 'days'];
     else if (/^(x|times)$/.test(tail)) unit = 'times';
     // A year on its own is a date, not a figure.
     if (unit === 'plain' && /^(19|20)\d{2}$/.test(digits)) continue;
     value *= mult * (negative || signBefore || signWord || brackets ? -1 : 1);
     const rough = unit === 'money' && /\b(?:about|around|roughly|approximately|some|close\s+to)\s+$/i.test(s.slice(0, m.index));
     const word = m[4]?.trim().toUpperCase().replace(/\s+/g, ' ');
-    const cur = m[1]
-      ? CUR[m[1].trim().toUpperCase()]
-      : word
-        ? /^(?:US |DOLLAR|BUCKS)/.test(word)
-          ? '$'
-          : /^(?:CANADIAN|AUSTRALIAN|HONG KONG|SINGAPORE|NEW ZEALAND) /.test(word)
-            ? `${word.split(' ')[0]} $`
-            : CUR[word.replace(/^SWISS /, '')]
-        : undefined;
-    out.push({ raw: text.slice(at, at + m[0].trimEnd().length), value, unit, halfStep: halfStepOf(digits, mult), at, ...(cur ? { cur } : {}), ...(rough ? { rough } : {}) });
+    const fromSymbol = m[1] ? CUR[m[1].trim().toUpperCase()] : undefined;
+    const fromWord = word
+      ? /^(?:US |DOLLAR|BUCKS)/.test(word)
+        ? '$'
+        : /^(?:CANADIAN|AUSTRALIAN|HONG KONG|SINGAPORE|NEW ZEALAND) /.test(word)
+          ? `${word.split(' ')[0]} $`
+          : CUR[word.replace(/^SWISS /, '')]
+      : undefined;
+    // "$6.4M AUD": the code after the figure names the currency the "$" stands for.
+    const cur = fromWord && fromWord !== fromSymbol ? fromWord : (fromSymbol ?? fromWord);
+    out.push({ raw: text.slice(at, at + m[0].trimEnd().length), value, unit, halfStep: halfStepOf(digits, mult, unit === 'money'), at, ...(cur ? { cur } : {}), ...(rough ? { rough } : {}) });
   }
   // Numbers in words: "two reps", "sixty-five percent", "ninety days".
   let rest = s;
@@ -144,8 +173,30 @@ export function quotedNumbers(text: string): Quoted[] {
     out.push({ raw: m.trim(), value: 12, unit: 'plain', halfStep: 0.5, at });
     return blank(m);
   });
+  // "Seventy-five point four percent": a decimal said in words.
+  rest = rest.replace(
+    new RegExp(`\\b(${WORD_RE})(?:[- ](${WORD_RE}))?\\s+point\\s+(zero|${WORD_RE})\\b(\\s+(?:per\\s?cent|percent)\\b)?`, 'gi'),
+    (m: string, a: string, b: string | undefined, d: string, tail: string | undefined, at: number) => {
+      const digit = d.toLowerCase() === 'zero' ? 0 : WORDS[d.toLowerCase()]!;
+      if (digit > 9) return m;
+      const whole = WORDS[a.toLowerCase()]! + (b ? WORDS[b.toLowerCase()]! : 0);
+      out.push({ raw: m, value: whole + digit / 10, unit: tail ? 'pct' : 'plain', halfStep: 0.05, at });
+      return blank(m);
+    },
+  );
+  // "Three hundred and twenty leads": hundreds said in words, with the tens and units after them.
+  rest = rest.replace(
+    new RegExp(`\\b(${WORD_RE})[\\s-]+hundred(?:[\\s-]+(?:and[\\s-]+)?(${WORD_RE})(?:[\\s-](${WORD_RE}))?)?\\b`, 'gi'),
+    (m: string, a: string, b: string | undefined, c: string | undefined, at: number) => {
+      const h = WORDS[a.toLowerCase()]!;
+      if (h >= 10) return m;
+      const value = h * 100 + (b ? WORDS[b.toLowerCase()]! : 0) + (c ? WORDS[c.toLowerCase()]! : 0);
+      out.push({ raw: m, value, unit: 'plain', halfStep: 0.5, at });
+      return blank(m);
+    },
+  );
   const wordRe = new RegExp(
-    `\\b(${WORD_RE})(?:[- ](${WORD_RE}))?\\b(\\s+(?:per\\s?cent|percent|days?|months?|weeks?|points?|percentage points|million|billion|thousand|times))?`,
+    `\\b(${WORD_RE})(?:[- ](${WORD_RE}))?\\b(\\s+(?:per\\s?cent|percent|days?|months?|weeks?|points?|percentage points|million|billion|thousand|times)\\b)?`,
     'gi',
   );
   for (const w of rest.matchAll(wordRe)) {
@@ -163,7 +214,10 @@ export function quotedNumbers(text: string): Quoted[] {
       : tail.startsWith('point') ? 'points'
       : 'plain';
     const sign = /\b(?:minus|negative)\s+$/i.test(rest.slice(0, w.index!)) ? -1 : 1;
-    out.push({ raw: w[0], value: sign * (tail.startsWith('week') ? value * 7 : value) * mult, unit, halfStep: 0.5 * mult, at: w.index! });
+    // "Thirty-two thousand dollars": a currency named after a number in words.
+    const said = unit === 'money' ? /^\s*(?:(US|Canadian|Australian|Hong\s+Kong|Singapore|New\s+Zealand)\s+)?(dollars?|bucks|euros?|pounds|quid|yen|rupees|francs)\b/i.exec(rest.slice(w.index! + w[0].length)) : null;
+    const cur = said ? (said[1] && !/^US$/i.test(said[1]) ? `${said[1].toUpperCase().replace(/\s+/g, ' ').split(' ')[0]} $` : CUR[said[2]!.toUpperCase()]) : undefined;
+    out.push({ raw: w[0], value: sign * (tail.startsWith('week') ? value * 7 : value) * mult, unit, halfStep: 0.5 * mult, at: w.index!, ...(cur ? { cur } : {}) });
   }
   return out.sort((a, b) => a.at - b.at);
 }
@@ -231,6 +285,8 @@ export function checkLine(text: string, facts: Fact[], fits?: (f: Fact) => boole
   const matched: { raw: string; label: string }[] = [];
   const loose: string[] = [];
   for (const q of qs) {
+    // "The chance is not 100%; it is 75%": a number the line denies is not one it quotes as a fact.
+    if (DENIED.test(text.slice(0, q.at))) continue;
     if (q.unit === 'plain' && FREE_COUNTS.has(q.value)) {
       // "two reps" needs no source, but "3 customers" is a claim about the business. Unless it is a number
       // in the plan, the line cannot carry a badge.
@@ -244,6 +300,9 @@ export function checkLine(text: string, facts: Fact[], fits?: (f: Fact) => boole
   for (const m of text.matchAll(VAGUE)) loose.push(m[0]);
   return { ok: unknown.length === 0, unknown, matched, numbers: qs.length, loose };
 }
+
+/** "Not", "never" or "isn't" right before a number. */
+const DENIED = /\b(?:not|never|(?:is|are|was|were)n['’]t)\s+(?:quite\s+|even\s+|exactly\s+)?$/i;
 
 /** Business things a small count can claim about: "lost 3 customers", "two of your top accounts". */
 const COUNTED = new RegExp(
@@ -268,6 +327,6 @@ export const VAGUE = new RegExp(
   String.raw`\b(?:hundreds|thousands|millions|dozens of|scores of` +
     String.raw`|most (?:firms|companies|teams|plans|deals|founders|boards|buyers|customers|of)|the majority` +
     String.raw`|a majority|nearly all|almost all|virtually all|every (?:firm|company|team|board|founder|buyer)` +
-    String.raw`|several|many|a few|a handful|plenty of|lots of|numerous|countless)\b`,
+    String.raw`|several|(?<!\bhow\s)many|a few|a handful|plenty of|lots of|numerous|countless)\b`,
   'gi',
 );

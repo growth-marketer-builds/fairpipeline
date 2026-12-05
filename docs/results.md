@@ -73,7 +73,7 @@ wrongly in the method. The hand-worked plans and the exact averages cover that.
 
 ## Reviews
 
-Ten rounds of review by AI agents playing a recruiter, a head of growth, a CRO, a senior engineer and a
+Eleven rounds of review by AI agents playing a recruiter, a head of growth, a CRO, a senior engineer and a
 sceptic on X, each scoring out of 10 and quoting the line behind every point lost. Each round's findings
 were fixed before the next. What they changed, among other things:
 
@@ -131,6 +131,29 @@ were fixed before the next. What they changed, among other things:
   lose the tick. Seventeen honest lines and 22 wrong ones written after the review in other words behave
   the same way (`tests/board-reading-round10.test.ts`). These are the lines the check was fixed against,
   so they show it works on them, not how often a new line slips past.
+- Allow lists for the figure, and no rules that read past the number. An eleventh reviewer sent 489 fresh
+  lines. Of 279 honest ones, 42 lost the tick, 35 with an untrue reason ("a 75% chance of landing the
+  $7.2M" dropped for want of the word "target", "Spend ($1.37M) is fixed" read as a negative, "Monthly leads
+  give a 75% chance" read as per month). Of 117 lines with a figure that is not the plan's, 66 were marked as
+  matching: a trailing zero was read as rounding, so "100%" and "70%" passed for 75% and "320" for 323, and
+  sign, currency and unit were block lists ("(75%)", "HK$6.4M", "$6.4M AUD", "95 years", "323 leads").
+  Now a trailing zero is rounding only for money; a near miss must round to the plan's number or the figure
+  the page shows; only the plan's currency sign, or none, passes; money with no sign, won deals and days
+  are marked only before words on a short list; a bracket after a verb is a sign and after a noun an aside;
+  the period rules that read the clause are gone; and your target binds without its name. All 489 lines now
+  read as the reviewer expected, as do 60 more written after the review in other words
+  (`tests/board-reading-round11.test.ts`). These are the lines the check was fixed against, so they show it
+  works on them, not how often a new line slips past.
+
+How often fresh lines found a fault, round by round, before that round's fixes. Each reviewer wrote new
+lines aimed at the rules then in place, so these rates are higher than a real AI's would be, and they fall
+only as far as the next fresh set shows:
+
+| Review | Honest lines | Greyed with an untrue reason | Lines with a figure that is not the plan's | Marked as matching |
+| --- | --- | --- | --- | --- |
+| Ninth | 122 | 22 (18%) | not counted apart | not counted apart |
+| Tenth | 192 | 34 (18%) | 70 | 32 (46%) |
+| Eleventh | 279 | 35 (13%) | 117 | 66 (56%) |
 
 ## What these results do not show
 

@@ -393,6 +393,7 @@ describe('tenth review: reading the number', () => {
     expect(quotedNumbers('It is minus 75%.')[0]!.value).toBe(-75);
     expect(quotedNumbers('It is negative 75%.')[0]!.value).toBe(-75);
     expect(quotedNumbers('It brings in ($6.4M).')[0]!.value).toBe(-6.4e6);
+    expect(quotedNumbers('Spend ($1.37M) is fixed.')[0]!.value).toBe(1.37e6);
     expect(quotedNumbers('It is minus seventy-five percent.')[0]!.value).toBe(-75);
   });
   it('reads a dash between two figures as a range, with or without spaces', () => {

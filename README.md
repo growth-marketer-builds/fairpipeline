@@ -90,16 +90,17 @@ AI personas tend to flatter, and they make numbers up. Here each line is held to
 | Opinion | Nothing the code could check. Weigh it yourself |
 
 The check reads numbers in digits and in words ("sixty-five percent", "two million", "double", "a third",
-"a fifth", "2x", "a dozen"), and each must match a number in your plan about the same thing the line talks
-about. A number written some other way can slip past it, so the tick vouches for the number it marks. "Paid search wins 60% of
-deals" cannot borrow the 60% chance of hitting the target, and a number about something outside the plan
-("competitors grow 87% a year") gets the line dropped. The check reads numbers, not meaning, so the tick
-vouches for the number it marks and nothing else: the words around it are the AI's. It takes the tick away
-when the number is quoted as a different kind of figure ("not 75%", "more than 75%", "falls by 75%", "75%
-per quarter", "$6.4M a rep", "$6.4M from Events" for a whole-plan number), when the figure is not the plan's
-own ("-75%", "£6.4M" in a dollar plan, "75 points" for a level, "74%" for 75%), for customers the plan does not
-hold, and for amounts with no number ("several", "most plans"). Dropped lines are listed under "Lines we
-dropped". The checks are in [docs/method.md](docs/method.md#the-board-room).
+"3/4", "2x", "a dozen"), and each must match a number in your plan about the same thing the line talks
+about. "Paid search wins 60% of deals" cannot borrow the 60% chance of hitting the target, and a number about
+something outside the plan ("competitors grow 87% a year") gets the line dropped. The check reads numbers, not
+meaning, so the tick vouches for the number it marks and nothing else: the words around it are the AI's. It
+takes the tick away when the words touching the number make it a different kind of figure ("not 75%", "more
+than 75%", "falls by 75%", "75% per quarter", "323 deals in Q1", "$6.4M a rep", "$6.4M from Events" for a
+whole-plan number), when the figure is not the plan's own (a sign such as "-75%" or "a loss of $6.4M", a
+currency other than the plan's, "75 points" for a level, "323 leads" for won deals, "95 hrs" for days, "74%"
+for 75%), for customers the plan does not hold, and for amounts with no number ("several", "most plans").
+These are lists of the forms the check reads, so a wording it has not met can still keep the tick. Dropped
+lines are listed under "Lines we dropped". The checks are in [docs/method.md](docs/method.md#the-board-room).
 
 Without a key, the challenges are written by the page from your numbers. With your own Anthropic key,
 Claude writes sharper ones and every line goes through the same checks. You can answer back to any
@@ -170,8 +171,8 @@ npm run check:demo     # the demo in a real browser (needs Playwright with Chrom
   skipped and all five sources found. A seeded test builds 120 made-up sources with known win rates and
   checks the file's reading has no lean either way.
 - **The number check and the board room.** Every built-in challenge passes, a stand-in AI reply with a
-  made-up number has that line dropped, a true number borrowed for a different claim is never marked
-  checked, lines five reviewers wrote by hand are tests (a false line loses the tick when its number is
+  made-up number has that line dropped, a true number borrowed for a measure or channel the line does not
+  name is not marked (one borrowed in other words can still pass), lines six reviewers wrote by hand are tests (a false line loses the tick when its number is
   quoted as another kind of figure and otherwise keeps it on the number alone, honest lines keep it, and
   the counts are in [docs/results.md](docs/results.md)), numbers in words are read, and every fix runs. The number-check and CSV cases are the cases the rules
   were written against, so they show the rules do what they say, not how often a new AI line slips past.
