@@ -66,7 +66,12 @@ export function quotedNumbers(text: string): Quoted[] {
     return ' ';
   });
 
-  const re = /([$£€]|\b(?:USD|GBP|EUR)\s?)?(-?\d[\d,]*(?:\.\d+)?)\s*(%|\s?per\s?cent\b|\s?(?:points?|pts|percentage points)\b|\s?(?:million|mn|m|bn|k|thousand)\b|\s?days?\b|\s?(?:months?|weeks?)\b|\s?(?:x|times)\b)?/gi;
+  const re = new RegExp(
+    String.raw`([$£€]|\b(?:USD|GBP|EUR)\s?)?(-?\d[\d,]*(?:\.\d+)?)\s*` +
+      String.raw`(%|\s?per\s?cent\b|\s?(?:points?|pts|percentage points)\b|\s?(?:million|mn|m|bn|k|thousand)\b` +
+      String.raw`|\s?days?\b|\s?(?:months?|weeks?)\b|\s?(?:x|times)\b)?`,
+    'gi',
+  );
   let m: RegExpExecArray | null;
   while ((m = re.exec(s))) {
     const digits = m[2]!.replace(/,/g, '').replace(/^-/, '');
@@ -200,7 +205,12 @@ export function checkLine(text: string, facts: Fact[], fits?: (f: Fact) => boole
 }
 
 /** Business things a small count can claim about: "lost 3 customers", "two of your top accounts". */
-const COUNTED = /^(?:\s+(?:of\s+)?(?:your|our|the|their|its|top|best|biggest|largest|key|new|old|lost|won|big|main)){0,4}\s+(?:customers?|clients?|logos?|accounts?|deals?|wins?|buyers?|firms?|companies|company|users?|partners?|contracts?|renewals?|churned)\b/i;
+const COUNTED = new RegExp(
+  String.raw`^(?:\s+(?:of\s+)?(?:your|our|the|their|its|top|best|biggest|largest|key|new|old|lost|won|big` +
+    String.raw`|main)){0,4}\s+(?:customers?|clients?|logos?|accounts?|deals?|wins?|buyers?|firms?|companies` +
+    String.raw`|company|users?|partners?|contracts?|renewals?|churned)\b`,
+  'i',
+);
 
 function countsSomething(text: string, q: Quoted): boolean {
   let from = 0;
@@ -213,4 +223,10 @@ function countsSomething(text: string, q: Quoted): boolean {
 }
 
 /** Amounts with no number to check. A line with one of these is an opinion, however its numbers check out. */
-export const VAGUE = /\b(?:hundreds|thousands|millions|dozens of|scores of|most (?:firms|companies|teams|plans|deals|founders|boards|buyers|customers|of)|the majority|a majority|nearly all|almost all|virtually all|every (?:firm|company|team|board|founder|buyer)|several|many|a few|a handful|plenty of|lots of|numerous|countless)\b/gi;
+export const VAGUE = new RegExp(
+  String.raw`\b(?:hundreds|thousands|millions|dozens of|scores of` +
+    String.raw`|most (?:firms|companies|teams|plans|deals|founders|boards|buyers|customers|of)|the majority` +
+    String.raw`|a majority|nearly all|almost all|virtually all|every (?:firm|company|team|board|founder|buyer)` +
+    String.raw`|several|many|a few|a handful|plenty of|lots of|numerous|countless)\b`,
+  'gi',
+);

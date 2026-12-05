@@ -122,18 +122,40 @@ export function verify(o: Objection, ctx: BoardContext, say: Say, allowed: Fact[
 }
 
 /** Words that turn a checked number into a different claim when they sit in its clause, before or after it. */
-const TURN_CLAUSE = /\b(?:not|never|no longer|isn't|aren't|wasn't|won't|doesn't|don't|can't|cannot|nowhere near|far from|short of|falls? short|miss(?:es|ed|ing)?|fail(?:s|ed|ing)?|lose|loses|losing|lost|opposite|instead of|rather than|hardly|barely|scarcely|anything but|costs? (?:you|us))\b/i;
+const TURN_CLAUSE = new RegExp(
+  String.raw`\b(?:not|never|no longer|isn't|aren't|wasn't|won't|doesn't|don't|can't|cannot|nowhere near` +
+    String.raw`|far from|short of|falls? short|miss(?:es|ed|ing)?|fail(?:s|ed|ing)?|lose|loses|losing|lost` +
+    String.raw`|opposite|instead of|rather than|hardly|barely|scarcely|anything but|costs? (?:you|us))\b`,
+  'i',
+);
 /** Words that change the claim when they come right before the number: "more than 75%" is not "75%". */
-const TURN_NEXT = /\b(?:more than|less than|fewer than|over|under|above|below|at least|at most|nearly|almost|up to|beyond|exceeds?|tops?|(?:far |well |much )?(?:greater|higher|lower|bigger|smaller|better|worse) than|north of|south of|upwards of|in excess of|shy of|well over|well under)\s*(?:the\s+|a\s+|an\s+)?$/i;
+const TURN_NEXT = new RegExp(
+  String.raw`\b(?:more than|less than|fewer than|over|under|above|below|at least|at most|nearly|almost|up to` +
+    String.raw`|beyond|exceeds?|tops?|(?:far |well |much )?` +
+    String.raw`(?:greater|higher|lower|bigger|smaller|better|worse) than|north of|south of|upwards of` +
+    String.raw`|in excess of|shy of|well over|well under)\s*(?:the\s+|a\s+|an\s+)?$`,
+  'i',
+);
 /** A number written as a change rather than a level: "falls by 75%", "down 22%". */
 const CHANGE_BEFORE = /\b(?:by|down|up|cut|raised|lowered)\s+(?:about\s+|around\s+|roughly\s+|some\s+)?$/i;
 /** After the number: "22% lower", "95 days fewer", "75% per quarter", "$6.4M a month". */
 const CHANGE_AFTER = /^\s*(?:lower|higher|fewer|more|less|smaller|bigger|longer|shorter|quicker|faster|slower|better|worse)\b/i;
 const RATE_AFTER = /^\s*(?:(?:a|per|each|every)\s+(?:month|quarter|week|day)|monthly|quarterly|weekly)\b/i;
 /** A condition that makes the number about a different plan from the one checked. */
-const CONDITION = /\b(?:without|after|if|even if|even with|with (?:\w+\s+){0,2}(?:more|fewer|less|extra|another|no)|once|unless|assuming|provided|last (?:year|quarter|month)|next (?:year|quarter|month)|in a (?:bad|good|weak|strong) year|in a (?:downturn|recession)|stretch|P80|P20)\b/i;
+const CONDITION = new RegExp(
+  String.raw`\b(?:without|after|if|even if|even with|with (?:\w+\s+){0,2}(?:more|fewer|less|extra|another|no)` +
+    String.raw`|once|unless|assuming|provided|last (?:year|quarter|month)|next (?:year|quarter|month)` +
+    String.raw`|in a (?:bad|good|weak|strong) year|in a (?:downturn|recession)|stretch|P80|P20)\b`,
+  'i',
+);
 /** A rank against other channels or plans, which no single check can test. */
-const RANK = /\b(?:lowest|highest|best|worst|biggest|smallest|largest|fastest|slowest|quickest|strongest|weakest|cheapest|priciest|every other|any other|all (?:the )?other)\b|\b(?:quicker|faster|slower|better|worse|higher|lower|bigger|smaller|more|less) than (?:every|any|all|the rest)\b/i;
+const RANK = new RegExp(
+  String.raw`\b(?:lowest|highest|best|worst|biggest|smallest|largest|fastest|slowest|quickest|strongest` +
+    String.raw`|weakest|cheapest|priciest|every other|any other|all (?:the )?other)\b` +
+    String.raw`|\b(?:quicker|faster|slower|better|worse|higher|lower|bigger|smaller|more|less) than ` +
+    String.raw`(?:every|any|all|the rest)\b`,
+  'i',
+);
 const UP = /\b(?:rises?|rising|rose|climbs?|climbing|improves?|improving|grows?|growing|goes up|up to|jumps?|increases?|lifts?)\b/i;
 const DOWN = /\b(?:falls?|falling|fell|drops?|dropping|dropped|slips?|slipping|sinks?|sank|decreases?|shrinks?|goes down|down to|worsens?|slides?)\b/i;
 const SAME_WORDS = /\b(?:unchanged|still|stays?|holds?(?: at)?|no change|flat|the same|steady)\b/i;
