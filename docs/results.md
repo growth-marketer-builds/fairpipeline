@@ -73,7 +73,7 @@ wrongly in the method. The hand-worked plans and the exact averages cover that.
 
 ## Reviews
 
-Five rounds of review by AI agents playing a recruiter, a head of growth, a CRO, a senior engineer and a
+Six rounds of review by AI agents playing a recruiter, a head of growth, a CRO, a senior engineer and a
 sceptic on X, each scoring out of 10 and quoting the line behind every point lost. Each round's findings
 were fixed before the next. What they changed, among other things:
 
@@ -82,8 +82,10 @@ were fixed before the next. What they changed, among other things:
 - The running-total chart of when the money lands, and payback with a gross margin.
 - No change is ever written as "100% to 100%": at no run or every run, the middle result carries it.
 - A shorter cycle speeds up new deals only, so a what-if cannot pile the pipeline into the first month.
-- A line that turns its checked number around ("missing", "nowhere near") or counts customers the plan
-  does not hold loses its badge.
+- The number check reads the words around a number in both directions, checks a stated direction or
+  comparison against the plan, and treats conditions, ranks and changes as opinions. A sixth reviewer's 33
+  false lines lose their badge and 12 honest lines keep it (`tests/board-reading.test.ts`). These are the
+  lines the rules were written against, so they show the rules work, not how often a new line slips past.
 
 ## What these results do not show
 

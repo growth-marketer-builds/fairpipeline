@@ -1,5 +1,5 @@
 // Takes the README pictures from the built demo with the example company: the showcase loop, the odds on a
-// desktop and on a phone, the board room with a fix tried, the board page, and the social preview. Local only; it never
+// desktop and on a phone, the board room with a fix tried, the board page, and the social card. Local only; it never
 // calls an AI provider. Run `npm run build:site` first.
 import { createServer } from 'node:http';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -43,8 +43,8 @@ await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const url = `http://127.0.0.1:${server.address().port}/`;
 const browser = await chromium.launch();
 
-async function open(viewport, scale = 1) {
-  const ctx = await browser.newContext({ viewport, deviceScaleFactor: scale, colorScheme: 'light' });
+async function open(viewport, scale = 1, extra = {}) {
+  const ctx = await browser.newContext({ viewport, deviceScaleFactor: scale, colorScheme: 'light', ...extra });
   const page = await ctx.newPage();
   await page.goto(url);
   await page.click('#start-example');
@@ -90,11 +90,43 @@ const top = (page, sel) => page.evaluate((s) => document.querySelector(s).getBou
   await shot(page, 'board-page.png', { clip: { x: 0, y: y - 16, width: 1280, height: 1000 }, fullPage: true });
   await ctx.close();
 }
-// The social preview: the odds at 1280 by 640.
+// The social card, 1200 by 630: the name, the chance and the chart of when the money lands, built from the
+// demo's own numbers and styles, so it never drifts from what the page shows.
 {
-  const { ctx, page } = await open({ width: 1280, height: 640 });
-  const y = await top(page, '#odds');
-  await shot(page, 'social-preview.png', { clip: { x: 0, y: y - 24, width: 1280, height: 640 }, fullPage: true });
+  // The card's own styles are inline, so the page's content security policy is set aside for this picture only.
+  const { ctx, page } = await open({ width: 1200, height: 630 }, 1, { bypassCSP: true });
+  await page.evaluate(() => {
+    const big = document.querySelector('#odds .odds-big').textContent.trim();
+    const label = document.querySelector('#odds .odds-label').textContent.trim();
+    const chart = document.querySelector('#landing svg').cloneNode(true);
+    const card = document.createElement('div');
+    card.className = 'social-card';
+    card.innerHTML = `
+      <style>
+        html, body { margin: 0; background: var(--ground); }
+        body > *:not(.social-card) { display: none !important; }
+        .social-card { box-sizing: border-box; width: 1200px; height: 630px; padding: 56px 64px; display: grid; grid-template-columns: 430px 1fr; gap: 48px; align-items: center; background: var(--surface); color: var(--ink); font-family: var(--font); border-top: 12px solid var(--primary); }
+        .social-card .name { display: flex; align-items: center; gap: 16px; font-size: 34px; font-weight: 600; letter-spacing: -0.01em; }
+        .social-card .name img { width: 56px; height: 56px; }
+        .social-card .num { font-family: var(--display); font-size: 168px; line-height: 0.9; margin: 40px 0 8px; color: var(--primary); }
+        .social-card .what { font-size: 30px; line-height: 1.25; margin: 0 0 28px; }
+        .social-card .sub { font-size: 21px; line-height: 1.4; color: var(--shell-soft); margin: 0; }
+        .social-card .right h2 { font-size: 24px; font-weight: 600; margin: 0 0 12px; }
+        .social-card .right svg { width: 100%; height: auto; }
+      </style>
+      <div class="left">
+        <div class="name"><img src="logo.svg" alt="">FairPipeline</div>
+        <p class="num">${big}</p>
+        <p class="what">${label}</p>
+        <p class="sub">The odds of hitting your new bookings target, from ranges, not single numbers. Free, and runs in your browser.</p>
+      </div>
+      <div class="right"><h2>When the money lands</h2></div>`;
+    card.querySelector('.right').append(chart);
+    document.body.append(card);
+    window.scrollTo(0, 0);
+  });
+  await page.evaluate(() => document.fonts.ready);
+  await shot(page, 'social-preview.png', { clip: { x: 0, y: 0, width: 1200, height: 630 } });
   await ctx.close();
 }
 // The showcase loop for the README: the start, the channels, the odds, when the money lands, what moves them, two what-ifs stacked, a board room fix

@@ -147,7 +147,7 @@ left out. "Number checked" vouches for the number, not for the rest of the sente
 
 **The number check.** Every number in a line is read with its unit (money, percent, points, days, months
 or a plain count), including numbers in words ("sixty-five percent", "ninety days", "two million"),
-shares ("half of", "a third", "a fifth", "a tenth"), multiples ("double", "twice", "2x", "three times",
+shares ("half of", "a third", "a fifth", "a tenth", "one in four", "three out of four", "75 per cent"), multiples ("double", "twice", "2x", "three times",
 read as a ratio or as a rise of 100% and 200%) and "a dozen". A number written another way, such as a
 Roman numeral or a spelled-out decimal, is not read, so it is neither checked nor dropped. Each must match a number the page knows about the
 plan, and that number must be about the same thing the line talks about: both are read into topics (the
@@ -160,12 +160,30 @@ and counts of one to three are allowed without a source ("two reps", "three chan
 **What takes a badge away.** A line whose numbers all pass can still say something the check does not vouch
 for, so it becomes an "Opinion" when:
 
-- a word in the same clause before the checked number turns it around: "not", "never", "missing", "fails",
-  "nowhere near", "short of", "instead of" and the like ("the chance of missing the target is 75%");
-- a word right before the number changes the claim: "more than", "under", "at least", "nearly", "up to";
+- a word in the same clause as the checked number, before or after it, turns it around: "not", "never",
+  "missing", "fails", "loses", "hardly", "anything but", "nowhere near", "short of", "instead of" and the
+  like ("75% is the chance of missing the target");
+- a word right before the number changes the claim: "more than", "under", "at least", "nearly", "up to",
+  "higher than", "north of";
+- the number is written as a change or a rate when the check is of a level: "falls by 75%", "down 22%",
+  "22% lower", "95 days fewer", "$6.4M a month", "75% per quarter";
+- the sentence adds a condition that makes it a different plan: "without", "after", "if", "even if",
+  "even with", "once", "last year", "in a bad year" (except for P10), "stretch";
+- the sentence ranks the number against other channels: "lowest", "highest", "quicker than every other";
 - a count of one to three is about customers, clients, accounts, deals or partners and is not in the plan
   ("you lost 3 of your top 3 customers");
-- it leans on an amount with no number: "hundreds", "thousands", "most firms", "the majority", "nearly all".
+- it leans on an amount with no number: "hundreds", "thousands", "most firms", "the majority", "nearly all",
+  "several", "many", "a few".
+
+Where the plan has the facts, a direction or comparison is checked against them rather than taken on trust:
+a what-if line that says the chance "rises", "falls" or "stays the same" must match the rerun; a P10, P50
+or P90 line that says "above" or "below the target" must match the target; a history line that says the
+file is "ahead of", "behind" or "the same as" the plan must match both; and "the biggest risk in the
+what-ifs" must be the what-if with the lowest chance.
+
+These are reading rules, not understanding. They catch the common ways of turning a number around, and
+`tests/board-reading.test.ts` lists the lines they were written against. A sentence can still say
+something false in words the rules do not read, which is why the badge vouches for the number only.
 
 The page's own lines are held to the same rules.
 

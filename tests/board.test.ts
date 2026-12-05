@@ -241,7 +241,7 @@ describe('the evidence check', () => {
     expect(verify(o({ type: 'driver', channel: low.channel, input: low.input }), ctx, say()).status).toBe('opinion');
   });
 
-  it('never badges a line that turns the checked number around', () => {
+  it('does not badge these common ways of turning the checked number around', () => {
     const chance = Math.round(ctx.base.pHit * 100);
     const check = { type: 'result' as const, metric: 'pHit' as const, value: chance };
     expect(verify(o(check, `The chance of hitting the target is ${chance}%.`), ctx, say()).status).toBe('checked');
@@ -259,7 +259,7 @@ describe('the evidence check', () => {
     expect(verify(o(check, `${chance}% of runs reach ${say().money(ctx.plan.target)}, so the chance is fair.`), ctx, say()).status).toBe('checked');
   });
 
-  it('never badges a line with an unsourced count of customers or a vague amount', () => {
+  it('does not badge a line with an unsourced count of customers or one of these vague amounts', () => {
     const chance = Math.round(ctx.base.pHit * 100);
     const check = { type: 'result' as const, metric: 'pHit' as const, value: chance };
     for (const line of [

@@ -18,6 +18,8 @@ export interface Quoted {
   unit: Unit | 'plain' | 'times';
   /** Half the step of the last digit written: "$6.7M" was rounded to the nearest $100K, so 50,000. */
   halfStep: number;
+  /** A share said as "one in four", which also stands for its other side (75%). */
+  either?: boolean;
 }
 
 const WORDS: Record<string, number> = {
@@ -52,9 +54,19 @@ function halfStepOf(digits: string, mult: number): number {
 
 /** Finds every number in a line and what it seems to measure. */
 export function quotedNumbers(text: string): Quoted[] {
-  const s = text.replace(NAMES, ' ').replace(/[−]/g, '-');
+  let s = text.replace(NAMES, ' ').replace(/[−]/g, '-');
   const out: Quoted[] = [];
-  const re = /([$£€]|\b(?:USD|GBP|EUR)\s?)?(-?\d[\d,]*(?:\.\d+)?)\s*(%|\s?percent\b|\s?(?:points?|pts|percentage points)\b|\s?(?:million|mn|m|bn|k|thousand)\b|\s?days?\b|\s?(?:months?|weeks?)\b|\s?(?:x|times)\b)?/gi;
+  // "One in four", "three runs in four", "1 in 10": a share, read as a percent. Its other side counts too, since
+  // "one run in four misses" says the same as "three in four hit".
+  s = s.replace(new RegExp(`\\b(${WORD_RE}|\\d+)\\s+(?:(?:runs?|times?|deals?|plans?|years?|cases?|buyers?|trials?|leads?|opportunities|opps)\\s+)?(?:in|out\\s+of)\\s+(${WORD_RE}|\\d+)\\b(?!\\s*(?:%|per\\s?cent|percent|points?|days?|weeks?|months?|years?|quarters?|k\\b|m\\b|million|thousand|hundred|[-.,]\\d))`, 'gi'), (m, a: string, b: string) => {
+    const n = WORDS[a.toLowerCase()] ?? Number(a);
+    const d = WORDS[b.toLowerCase()] ?? Number(b);
+    if (!(n > 0 && d > n && d <= 100)) return m;
+    out.push({ raw: m.trim(), value: (100 * n) / d, unit: 'pct', halfStep: 0.5, either: true });
+    return ' ';
+  });
+
+  const re = /([$£€]|\b(?:USD|GBP|EUR)\s?)?(-?\d[\d,]*(?:\.\d+)?)\s*(%|\s?per\s?cent\b|\s?(?:points?|pts|percentage points)\b|\s?(?:million|mn|m|bn|k|thousand)\b|\s?days?\b|\s?(?:months?|weeks?)\b|\s?(?:x|times)\b)?/gi;
   let m: RegExpExecArray | null;
   while ((m = re.exec(s))) {
     const digits = m[2]!.replace(/,/g, '').replace(/^-/, '');
@@ -66,7 +78,7 @@ export function quotedNumbers(text: string): Quoted[] {
     if (/^(million|mn|m)$/.test(tail)) [mult, unit] = [1e6, 'money'];
     else if (tail === 'bn') [mult, unit] = [1e9, 'money'];
     else if (/^(k|thousand)$/.test(tail)) [mult, unit] = [1e3, 'money'];
-    else if (tail === '%' || tail === 'percent') unit = 'pct';
+    else if (tail === '%' || /^per\s?cent$/.test(tail)) unit = 'pct';
     else if (/point|pts/.test(tail)) unit = 'points';
     else if (/^days?$/.test(tail)) unit = 'days';
     else if (/^months?$/.test(tail)) unit = 'months';
@@ -146,6 +158,7 @@ const SAME: Record<Quoted['unit'], Unit[]> = {
 /** Which fact, if any, a quoted number matches. With `fits`, only a fact the line is about counts. */
 export function matchFact(q: Quoted, facts: Fact[], fits?: (f: Fact) => boolean): Fact | null {
   for (const f of facts) if (SAME[q.unit].includes(f.unit) && close(q, f) && (!fits || fits(f))) return f;
+  if (q.either) return matchFact({ ...q, value: 100 - q.value, either: false }, facts, fits);
   // "2x the leads" is also a rise of 100%.
   if (q.unit === 'times') return matchFact({ ...q, unit: 'pct', value: (q.value - 1) * 100 }, facts, fits);
   return null;
@@ -200,4 +213,4 @@ function countsSomething(text: string, q: Quoted): boolean {
 }
 
 /** Amounts with no number to check. A line with one of these is an opinion, however its numbers check out. */
-export const VAGUE = /\b(?:hundreds|thousands|millions|dozens of|scores of|most (?:firms|companies|teams|plans|deals|founders|boards|buyers|customers|of)|the majority|a majority|nearly all|almost all|virtually all|every (?:firm|company|team|board|founder|buyer))\b/gi;
+export const VAGUE = /\b(?:hundreds|thousands|millions|dozens of|scores of|most (?:firms|companies|teams|plans|deals|founders|boards|buyers|customers|of)|the majority|a majority|nearly all|almost all|virtually all|every (?:firm|company|team|board|founder|buyer)|several|many|a few|a handful|plenty of|lots of|numerous|countless)\b/gi;

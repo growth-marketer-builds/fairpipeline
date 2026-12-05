@@ -44,6 +44,7 @@ export function facts(ctx: BoardContext): Fact[] {
   add(plan.team.reps * plan.team.oppsPerRep, 'count', 'opportunities the team can work a month');
   add(plan.team.rampMonths, 'months', 'ramp-up months for a new rep');
   add(base.pHit * 100, 'pct', 'chance of hitting the target');
+  add(100 - base.pHit * 100, 'pct', 'chance of missing the target');
   add(base.p10, 'money', 'P10 result');
   add(base.p50, 'money', 'P50 result');
   add(base.p90, 'money', 'P90 result');

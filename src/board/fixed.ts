@@ -329,8 +329,8 @@ export function cfoRead(ctx: BoardContext): CfoRead {
       a: v({
         persona: 'cfo',
         text: quoted
-          ? `We are moving the ${what} in ${name} to ${quoted}, what our own deals show, because getting it right moves the chance more than any other fix we tried. We will report it against the plan every month.`
-          : `We check ${what === 'hiring' ? 'hiring' : `the ${what}`} in ${name} first, because getting it right moves the chance more than any other fix we tried. We will report it against the plan every month.`,
+          ? `We are moving the ${what} in ${name} to ${quoted}, what our own deals show. Of the fixes we tried, this one moves the chance most. We will report it against the plan every month.`
+          : `We check ${what === 'hiring' ? 'hiring' : `the ${what}`} in ${name} first. Of the fixes we tried, this one moves the chance most. We will report it against the plan every month.`,
         check: fixFirst.check,
         fix: fixFirst.fix,
         fixLabel: fixFirst.fixLabel,
