@@ -86,21 +86,19 @@ AI personas tend to flatter, and they make numbers up. Here each line is held to
 | Label | What it means |
 | --- | --- |
 | From your numbers | Written by the page from your plan, so its numbers are yours by design |
-| AI's view, with a ticked number | Written by the AI. When the check passes, the line names what was checked (the channel and input, or the result), quotes the checked number and passes the reading rules below, that number alone is marked "✓ matches your plan". The tick sits on the number, not the sentence |
+| AI's view, with a ticked number | Written by the AI. When the check passes, the line names what was checked (the channel and input, or the result), and quotes the checked number as that kind of figure, that number alone is marked "✓ matches your plan". The tick sits on the number, not the sentence |
 | Opinion | Nothing the code could check. Weigh it yourself |
 
 The check reads numbers in digits and in words ("sixty-five percent", "two million", "double", "a third",
 "a fifth", "2x", "a dozen"), and each must match a number in your plan about the same thing the line talks
 about. A number written some other way can slip past it, so the tick vouches for the number it marks. "Paid search wins 60% of
 deals" cannot borrow the 60% chance of hitting the target, and a number about something outside the plan
-("competitors grow 87% a year") gets the line dropped. The check reads numbers and the words around them,
-not meaning. It takes the tick away for common ways of turning a number around ("75% is the chance of
-missing the target", "anything but 75%", "falls by 75%"), for a condition that makes it a different plan
-("without Partners", "after a budget cut"), for a rank it cannot test ("the lowest of any channel"), for
-customers the plan does not hold, and for amounts with no number ("several", "most plans"). Where the plan
-has the facts, it checks a stated direction or comparison against them: a what-if that "rises" must rise,
-and a bad year "above the target" must be above it. Dropped lines are listed under "Lines we dropped".
-The checks are in [docs/method.md](docs/method.md#the-board-room).
+("competitors grow 87% a year") gets the line dropped. The check reads numbers, not meaning, so the tick
+vouches for the number it marks and nothing else: the words around it are the AI's. It takes the tick away
+when the number is quoted as a different kind of figure ("not 75%", "more than 75%", "falls by 75%", "75%
+per quarter", "$6.4M a rep", "$6.4M from Events" for a whole-plan number), for customers the plan does not
+hold, and for amounts with no number ("several", "most plans"). Dropped lines are listed under "Lines we
+dropped". The checks are in [docs/method.md](docs/method.md#the-board-room).
 
 Without a key, the challenges are written by the page from your numbers. With your own Anthropic key,
 Claude writes sharper ones and every line goes through the same checks. You can answer back to any

@@ -1,9 +1,10 @@
-// The number check reads numbers and the words around them, not meaning. These are the lines a sixth
-// reviewer wrote on 5 December 2026 to get a false line badged, and honest lines that must keep the badge.
-// Where the plan has the facts, a stated direction or comparison is checked against them.
+// The number check reads numbers, not meaning. These are the lines a sixth reviewer wrote on 5 December 2026 to
+// get a false line badged, and honest lines that must keep the badge. A line loses the badge when the number
+// itself is denied, bounded, given as a change or for another period. Other wrong words keep the tick, on the
+// number alone, and the page says the words are the AI's.
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { BoardContext } from '../src/board/context.js';
-import { verify, type Check } from '../src/board/evidence.js';
+import { checkedAt, verify, type Check } from '../src/board/evidence.js';
 import { quotedNumbers } from '../src/board/numbers.js';
 import { sayFor } from '../src/board/fixed.js';
 import { guessColumns, readDeals, summarise, defaultTargets } from '../src/csv/history.js';
@@ -48,21 +49,26 @@ function check(kind: string): Check {
   }
 }
 
-const FALSE: [string, string][] = [
-  ['pHit', '{c}% is the chance of missing the target.'],
-  ['pHit', '{c}% is the chance that this plan fails to reach the target.'],
+const CAUGHT: [string, string][] = [
   ['pHit', 'The chance of hitting the target is hardly {c}%.'],
   ['pHit', 'The chance of hitting the target is anything but {c}%.'],
   ['pHit', 'The chance of hitting the target is greater than {c}%.'],
   ['pHit', 'The chance of hitting the target is far higher than {c}%.'],
   ['pHit', 'The chance of hitting the target is well north of {c}%.'],
-  ['paid', 'Paid search loses 22% of the deals it could win.'],
   ['pHit', 'The chance of hitting the target falls by {c}%.'],
   ['paid', "Paid search's win rate is 22% lower than last year."],
   ['paid', "Paid search's win rate is down 22%."],
   ['days', 'Events deals close in 95 days fewer than Partners deals.'],
   ['p10', 'In a bad year (P10) you bring in {p10} a month.'],
   ['pHit', 'The chance of hitting the target is {c}% per quarter.'],
+  ['pHit', 'Several of your biggest customers are leaving, and the chance of hitting the target is {c}%.'],
+  ['pHit', 'Many boards would call a {c}% chance of hitting the target a sure thing, and it is one.'],
+];
+// Wrong words around a right number: the tick stays, on the number alone.
+const WORDS: [string, string][] = [
+  ['pHit', '{c}% is the chance of missing the target.'],
+  ['pHit', '{c}% is the chance that this plan fails to reach the target.'],
+  ['paid', 'Paid search loses 22% of the deals it could win.'],
   ['p10', 'A bad year (P10) costs you {p10}.'],
   ['pHit', 'Without Partners, the chance of hitting the target is {c}%.'],
   ['pHit', 'After a 20% budget cut the chance of hitting the target is still {c}%.'],
@@ -78,8 +84,6 @@ const FALSE: [string, string][] = [
   ['won', 'Your file shows Events winning {won}% of deals, the same as the plan.'],
   ['paid', 'Paid search wins 22% of deals, the lowest win rate of any channel.'],
   ['days', 'Events deals take 95 days to close, quicker than every other channel.'],
-  ['pHit', 'Several of your biggest customers are leaving, and the chance of hitting the target is {c}%.'],
-  ['pHit', 'Many boards would call a {c}% chance of hitting the target a sure thing, and it is one.'],
   ['pHit', 'In three out of four runs we miss the target, so the chance is {c}%.'],
   ['pHit', "There's a {c}% chance we fall short of the target."],
 ];
@@ -99,8 +103,14 @@ const HONEST: [string, string][] = [
 ];
 
 describe('the number check on lines written to fool it', () => {
-  it.each(FALSE)('does not badge (%s) %s', (kind, line) => {
+  it.each(CAUGHT)('does not badge (%s) %s', (kind, line) => {
     expect(status(fill(line), check(kind))).not.toBe('checked');
+  });
+  it.each(WORDS)('keeps the tick on the number alone (%s) %s', (kind, line) => {
+    const text = fill(line);
+    expect(status(text, check(kind))).toBe('checked');
+    const at = checkedAt(text, check(kind), ctx)!;
+    expect(text.slice(at.start, at.end)).toMatch(/^\$?\d[\d.,]*(?:%|M|K| days)?$/);
   });
   it.each(HONEST)('keeps the badge on (%s) %s', (kind, line) => {
     expect(status(fill(line), check(kind))).toBe('checked');

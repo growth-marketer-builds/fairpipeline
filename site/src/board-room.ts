@@ -2,8 +2,9 @@
 import { customScenario, runEach } from '../../src/engine/scenarios.js';
 import { chanceShift } from '../../src/engine/format.js';
 import { type BoardContext } from '../../src/board/context.js';
-import { PERSONAS, checkKey, checkedAt, fixIsValid, tryFix, verify, type Objection, type PersonaId, type Verified } from '../../src/board/evidence.js';
+import { PERSONAS, checkKey, fixIsValid, tryFix, verify, type Objection, type PersonaId, type Verified } from '../../src/board/evidence.js';
 import { answerCheck, cfoRead, fixedChallenges } from '../../src/board/fixed.js';
+import { lineParts, tagOf } from '../../src/board/display.js';
 import { $, h, store } from './dom.js';
 import { State, state, aiKey, plan, money, say, announce, setAiKey, boardCtx, flow } from './state.js';
 import { BADGE } from './settings.js';
@@ -58,8 +59,8 @@ const markAi = (o: Objection): Objection => ({ ...o, ai: true });
 
 /** The label on a line: who wrote it, never a stamp on the whole sentence. */
 export function tagFor(v: Verified): HTMLElement {
-  if (v.status !== 'checked') return h('span', { class: 'tag tag-opinion' }, 'Opinion');
-  return v.ai ? h('span', { class: 'tag tag-ai' }, "AI's view") : h('span', { class: 'tag tag-built' }, 'From your numbers');
+  const t = tagOf(v);
+  return h('span', { class: `tag tag-${t.kind}` }, t.text);
 }
 
 /**
@@ -67,13 +68,9 @@ export function tagFor(v: Verified): HTMLElement {
  * plan", so a true number never lends its tick to the words around it.
  */
 export function lineBody(v: Verified, ctx: BoardContext): (string | HTMLElement)[] {
-  const at = v.ai && v.status === 'checked' ? checkedAt(v.text, v.check, ctx) : null;
-  if (!at) return [v.text];
-  return [
-    v.text.slice(0, at.start),
-    h('mark', { class: 'num-ok' }, v.text.slice(at.start, at.end), h('span', { class: 'num-ok-tag' }, h('span', { 'aria-hidden': 'true' }, '✓'), ' matches your plan')),
-    v.text.slice(at.end),
-  ];
+  const p = lineParts(v, ctx);
+  if (!p.mark) return [p.before];
+  return [p.before, h('mark', { class: 'num-ok' }, p.mark, h('span', { class: 'num-ok-tag' }, h('span', { 'aria-hidden': 'true' }, '✓'), ' matches your plan')), p.after];
 }
 
 function challengeItem(v: Verified, ctx: BoardContext, key: string, withReply = true): HTMLElement {

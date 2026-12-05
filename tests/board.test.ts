@@ -3,7 +3,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { checkLine, quotedNumbers, type Fact } from '../src/board/numbers.js';
 import { facts, factSheet, type BoardContext } from '../src/board/context.js';
-import { applyFix, fixIsValid, tryFix, verify, type Objection } from '../src/board/evidence.js';
+import { applyFix, checkedAt, fixIsValid, tryFix, verify, type Objection } from '../src/board/evidence.js';
 import { answerCheck, cfoRead, fixedChallenges, historyGaps, onOwnHistory, sayFor } from '../src/board/fixed.js';
 import { aiBoard, aiReply, BOARD_SCHEMA, boardPrompt, parseBoard, parseReply, toObjection } from '../src/board/ai.js';
 import { guessColumns, readDeals, summarise, defaultTargets } from '../src/csv/history.js';
@@ -241,22 +241,34 @@ describe('the evidence check', () => {
     expect(verify(o({ type: 'driver', channel: low.channel, input: low.input }), ctx, say()).status).toBe('opinion');
   });
 
-  it('does not badge these common ways of turning the checked number around', () => {
+  it('does not badge a number the line denies, bounds or gives as a change', () => {
     const chance = Math.round(ctx.base.pHit * 100);
     const check = { type: 'result' as const, metric: 'pHit' as const, value: chance };
     expect(verify(o(check, `The chance of hitting the target is ${chance}%.`), ctx, say()).status).toBe('checked');
     for (const line of [
-      `The chance of missing the target is ${chance}%.`,
       `The chance of hitting the target is nowhere near ${chance}%.`,
       `The chance of hitting the target is not ${chance}%.`,
       `The chance of hitting the target is more than ${chance}%.`,
-      `We fall short of the target in ${chance}% of runs, so the chance is low.`,
+      `The chance of hitting the target falls by ${chance}%.`,
+      `The chance of hitting the target is ${chance}% per quarter.`,
     ]) {
       const v = verify(o(check, line), ctx, say());
       expect(v.status, line).toBe('opinion');
     }
     // The page's own lines keep their label.
     expect(verify(o(check, `${chance}% of runs reach ${say().money(ctx.plan.target)}, so the chance is fair.`), ctx, say()).status).toBe('checked');
+  });
+
+  it('vouches for the number, not the words around it', () => {
+    const chance = Math.round(ctx.base.pHit * 100);
+    const check = { type: 'result' as const, metric: 'pHit' as const, value: chance };
+    // A wrong sentence around the right number keeps the tick, and the tick sits on the number alone.
+    const line = `The chance of missing the target is ${chance}%.`;
+    const v = verify(o(check, line), ctx, say());
+    expect(v.status).toBe('checked');
+    expect(v.evidence).toContain(`chance of hitting the target is ${chance}%`);
+    const at = checkedAt(line, check, ctx)!;
+    expect(line.slice(at.start, at.end)).toBe(`${chance}%`);
   });
 
   it('does not badge a line with an unsourced count of customers or one of these vague amounts', () => {

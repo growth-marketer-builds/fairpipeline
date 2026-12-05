@@ -69,7 +69,7 @@ export function quotedNumbers(text: string): Quoted[] {
   });
 
   const re = new RegExp(
-    String.raw`([$£€]|\b(?:USD|GBP|EUR)\s?)?(-?\d[\d,]*(?:\.\d+)?)\s*` +
+    String.raw`([$£€]|\b(?:USD|GBP|EUR)\s?)?(-?\d(?:[\d,]*\d)?(?:\.\d+)?)\s*` +
       String.raw`(%|\s?per\s?cent\b|\s?(?:points?|pts|percentage points)\b|\s?(?:million|mn|m|bn|k|thousand)\b` +
       String.raw`|\s?days?\b|\s?(?:months?|weeks?)\b|\s?(?:x|times)\b)?`,
     'gi',

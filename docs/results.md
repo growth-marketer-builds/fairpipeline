@@ -73,7 +73,7 @@ wrongly in the method. The hand-worked plans and the exact averages cover that.
 
 ## Reviews
 
-Seven rounds of review by AI agents playing a recruiter, a head of growth, a CRO, a senior engineer and a
+Eight rounds of review by AI agents playing a recruiter, a head of growth, a CRO, a senior engineer and a
 sceptic on X, each scoring out of 10 and quoting the line behind every point lost. Each round's findings
 were fixed before the next. What they changed, among other things:
 
@@ -82,20 +82,24 @@ were fixed before the next. What they changed, among other things:
 - The running-total chart of when the money lands, and payback with a gross margin.
 - No change is ever written as "100% to 100%": at no run or every run, the middle result carries it.
 - A shorter cycle speeds up new deals only, so a what-if cannot pile the pipeline into the first month.
-- The number check reads the words around a number in both directions, checks a stated direction or
-  comparison against the plan, and treats conditions, ranks and changes as opinions. A sixth reviewer's 33
-  false lines lose the tick and 12 honest lines keep it (`tests/board-reading.test.ts`). These are the
-  lines the rules were written against, so they show the rules work, not how often a new line slips past.
+- For two rounds the number check read the words around a number, checked stated directions and
+  comparisons against the plan, and treated conditions and ranks as opinions, using lines a sixth and a
+  seventh reviewer wrote (`tests/board-reading.test.ts`, `tests/board-reading-round7.test.ts`). Those
+  rules were later taken out (below); the same lines are still tests, now held to the rule that the tick
+  sits on the number alone.
 - The tick moved from the sentence to the number. An AI line is labelled "AI's view", and only the number
   that matches the plan is marked "✓ matches your plan", so a true number never vouches for the words
-  around it. A seventh reviewer's 66 false lines now lose the tick and 12 honest lines keep it, as do 39
-  false and 15 honest lines written afterwards with the same ideas in other words
-  (`tests/board-reading-round7.test.ts`). The check now also uses facts it already held: a chance said as
-  "runs below the target", two channels compared by name, a rank worked out from the channels' own
-  numbers, a monthly input given for a year, and a P10 or P90 called the usual year. These too are the
-  lines the rules were written against.
+  around it.
 - An AI reply that names an input or result the plan does not have, such as "spend" or "winRate", is no
   check at all, rather than an error on the page.
+- The tick vouches for the number and nothing else. An eighth reviewer found the sentence-reading rules
+  greyed 31 of 105 honest lines, often with a reason that was itself wrong, so they were taken out. A line
+  now loses the tick only when the number is not in the plan, the line does not name what was checked, or
+  the number is quoted as a different kind of figure: denied, a bound, a change, a gap, another period, per
+  person, or a whole-plan number pinned on one channel. Of that reviewer's lines, 29 honest ones keep the
+  tick (two more are dropped by design: a new sum, and a bad year that does not name P10), and on the 102
+  false lines that keep it the mark covers the number alone (`tests/board-reading-round8.test.ts`). These are
+  the lines the check was fixed against, so they show it works on them, not how often a new line slips past.
 
 ## What these results do not show
 
