@@ -26,7 +26,7 @@ you type leaves your browser unless you choose to use your own Anthropic key for
   30 days longer, deal size down 15%, price up 10% (with a price loss you set), or your own.
 - **A board room that has to show its working.** The CFO, the CEO, the Head of Sales, a sceptical investor
   and a buyer challenge the plan, and every challenge carries the change it implies, such as "Use your
-  history: 109 days", with the chance before and after.
+  history: 115 days", with the chance before and after.
 - **Your own history.** Read a deals export from HubSpot, Salesforce, Pipedrive, Close or a spreadsheet.
   A confirm screen shows how each column and date was read before anything changes.
 - **One page for the meeting.** A commit number (80% of runs reach it), the target and a stretch, the
@@ -69,7 +69,7 @@ Save the plan as a JSON file at any point and open it again later. Nothing is ke
 
 AI personas tend to flatter, and they make numbers up. Here each line is held to what the code can check:
 
-![The board room for Orrinvale. The CFO's first challenge, marked From your numbers, reads: You plan 80 days to close Partners deals. Your won deals took 109 days in the middle. Below it, checked against the file across 42 won Partners deals, and the button Use your history: 109 days, which moves the chance from 68% to 63%](docs/images/board-room.png)
+![The board room for Orrinvale. The CFO's first challenge, marked From your numbers, reads: You plan 80 days to close Partners deals. Your won deals took 115 days in the middle. Below it, checked against the file across 18 won Partners deals, and the button Use your history: 115 days, which moves the chance from 68% to 63%](docs/images/board-room.png)
 
 | Label | What it means |
 | --- | --- |
@@ -77,8 +77,9 @@ AI personas tend to flatter, and they make numbers up. Here each line is held to
 | Number checked | Written by the AI. The check passed, the line names what was checked (the channel and input, or the result), and it quotes the checked number. The rest of the sentence is the AI's view |
 | Opinion | Nothing the code could check. Weigh it yourself |
 
-Every number in a line is read, including numbers in words ("sixty-five percent", "double", "a third"),
-and must match a number in your plan about the same thing the line talks about. "Paid search wins 60% of
+The check reads numbers in digits and in words ("sixty-five percent", "two million", "double", "a third",
+"a fifth", "2x", "a dozen"), and each must match a number in your plan about the same thing the line talks
+about. A number written some other way can slip past it, so the tag vouches for the numbers it read. "Paid search wins 60% of
 deals" cannot borrow the 60% chance of hitting the target, and a number about something outside the plan
 ("competitors grow 87% a year") gets the line dropped. Dropped lines are listed under "Lines we dropped".
 The checks are in [docs/method.md](docs/method.md#the-board-room).
@@ -110,7 +111,7 @@ and how a CSV becomes ranges. The research behind the design is in [docs/researc
 
 ```bash
 npm install
-npm test               # 161 tests
+npm test               # engine, import and board room tests
 npm run independent    # the engine next to a second implementation
 npm run lint           # type check and the house style
 npm run check:demo     # the demo in a real browser (needs Playwright with Chromium)

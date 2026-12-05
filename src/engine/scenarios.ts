@@ -36,7 +36,7 @@ export const PRESETS: Scenario[] = [
   {
     id: 'price-up',
     label: 'Price up 10%',
-    says: 'Deals are worth 10% more, and you win fewer of them. How many fewer is your price loss on the Channels step, which by default breaks even on average.',
+    says: 'Deals are worth 10% more, and you win fewer of them. How many fewer is your price loss on the Channels step, which by default about breaks even.',
     levers: { priceRise: 0.1 },
   },
 ];

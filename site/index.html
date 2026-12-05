@@ -178,6 +178,7 @@
             <div class="field"><label for="t-reps">Sales reps</label><input id="t-reps" type="number" inputmode="numeric" min="0" step="1" /></div>
             <div class="field"><label for="t-per">New opportunities one rep can work a month</label><input id="t-per" type="number" inputmode="decimal" min="0" step="1" /></div>
             <div class="field"><label for="t-ramp">Months before a new rep works a full load</label><input id="t-ramp" type="number" inputmode="numeric" min="0" step="1" /></div>
+            <div class="field"><label for="t-cost">What one rep costs a month, salary and commission (optional)</label><input id="t-cost" type="number" inputmode="decimal" min="0" step="100" aria-describedby="t-cost-hint" /><p class="hint" id="t-cost-hint">Leave at 0 to count marketing spend only. Filled in, cost per won deal includes the sales team.</p></div>
           </div>
           <label class="switch"><input type="checkbox" id="already" /> <span>These channels were already running before the period starts, so deals in progress close in the first months</span></label>
         </section>
@@ -200,7 +201,7 @@
               <div><label for="m-loss-likely">Likely %</label><input id="m-loss-likely" type="number" inputmode="numeric" min="0" max="500" step="5" /></div>
               <div><label for="m-loss-high">High %</label><input id="m-loss-high" type="number" inputmode="numeric" min="0" max="500" step="5" /></div>
             </div>
-            <p class="hint">100% is about break-even: 10% dearer, 10% fewer wins. 50% loses half as many. Used by the "Price up 10%" what-if.</p>
+            <p class="hint">100% is about break-even: 10% dearer and 10% fewer wins, so bookings fall about 1%. 50% loses half as many. Used by the "Price up 10%" what-if.</p>
           </fieldset>
         </section>
         <p id="plan-problems" class="error" role="alert"></p>
@@ -247,7 +248,7 @@
         </section>
         <section class="panel" aria-labelledby="moves-h">
           <h2 id="moves-h">What moves the odds most</h2>
-          <p class="hint">We held each number at its low end, then its high end, and ran the plan again. The longest bars are the assumptions worth checking first.</p>
+          <p class="hint">We held each number near its low end (its P10), then near its high end (its P90), and ran the plan again. The longest bars are the assumptions worth checking first.</p>
           <div id="moves"><p class="status">Working this out…</p></div>
         </section>
         <div class="actions">
@@ -325,7 +326,7 @@
         <p class="step-of no-print">Step 6 of 6</p>
         <div class="no-print">
           <h1 id="s6-h" tabindex="-1">Your board page</h1>
-          <p class="lede">One page: your plan next to the two what-ifs that hurt it most. Print it or save it as a PDF from the print window.</p>
+          <p class="lede">One page: the commit, the target and the stretch, the decision you need, and the two what-ifs that hurt the plan most. Print it or save it as a PDF from the print window.</p>
           <div class="actions">
             <button type="button" class="button primary" id="print">Print the board page</button>
             <button type="button" class="button ghost" id="save-plan-2">Save the plan file</button>

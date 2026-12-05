@@ -1,12 +1,10 @@
 // A made-up year of Orrinvale deals, written as a HubSpot-style CSV export with the mess real exports
 // have: currency signs, commas in numbers, mixed date styles, blank rows and the odd bad cell.
-// It is generated from a fixed seed, so the file is the same every time. Every company name is invented.
+// It is generated from a fixed seed, so the file is the same every time. Deals are named by account number
+// only: made-up company names built from syllables kept turning into real firms.
 import { mulberry32, poissonInv, triangular } from '../engine/random.js';
 import { ORRINVALE_HISTORY } from './orrinvale.js';
 
-const FIRST = ['Bram', 'Cor', 'Dun', 'Elv', 'Fen', 'Gal', 'Hol', 'Ister', 'Jun', 'Kell', 'Lorn', 'Mar', 'Nor', 'Ost', 'Pell', 'Quen', 'Rav', 'Sel', 'Tarn', 'Vey', 'Wick', 'Yarl'];
-const SECOND = ['by', 'mere', 'wick', 'stead', 'holt', 'ford', 'vale', 'combe', 'ridge', 'ley', 'brook', 'gate'];
-const TRADE = ['Freight', 'Dental', 'Foods', 'Logistics', 'Clinics', 'Studio', 'Builders', 'Insurance', 'Labs', 'Outdoor', 'Print', 'Travel', 'Legal', 'Farms'];
 const OPEN_STAGES = ['Appointment scheduled', 'Qualified to buy', 'Presentation scheduled', 'Decision maker bought-in', 'Contract sent'];
 
 const DAY = 86400000;
@@ -33,7 +31,7 @@ export function orrinvaleDealsCsv(seed = 2026): string {
         const closeAt = created.getTime() + (wins ? days : Math.round(days * (0.4 + rng() * 0.6))) * DAY;
         const closed = closeAt <= end;
         const stage = !closed ? pick(OPEN_STAGES) : wins ? 'Closed won' : 'Closed lost';
-        const company = `${pick(FIRST)}${pick(SECOND)} ${pick(TRADE)}`;
+        const company = `Account ${String(n).padStart(4, '0')}`;
         const name = n % 9 === 0 ? `"${company}, Ltd - ${pick(['new', 'pilot', 'team plan'])}"` : `${company} - ${pick(['new', 'pilot', 'team plan'])}`;
         // Amounts written the ways people write them.
         const style = n % 7;

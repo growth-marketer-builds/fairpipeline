@@ -1,7 +1,7 @@
 // From a CRM export to what really happened per channel: win rates, deal sizes, sales cycles and
 // opportunities per month, as low / likely / high ranges the plan can use.
 import { channelTemplate, KIND_LABEL } from '../engine/plan.js';
-import { quantile } from '../engine/random.js';
+import { endsFor, quantile } from '../engine/random.js';
 import type { Channel, ChannelKind, Plan, Range } from '../engine/types.js';
 import { detectDateOrder, parseDate, parseMoney, type DateOrder } from './read.js';
 
@@ -121,6 +121,21 @@ export interface ReadResult {
   notes: { row: number; why: string }[];
   dateOrder: DateOrder;
   dateOrderSure: boolean;
+  /** The currency the amounts are written in, when most of them say so ("£", "EUR"). Null when none do. */
+  currency: 'USD' | 'GBP' | 'EUR' | null;
+}
+
+/** The currency most amounts are marked with, or null when fewer than half say. */
+export function currencyOf(amounts: string[]): ReadResult['currency'] {
+  const n = { USD: 0, GBP: 0, EUR: 0 };
+  const marked = amounts.filter((a) => a.trim());
+  for (const a of marked) {
+    if (/£|\bGBP\b/i.test(a)) n.GBP++;
+    else if (/€|\bEUR\b/i.test(a)) n.EUR++;
+    else if (/\$|\bUSD\b/i.test(a)) n.USD++;
+  }
+  const [best, count] = (Object.entries(n) as ['USD' | 'GBP' | 'EUR', number][]).sort((a, b) => b[1] - a[1])[0]!;
+  return count > 0 && count >= marked.length / 2 ? best : null;
 }
 
 /** Turns rows into deals with the chosen columns. Rows with nothing usable are skipped and counted. */
@@ -148,7 +163,7 @@ export function readDeals(rows: string[][], mapping: Mapping, dateOrder?: DateOr
     if (amountRaw.trim() && amount === null && !/^(n\/?a|null|none|tbd|-+)$/i.test(amountRaw.trim())) notes.push({ row: i + 2, why: `amount "${amountRaw.slice(0, 20)}" is not a number, so it is left out of deal sizes` });
     deals.push({ name: col(r, 'name'), source: source || 'No source', created, closed, amount: amount !== null && amount >= 0 ? amount : null, outcome });
   });
-  return { deals, skipped, notes, dateOrder: order, dateOrderSure: dateOrder !== undefined || detected.sure };
+  return { deals, skipped, notes, dateOrder: order, dateOrderSure: dateOrder !== undefined || detected.sure, currency: currencyOf(body.map((r) => col(r, 'amount'))) };
 }
 
 export interface ChannelHistory {
@@ -278,16 +293,20 @@ export function applyHistory(plan: Plan, history: ChannelHistory[], targets: Rec
     if (!ch) {
       const kind = to.startsWith('new:') ? (to.slice(4) as ChannelKind) : 'custom';
       ch = channelTemplate(kind in KIND_LABEL ? kind : 'custom', uniqueId(next, hs[0]!.source), hs.length === 1 ? hs[0]!.source : KIND_LABEL[kind]);
+      // A deals file has no spend, so a new channel starts at zero rather than a made-up template figure.
+      ch.spend = { low: 0, likely: 0, high: 0 };
       next.channels.push(ch);
     }
     const h = hs.length === 1 ? hs[0]! : merge(hs);
     byChannel[ch.id] = h;
-    if (h.win) ch.oppToWin = roundRate(h.win);
-    if (h.deal) ch.dealSize = round(h.deal, 100);
+    // The win rate, deal size and opportunities are 80% bands, so they become the P10 and P90 of the range.
+    if (h.win) ch.oppToWin = roundRate(endsFor(h.win, 0.1, 0, 1));
+    if (h.deal) ch.dealSize = round(endsFor(h.deal), 100);
     if (h.days) ch.daysToClose = round(h.days, 1);
     if (h.oppsPerMonth) {
       const l2o = ch.leadToOpp.likely > 0 ? ch.leadToOpp.likely : 0.1;
-      ch.leads = round({ low: h.oppsPerMonth.low / l2o, likely: h.oppsPerMonth.likely / l2o, high: h.oppsPerMonth.high / l2o }, 1);
+      const o = endsFor(h.oppsPerMonth);
+      ch.leads = round({ low: o.low / l2o, likely: o.likely / l2o, high: o.high / l2o }, 1);
     }
     ch.on = true;
     changed.push(ch.name);

@@ -32,11 +32,11 @@ export function blankPlan(): Plan {
     currency: 'USD',
     startMonth: nextJanuary(),
     months: 12,
-    target: 2000000,
+    target: 3400000,
     alreadyRunning: true,
     market: 0.5,
     priceLoss: { low: 0.5, likely: 1, high: 1.5 },
-    team: { reps: 4, oppsPerRep: 15, rampMonths: 3 },
+    team: { reps: 6, oppsPerRep: 15, rampMonths: 3 },
     channels: (['paid-search', 'events', 'partners', 'outbound', 'content'] as ChannelKind[]).map((k, i) => channelTemplate(k, `c${i + 1}`)),
   };
 }
@@ -65,7 +65,9 @@ export function planProblems(plan: Plan): string[] {
   for (const c of plan.channels.filter((x) => x.on)) {
     if (!c.name.trim()) out.push('Every channel needs a name.');
     if (c.leadToOpp.high > 1 || c.oppToWin.high > 1) out.push(`${c.name}: rates cannot be above 100%.`);
+    if (!(c.dealSize.likely > 0)) out.push(`${c.name}: the deal size needs to be above zero.`);
   }
+  if (plan.team.reps <= 0 && plan.team.oppsPerRep > 0) out.push('Add at least one sales rep, or set opportunities per rep to 0 for no limit.');
   return out;
 }
 
@@ -116,6 +118,7 @@ export function readPlan(json: unknown): Plan {
       reps: Math.round(Math.max(0, num(team.reps, b.team.reps))),
       oppsPerRep: Math.max(0, num(team.oppsPerRep, b.team.oppsPerRep)),
       rampMonths: Math.round(Math.max(0, num(team.rampMonths, b.team.rampMonths))),
+      ...(team.costPerRep !== undefined ? { costPerRep: Math.max(0, num(team.costPerRep, 0)) } : {}),
     },
     channels,
   };

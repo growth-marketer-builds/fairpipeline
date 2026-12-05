@@ -68,7 +68,9 @@ are always worked; only a longer cycle (or a slower channel) moves them.
 curve and rounded, which is close enough at that size.
 
 **Totals.** A run's total is the sum of every month's landed new bookings. The engine does 4,000 runs with a
-fixed seed, so the same plan always shows the same answer.
+fixed seed, so the same plan always shows the same answer. A different seed would move the chance a little:
+the page shows the 95% sampling margin under it, 1.96 x the square root of p(1 - p) / 4,000, which is under
+2 points at any chance.
 
 ## What the page shows
 
@@ -82,11 +84,12 @@ fixed seed, so the same plan always shows the same answer.
 - **What moves the odds most:** each input is held at the P10 of its range, then its P90 (not at low and
   high, which the triangular spread almost never picks), with everything else still ranging and the same
   random numbers, and the chance of hitting the target is read each time. For days to close, the P90 is
-  the worse one. The team is tried with one rep fewer and one more. This list uses 1,500 runs per setting,
-  not 4,000, so the page stays quick; it ranks inputs and does not replace the main odds. The list is
-  sorted by how far the chance moves.
+  the worse one. The team is tried with one rep fewer and one more. This list uses the same 4,000 runs
+  and seed as the main odds and the board room's fixes, so their numbers line up. The list is sorted by
+  how far the chance moves.
 - **The board page:** commit is the amount 80% of runs reach (P20 of the totals), stretch the amount 20%
-  of runs reach (P80). The decision line names the assumption whose fix moves the odds most.
+  of runs reach (P80). The three are listed in order of size, so a target below the commit or above the
+  stretch shows where it falls, and a chance under 0.5% or over 99.5% is said as "no run" or "every run". The decision line names the assumption whose fix moves the odds most.
 
 ## What-ifs
 
@@ -125,8 +128,10 @@ and listed under "Lines we dropped". Each challenge is shown once: a second line
 left out. "Number checked" vouches for the number, not for the rest of the sentence.
 
 **The number check.** Every number in a line is read with its unit (money, percent, points, days, months
-or a plain count), including numbers in words ("sixty-five percent", "ninety days") and shares and
-multiples ("half of", "a third", "double", "twice"). Each must match a number the page knows about the
+or a plain count), including numbers in words ("sixty-five percent", "ninety days", "two million"),
+shares ("half of", "a third", "a fifth", "a tenth"), multiples ("double", "twice", "2x", "three times",
+read as a ratio or as a rise of 100% and 200%) and "a dozen". A number written another way, such as a
+Roman numeral or a spelled-out decimal, is not read, so it is neither checked nor dropped. Each must match a number the page knows about the
 plan, and that number must be about the same thing the line talks about: both are read into topics (the
 chance, P10, win rate, deal size, days, leads, spend, reps and so on, plus channel names), and they must
 share one. A fact about one channel only counts when the line names that channel. So "Paid search wins
@@ -166,7 +171,9 @@ Per source, the file gives:
 - **Opportunities per month:** the average monthly count, with plus or minus 1.28 standard errors, leaving
   out the last month in the file because it may be cut short.
 
-"Fill my plan from this history" puts those ranges into the matching channels. "Only compare with my plan"
+"Fill my plan from this history" puts those ranges into the matching channels. The win rate, deal size and
+opportunities are 80% bands, so they become the P10 and P90 of the plan's range, not its ends: the low and
+high are set wider, so one run in ten still falls below the band and one in ten above it. "Only compare with my plan"
 leaves your numbers as they are and shows the file's number beside each one.
 
 ## The second implementation

@@ -24,6 +24,23 @@ export function triangular(u: number, low: number, likely: number, high: number)
   return u < cut ? low + Math.sqrt(u * (high - low) * (c - low)) : high - Math.sqrt((1 - u) * (high - low) * (high - c));
 }
 
+/**
+ * The low and high ends of a triangular range whose P10 and P90 (for q = 0.1) fall on a band's low and
+ * high. An 80% band used as the ends would leave out the outer fifth of outcomes. Ends are kept within
+ * min and max, such as 0 to 1 for a rate.
+ */
+export function endsFor(band: { low: number; likely: number; high: number }, q = 0.1, min = 0, max = Infinity): { low: number; likely: number; high: number } {
+  const { likely: m } = band;
+  if (band.high <= band.low) return { ...band };
+  let lo = Math.min(band.low, m);
+  let hi = Math.max(band.high, m);
+  for (let i = 0; i < 60; i++) {
+    lo = Math.max(min, Math.min(m, lo - (triangular(q, lo, m, hi) - band.low)));
+    hi = Math.min(max, Math.max(m, hi - (triangular(1 - q, lo, m, hi) - band.high)));
+  }
+  return { low: lo, likely: m, high: hi };
+}
+
 /** The average of a triangular distribution. */
 export const triangularMean = (low: number, likely: number, high: number): number =>
   high <= low ? likely : (low + Math.min(Math.max(likely, low), high) + high) / 3;

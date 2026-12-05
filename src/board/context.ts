@@ -2,8 +2,8 @@
 // visitor's own history. The list of facts is what the number check allows.
 import type { ChannelHistory } from '../csv/history.js';
 import { LEVER_LABEL } from '../engine/sensitivity.js';
-import { bestChannel } from '../engine/simulate.js';
-import { triangularMean } from '../engine/random.js';
+import { bestChannel, priceLossOf } from '../engine/simulate.js';
+import { quantile, triangularMean } from '../engine/random.js';
 import { PRESETS, type ScenarioResult } from '../engine/scenarios.js';
 import type { Lever, Plan, SimResult, Swing } from '../engine/types.js';
 import type { Fact } from './numbers.js';
@@ -15,6 +15,17 @@ export interface BoardContext {
   swings: Swing[];
   /** History per plan channel id, from the visitor's CSV. Empty when there is no file. */
   history: Record<string, ChannelHistory>;
+}
+
+/**
+ * How many fewer wins a price rise brings in the plan (the likely price loss), and the harder case the buyer
+ * asks you to try: the high end of the price loss, or half as much again when the plan gives no spread.
+ */
+export function buyerLoss(plan: Plan, rise: number): { likely: number; high: number } {
+  const loss = priceLossOf(plan);
+  const likely = Math.min(1, loss.likely * rise);
+  const high = Math.min(0.9, Math.max(loss.high, loss.likely * 1.5) * rise);
+  return { likely, high: Math.max(high, likely) };
 }
 
 /** An input as people read it: rates as whole percents, money and days as they are. */
@@ -36,6 +47,8 @@ export function facts(ctx: BoardContext): Fact[] {
   add(base.p10, 'money', 'P10 result');
   add(base.p50, 'money', 'P50 result');
   add(base.p90, 'money', 'P90 result');
+  add(quantile(base.totals, 0.2), 'money', 'P20 result, the commit');
+  add(quantile(base.totals, 0.8), 'money', 'P80 result, the stretch');
   add(base.mean, 'money', 'average result');
   add(plan.target - base.p10, 'money', 'gap from P10 to the target');
   add(Math.abs(base.p50 - plan.target), 'money', 'gap from P50 to the target');
@@ -74,8 +87,23 @@ export function facts(ctx: BoardContext): Fact[] {
     add(s.result.p10, 'money', `P10 after "${s.scenario.label}"`);
     add(Math.abs(base.p50 - s.result.p50), 'money', `P50 change after "${s.scenario.label}"`);
   }
-  // The numbers in the what-if names themselves: 20%, 30 days, 15%, 10%, 5%, a quarter of three months.
-  for (const [v, u, l] of [[20, 'pct', 'budget cut'], [30, 'days', 'longer cycle'], [15, 'pct', 'smaller deals'], [10, 'pct', 'price rise'], [5, 'pct', 'fewer wins at the higher price'], [3, 'months', 'a quarter']] as const) add(v, u, l);
+  // The numbers inside each what-if, read from its levers, so a renamed or custom what-if stays checked.
+  for (const { scenario: { label, levers: l } } of ctx.scenarios) {
+    if (l.spendPct) add(Math.abs(l.spendPct) * 100, 'pct', `spend change in "${label}"`);
+    if (l.leadsPct) add(Math.abs(l.leadsPct) * 100, 'pct', `leads change in "${label}"`);
+    if (l.dealSizePct) add(Math.abs(l.dealSizePct) * 100, 'pct', `deal size change in "${label}"`);
+    if (l.winRatePct) add(Math.abs(l.winRatePct) * 100, 'pct', `win rate change in "${label}"`);
+    if (l.cycleDays) add(Math.abs(l.cycleDays), 'days', `longer cycle in "${label}"`);
+    if (l.extraReps) add(Math.abs(l.extraReps), 'count', `reps in "${label}"`);
+    for (const x of l.slower ?? []) add(x.days, 'days', `slower channel in "${label}"`);
+    for (const x of l.pause ?? []) add(x.months, 'months', `months off in "${label}"`);
+    if (l.priceRise) {
+      const { likely, high } = buyerLoss(plan, l.priceRise);
+      add(l.priceRise * 100, 'pct', `price rise in "${label}"`);
+      add(likely * 100, 'pct', `fewer wins at the higher price in "${label}"`);
+      add(high * 100, 'pct', `fewer wins at the higher price, harder case, in "${label}"`);
+    }
+  }
   for (const s of ctx.swings) {
     add(s.pWorse * 100, 'pct', `chance with ${s.label.toLowerCase()} at the worse end`);
     add(s.pBetter * 100, 'pct', `chance with ${s.label.toLowerCase()} at the better end`);

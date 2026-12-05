@@ -331,3 +331,16 @@ describe('formatting', () => {
     expect(monthName('2027-03', true)).toBe('Mar');
   });
 });
+
+describe('plan problems', () => {
+  it('stops a plan with no deal size or no reps to work the opportunities', async () => {
+    const { blankPlan, planProblems } = await import('../src/engine/plan.js');
+    const p = blankPlan();
+    p.channels[0]!.dealSize = { low: 0, likely: 0, high: 0 };
+    p.team.reps = 0;
+    const out = planProblems(p);
+    expect(out.some((x) => /deal size needs to be above zero/.test(x))).toBe(true);
+    expect(out.some((x) => /at least one sales rep/.test(x))).toBe(true);
+    expect(planProblems(blankPlan())).toEqual([]);
+  });
+});

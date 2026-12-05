@@ -61,6 +61,20 @@ describe('reading numbers out of a line', () => {
   it('reads "million" and "thousand" as money', () => {
     expect(quotedNumbers('a 7.2 million target and 450 thousand of spend').map((x) => x.value)).toEqual([7200000, 450000]);
   });
+
+  it('reads fifths, tenths, dozens, multiples and amounts in words', () => {
+    const read = (t: string) => quotedNumbers(t).map((x) => [x.value, x.unit]);
+    expect(read('a fifth of the leads')).toEqual([[20, 'pct']]);
+    expect(read('cut spend by a tenth')).toEqual([[10, 'pct']]);
+    expect(read('a dozen reps')).toEqual([[12, 'plain']]);
+    expect(read('2x the leads and three times the spend')).toEqual([[2, 'times'], [3, 'times']]);
+    expect(read('two million of bookings')).toEqual([[2000000, 'money']]);
+    // A multiple matches a ratio, or a rise of (n - 1) x 100%.
+    expect(checkLine('2x the leads', [{ value: 100, unit: 'pct', label: 'rise' }]).ok).toBe(true);
+    expect(checkLine('2x the leads', [{ value: 2, unit: 'count', label: 'ratio' }]).ok).toBe(true);
+    expect(checkLine('a dozen reps', [{ value: 9, unit: 'count', label: 'sales reps' }]).ok).toBe(false);
+    expect(checkLine('two million of bookings', [{ value: 7200000, unit: 'money', label: 'your target' }]).ok).toBe(false);
+  });
 });
 
 describe('the number check', () => {
@@ -114,6 +128,30 @@ describe('fixed challenges (no key)', () => {
       expect(fixIsValid(ctx.plan, o.fix)).toBe(true);
       expect(o.text).not.toMatch(/[\u2013\u2014]/);
     }
+  });
+
+  it('read right and stay checked when the target is out of reach or easy', () => {
+    for (const mult of [0.2, 6]) {
+      const plan = { ...ORRINVALE_PLAN, target: ORRINVALE_PLAN.target * mult };
+      const base = simulate(plan, {}, { trials: 1500 });
+      const c: BoardContext = { plan, base, scenarios: runEach(plan, PRESETS, base), swings: sensitivity(plan, base, 400), history: {} };
+      const ceo = fixedChallenges(c).filter((o) => o.persona === 'ceo');
+      expect(ceo[0]!.text).toMatch(mult < 1 ? /too low/ : /^No run hits/);
+      for (const o of fixedChallenges(c)) {
+        const v = verify(o, c, sayFor(plan));
+        expect(v.status, `${o.text} / ${v.why}`).toBe('checked');
+      }
+    }
+  });
+
+  it('the buyer line follows the price loss on the plan', () => {
+    const plan = { ...ORRINVALE_PLAN, priceLoss: { low: 0.2, likely: 0.4, high: 0.6 } };
+    const base = simulate(plan, {}, { trials: 1500 });
+    const c: BoardContext = { plan, base, scenarios: runEach(plan, PRESETS, base), swings: [], history: {} };
+    const buyer = fixedChallenges(c).find((o) => o.persona === 'buyer' && /price/.test(o.text))!;
+    expect(buyer.text).toMatch(/4% fewer of us signing/);
+    expect(buyer.text).toMatch(/test it at 6% fewer/);
+    expect(verify(buyer, c, sayFor(plan)).status).toBe('checked');
   });
 
   it('still work with no history file', () => {

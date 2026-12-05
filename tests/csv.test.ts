@@ -1,6 +1,6 @@
 // CSV import with messy, real-world files from four CRM styles.
 import { describe, expect, it } from 'vitest';
-import { applyHistory, channelKindFor, defaultTargets, guessColumns, rangeOf, readDeals, readOutcome, summarise, wilson } from '../src/csv/history.js';
+import { applyHistory, channelKindFor, currencyOf, defaultTargets, guessColumns, rangeOf, readDeals, readOutcome, summarise, wilson } from '../src/csv/history.js';
 import { detectDateOrder, parseCsv, parseDate, parseMoney } from '../src/csv/read.js';
 import { orrinvaleDealsCsv } from '../src/samples/deals.js';
 import { ORRINVALE_PLAN } from '../src/samples/orrinvale.js';
@@ -256,5 +256,36 @@ describe('ranges from lists', () => {
     expect(rangeOf([1, 2, 3, 4, 5])).toEqual({ low: 1.8, likely: 3, high: 4.2 });
     expect(rangeOf([5, 1])).toEqual({ low: 1, likely: 3, high: 5 });
     expect(rangeOf([])).toBeNull();
+  });
+});
+
+describe('80% bands become P10 and P90', () => {
+  it('sets wider ends so the band holds 80% of draws', async () => {
+    const { endsFor, triangular } = await import('../src/engine/random.js');
+    const r = endsFor({ low: 80, likely: 100, high: 130 });
+    expect(r.low).toBeLessThan(80);
+    expect(r.high).toBeGreaterThan(130);
+    expect(triangular(0.1, r.low, r.likely, r.high)).toBeCloseTo(80, 1);
+    expect(triangular(0.9, r.low, r.likely, r.high)).toBeCloseTo(130, 1);
+    // A rate stays between 0 and 1.
+    const w = endsFor({ low: 0.05, likely: 0.4, high: 0.95 }, 0.1, 0, 1);
+    expect(w.low).toBeGreaterThanOrEqual(0);
+    expect(w.high).toBeLessThanOrEqual(1);
+  });
+});
+
+describe('the file currency and new channels', () => {
+  it('reads the currency most amounts are marked with', () => {
+    expect(currencyOf(['£1,200', '£900', '1000'])).toBe('GBP');
+    expect(currencyOf(['1.200,50 €', 'EUR 900'])).toBe('EUR');
+    expect(currencyOf(['1200', '900', '$50'])).toBe(null);
+  });
+
+  it('starts a new channel at zero spend, since a deals file has none', () => {
+    const rows = [['Source', 'Created', 'Closed', 'Amount', 'Stage'], ...Array.from({ length: 12 }, (_, i) => ['Webinar', `2026-0${1 + (i % 6)}-03`, `2026-0${3 + (i % 6)}-10`, '£12,000', i % 3 ? 'Closed Won' : 'Closed Lost'])];
+    const hs = summarise(readDeals(rows, guessColumns(rows[0]!)).deals);
+    const r = applyHistory(ORRINVALE_PLAN, hs, { [hs[0]!.source]: 'new:events' });
+    const added = r.plan.channels.find((c) => !ORRINVALE_PLAN.channels.some((o) => o.id === c.id))!;
+    expect(added.spend).toEqual({ low: 0, likely: 0, high: 0 });
   });
 });

@@ -2,10 +2,11 @@
 // works for everyone. Each one names a number, says how it is checked and offers a fix. They go through
 // the same number check and evidence check as AI lines, and the tests hold them to it.
 import { money, monthName } from '../engine/format.js';
+import { quantile } from '../engine/random.js';
 import { LEVER_LABEL } from '../engine/sensitivity.js';
 import { bestChannel } from '../engine/simulate.js';
 import type { Lever, Plan, Swing } from '../engine/types.js';
-import type { BoardContext } from './context.js';
+import { buyerLoss, type BoardContext } from './context.js';
 import { cautious, presetLevers, tryFix, verify, type Fix, type Objection, type PersonaId, type Say, type Verified } from './evidence.js';
 
 export function sayFor(plan: Plan): Say {
@@ -70,7 +71,7 @@ function driverObjection(ctx: BoardContext, s: Swing, persona: PersonaId, lead: 
   if (s.input === 'reps' || !c) {
     return {
       persona,
-      text: `${lead} One rep fewer or one more moves your chance from ${p(s.pWorse)} to ${p(s.pBetter)}. Is hiring on track?`,
+      text: `${lead ? `${lead} ` : ''}One rep fewer or one more moves your chance from ${p(s.pWorse)} to ${p(s.pBetter)}. Is hiring on track?`,
       check: { type: 'driver', channel: 'team', input: 'reps' },
       fix: { kind: 'reps', reps: Math.max(0, ctx.plan.team.reps - 1) },
       fixLabel: 'Plan with one rep fewer',
@@ -80,7 +81,7 @@ function driverObjection(ctx: BoardContext, s: Swing, persona: PersonaId, lead: 
   const to = cautious(input, c[input]);
   return {
     persona,
-    text: `${lead} ${s.label} moves your chance more than almost anything: ${p(s.pWorse)} at ${say.value(input, s.worseValue)}, ${p(s.pBetter)} at ${say.value(input, s.betterValue)}. What makes you sure of ${say.value(input, c[input].likely)}?`,
+    text: `${lead ? `${lead} ` : ''}${s.label} moves your chance more than almost anything: ${p(s.pWorse)} at ${say.value(input, s.worseValue)}, ${p(s.pBetter)} at ${say.value(input, s.betterValue)}. What makes you sure of ${say.value(input, c[input].likely)}?`,
     check: { type: 'driver', channel: s.channel, input },
     fix: { kind: 'range', channel: s.channel, input, to },
     fixLabel: `Plan more cautiously: ${say.value(input, to.likely)}, halfway to your ${input === 'daysToClose' ? 'high' : 'low'}`,
@@ -110,13 +111,34 @@ export function fixedChallenges(ctx: BoardContext): Objection[] {
   });
 
   // CEO: the odds, then the reliance on one channel.
-  out.push({
-    persona: 'ceo',
-    text: `${p(base.pHit)} of runs hit ${say.money(plan.target)}. Would you stake the year on that, or commit to ${say.money(base.p50)}?`,
-    check: { type: 'result', metric: 'pHit', value: Math.round(base.pHit * 100) },
-    fix: { kind: 'target', target: base.p50 },
-    fixLabel: `Commit to the P50 instead`,
-  });
+  const commit = quantile(base.totals, 0.2);
+  const stretch = quantile(base.totals, 0.8);
+  const odds = { type: 'result', metric: 'pHit', value: Math.round(base.pHit * 100) } as const;
+  if (base.pHit >= 0.8) {
+    out.push({
+      persona: 'ceo',
+      text: `${p(base.pHit)} of runs hit ${say.money(plan.target)}. That reads safe. Is the target too low? The stretch (P80) is ${say.money(stretch)}.`,
+      check: odds,
+      fix: { kind: 'target', target: stretch },
+      fixLabel: 'See the odds with the stretch as the target',
+    });
+  } else if (base.pHit < 0.005) {
+    out.push({
+      persona: 'ceo',
+      text: `No run hits ${say.money(plan.target)}. Even a good year (P90) brings in ${say.money(base.p90)}. Change the plan or commit to ${say.money(commit)} (P20).`,
+      check: { type: 'result', metric: 'p90', value: base.p90 },
+      fix: { kind: 'target', target: commit },
+      fixLabel: 'Commit to the P20 instead',
+    });
+  } else {
+    out.push({
+      persona: 'ceo',
+      text: `${p(base.pHit)} of runs hit ${say.money(plan.target)}. Would you stake the year on that, or commit to ${say.money(commit)} (P20), which most runs reach?`,
+      check: odds,
+      fix: { kind: 'target', target: commit },
+      fixLabel: 'Commit to the P20 instead',
+    });
+  }
   const dry = sc('best-dries-up');
   if (best && bestRev && dry) {
     out.push({
@@ -173,12 +195,15 @@ export function fixedChallenges(ctx: BoardContext): Objection[] {
   // The buyer: price, then how long they take to sign.
   const price = sc('price-up');
   if (price) {
+    const rise = price.scenario.levers.priceRise ?? 0.1;
+    const { likely, high } = buyerLoss(plan, rise);
+    const pc = (x: number) => `${Math.round(x * 100)}%`;
     out.push({
       persona: 'buyer',
-      text: `Raise the price 10% and you assume only 5% fewer of us sign. Your chance then reads ${p(price.result.pHit)}. I would push back harder than that.`,
+      text: `Raise the price ${pc(rise)} and your plan has ${pc(likely)} fewer of us signing. Your chance then reads ${p(price.result.pHit)}. I would test it at ${pc(high)} fewer.`,
       check: { type: 'scenario', scenario: 'price-up', value: Math.round(price.result.pHit * 100) },
-      fix: { kind: 'levers', levers: { dealSizePct: 0.1, winRatePct: -0.1 } },
-      fixLabel: 'Try it with 10% fewer wins',
+      fix: { kind: 'levers', levers: { dealSizePct: rise, winRatePct: -high } },
+      fixLabel: `Try it with ${pc(high)} fewer wins`,
     });
   }
   const slowest = [...plan.channels].filter((c) => c.on).sort((a, b) => b.daysToClose.likely - a.daysToClose.likely)[0];
@@ -223,7 +248,7 @@ export function cfoRead(ctx: BoardContext): CfoRead {
   const hasHistory = Object.keys(ctx.history).length > 0;
 
   // Fix first: the channel whose fix moves the odds most, among the history gaps and top drivers.
-  const candidates = [...gaps.slice(0, 4).map((g) => gapObjection(ctx, g, 'cfo')), ...top.map((s) => driverObjection(ctx, s, 'cfo', 'Fix this first.'))];
+  const candidates = [...gaps.slice(0, 4).map((g) => gapObjection(ctx, g, 'cfo')), ...top.map((s) => driverObjection(ctx, s, 'cfo', ''))];
   let fixFirst: Verified | null = null;
   let bestMove = -1;
   for (const o of candidates) {

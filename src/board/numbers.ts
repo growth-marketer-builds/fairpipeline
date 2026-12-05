@@ -14,7 +14,8 @@ export interface Fact {
 export interface Quoted {
   raw: string;
   value: number;
-  unit: Unit | 'plain';
+  /** "times" is a multiple such as "2x" or "three times": a ratio, or a rise of (n - 1) x 100%. */
+  unit: Unit | 'plain' | 'times';
   /** Half the step of the last digit written: "$6.7M" was rounded to the nearest $100K, so 50,000. */
   halfStep: number;
 }
@@ -31,12 +32,16 @@ const SHARE_WORDS: [RegExp, number][] = [
   [/\b(?:a|one)[- ]third\b/gi, 33],
   [/\bthree[- ]quarters\b/gi, 75],
   [/\b(?:a|one)[- ]quarter\b(?=\s+(?:of|more|less|fewer|as)\b)|\bby\s+a\s+quarter\b/gi, 25],
+  [/\b(?:a|one)[- ]fifth\b/gi, 20],
+  [/\btwo[- ]fifths\b/gi, 40],
+  [/\b(?:a|one)[- ]tenth\b/gi, 10],
   [/\b(?:double[sd]?|doubling|twice)\b/gi, 100],
-  [/\b(?:triple[sd]?|tripling|three times)\b/gi, 200],
+  [/\b(?:triple[sd]?|tripling)\b/gi, 200],
+  [/\b(?:quadruple[sd]?|quadrupling)\b/gi, 300],
 ];
 
 /** Labels that contain digits but are names, not quoted numbers. */
-const NAMES = /\b(?:P10|P50|P90|Q[1-4]|H[12]|FY\s?\d{2,4})\b/gi;
+const NAMES = /\b(?:P10|P20|P50|P80|P90|Q[1-4]|H[12]|FY\s?\d{2,4})\b/gi;
 
 function halfStepOf(digits: string, mult: number): number {
   const [int = '', dec = ''] = digits.split('.');
@@ -66,6 +71,7 @@ export function quotedNumbers(text: string): Quoted[] {
     else if (/^days?$/.test(tail)) unit = 'days';
     else if (/^months?$/.test(tail)) unit = 'months';
     else if (/^weeks?$/.test(tail)) [mult, unit] = [7, 'days'];
+    else if (/^(x|times)$/.test(tail)) unit = 'times';
     // A year on its own is a date, not a figure.
     if (unit === 'plain' && /^(19|20)\d{2}$/.test(digits)) continue;
     value *= mult;
@@ -79,14 +85,30 @@ export function quotedNumbers(text: string): Quoted[] {
       return ' ';
     });
   }
-  const wordRe = new RegExp(`\\b(${WORD_RE})(?:[- ](${WORD_RE}))?\\b(\\s+(?:per\\s?cent|percent|days?|months?|weeks?|points?|percentage points))?`, 'gi');
+  // "A dozen" and "dozens" are counts of twelve.
+  rest = rest.replace(/\b(?:a|one)\s+dozen\b|\bdozens?\b/gi, (m) => {
+    out.push({ raw: m.trim(), value: 12, unit: 'plain', halfStep: 0.5 });
+    return ' ';
+  });
+  const wordRe = new RegExp(
+    `\\b(${WORD_RE})(?:[- ](${WORD_RE}))?\\b(\\s+(?:per\\s?cent|percent|days?|months?|weeks?|points?|percentage points|million|billion|thousand|times))?`,
+    'gi',
+  );
   for (const w of rest.matchAll(wordRe)) {
     const a = WORDS[w[1]!.toLowerCase()]!;
     const b = w[2] ? WORDS[w[2].toLowerCase()]! : 0;
     const value = a === 100 ? 100 : b === 100 ? a * 100 : a + b;
     const tail = (w[3] ?? '').trim().toLowerCase();
-    const unit: Quoted['unit'] = /cent/.test(tail) ? 'pct' : tail.startsWith('day') ? 'days' : tail.startsWith('week') ? 'days' : tail.startsWith('month') ? 'months' : tail.startsWith('point') ? 'points' : 'plain';
-    out.push({ raw: w[0], value: tail.startsWith('week') ? value * 7 : value, unit, halfStep: 0.5 });
+    const mult = tail === 'million' ? 1e6 : tail === 'billion' ? 1e9 : tail === 'thousand' ? 1e3 : 1;
+    const unit: Quoted['unit'] =
+      mult > 1 ? 'money'
+      : tail === 'times' ? 'times'
+      : /cent/.test(tail) ? 'pct'
+      : tail.startsWith('day') || tail.startsWith('week') ? 'days'
+      : tail.startsWith('month') ? 'months'
+      : tail.startsWith('point') ? 'points'
+      : 'plain';
+    out.push({ raw: w[0], value: (tail.startsWith('week') ? value * 7 : value) * mult, unit, halfStep: 0.5 * mult });
   }
   return out;
 }
@@ -118,11 +140,14 @@ const SAME: Record<Quoted['unit'], Unit[]> = {
   months: ['months', 'count'],
   count: ['count'],
   plain: ['count', 'days', 'months'],
+  times: ['count'],
 };
 
 /** Which fact, if any, a quoted number matches. With `fits`, only a fact the line is about counts. */
 export function matchFact(q: Quoted, facts: Fact[], fits?: (f: Fact) => boolean): Fact | null {
   for (const f of facts) if (SAME[q.unit].includes(f.unit) && close(q, f) && (!fits || fits(f))) return f;
+  // "2x the leads" is also a rise of 100%.
+  if (q.unit === 'times') return matchFact({ ...q, unit: 'pct', value: (q.value - 1) * 100 }, facts, fits);
   return null;
 }
 

@@ -38,6 +38,8 @@ export interface Team {
   oppsPerRep: number;
   /** Months before a new hire works a full load. */
   rampMonths: number;
+  /** What one rep costs a month, salary and commission together. 0 or missing leaves the team out of cost per won deal. */
+  costPerRep?: number;
 }
 
 export interface Plan {
@@ -62,8 +64,8 @@ export interface Plan {
    */
   market?: number;
   /**
-   * For a price rise: the share of the rise that comes back as fewer wins. 1 is break-even (10% dearer,
-   * about 9% fewer wins); 0.5 loses half that. Drawn per run from low, likely and high. Missing means 0.5 / 1 / 1.5.
+   * For a price rise: the share of the rise that comes back as fewer wins. 1 is about break-even (10% dearer,
+   * 10% fewer wins, so bookings fall about 1%); 0.5 loses half that. Drawn per run from low, likely and high. Missing means 0.5 / 1 / 1.5.
    */
   priceLoss?: Range;
   team: Team;
