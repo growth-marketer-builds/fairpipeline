@@ -73,7 +73,7 @@ wrongly in the method. The hand-worked plans and the exact averages cover that.
 
 ## Reviews
 
-Eight rounds of review by AI agents playing a recruiter, a head of growth, a CRO, a senior engineer and a
+Ten rounds of review by AI agents playing a recruiter, a head of growth, a CRO, a senior engineer and a
 sceptic on X, each scoring out of 10 and quoting the line behind every point lost. Each round's findings
 were fixed before the next. What they changed, among other things:
 
@@ -105,8 +105,8 @@ were fixed before the next. What they changed, among other things:
   target 75% of the time", "A 20% budget cut takes you to 62%"), the mark landing on the first copy of the
   same digits ("$35 ✓ matches your plan,000"), and a minus sign, another currency, points for a level and
   near misses marked as matching ("-75%", "£6.4M", "climbs 75 points", "74%" for 75%). Now each quote
-  carries the place it was read, a figure that is not the plan's own is never marked, and the rules that
-  read past the number are gone or narrowed to words touching it. Of that reviewer's 29 greyed honest
+  carries the place it was read, a minus sign, another currency and points for a level lose the mark in the
+  forms that were tested, and the clause-wide rules were narrowed. Of that reviewer's 29 greyed honest
   lines, 21 keep the tick and 8 stay opinions because the number really is bounded or hedged ("at least
   $6.4M", "barely 50%", "several what-ifs"); the 6 wrong-place marks now sit on the checked copy; the 12
   lines with a different figure lose the tick; of a sample of 20 false lines that kept it, 9 now lose it
@@ -114,6 +114,23 @@ were fixed before the next. What they changed, among other things:
   Fifteen honest lines and nine false ones written after the review in other words behave the same way
   (`tests/board-reading-round9.test.ts`). These are the lines the check was fixed against, so they show it
   works on them, not how often a new line slips past.
+- Words that touch the number, and figures that are not the plan's in more written forms. A tenth reviewer
+  sent 326 fresh lines. Of 192 honest ones, 46 lost the tick, 34 with an untrue reason: period, per-person
+  and channel rules still read a few words past the number ("Losing the best channel for a quarter gives a
+  58% chance" read as per quarter, "adds up to 323" as a bound), the mark sat on the first of two copies,
+  and "one month in five", "$6.4MM", "32,000 dollars" and "worth $35,000" were not read. Of 70 lines with a
+  figure that is not the plan's, 32 were marked as matching ("minus 75%", "($6.4M)", "¥6.4M", "6.4M
+  euros", "90 calls" for a days check, "$6.43M" for $6.4M). Now a period, a per-person split or a channel
+  counts only when it is the number's own ("323 deals a month", "Each rep has a 75% chance", "Events alone
+  has"), the copy marked is the exact value said of the checked source, channel and measure, sign and
+  currency words before or after a figure are read, a noun after a number of days or an amount is read,
+  and a near miss must round to the plan's figure at the precision written. Of the 34, 33 keep the tick
+  and one is dropped because it never says what its numbers measure, which the reason now says; the 6
+  marks sit on the checked copy; none of the 70 is marked; and the 12 false lines that quoted the true
+  number as another kind of figure ("the chance falls 62%", "an extra 115 days", "$1.37M over budget")
+  lose the tick. Seventeen honest lines and 22 wrong ones written after the review in other words behave
+  the same way (`tests/board-reading-round10.test.ts`). These are the lines the check was fixed against,
+  so they show it works on them, not how often a new line slips past.
 
 ## What these results do not show
 

@@ -72,13 +72,13 @@ The plan wins 323 deals in Paid search.
 You spend $1.37M on Partners.
 The chance of hitting the target is 75% at best.
 The chance of hitting the target is at most 75%.
-The chance of hitting the target is roughly 75% lower than last year.`.split('\n');
+The chance of hitting the target is roughly 75% lower than last year.
+The chance of hitting the target is 75% in the first quarter alone.`.split('\n');
 // Wrong sentences around a right number. The tick stays, on the number alone, and the words stay the AI's.
 const WORDS = `Nobody believes the chance of hitting the target is 75%, and they are right.
 Should Events dry up, the chance of hitting the target is 75%.
 With half the budget, the chance of hitting the target is 75%.
 Against a much higher target, the chance of hitting it is 75%.
-The chance of hitting the target is 75% in the first quarter alone.
 75% of runs come in under the target.
 75% of runs end below the target.
 The chance of hitting the target is 75%, twenty-five points worse than a coin toss.
