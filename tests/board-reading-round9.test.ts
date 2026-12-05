@@ -173,8 +173,18 @@ const WORDS: [string, string][] = [
   ["sc:best-dries-up", "Your best channel drying up for a quarter raises the chance to 58%."],
 ];
 
+/** Since the twelfth review the tick needs words it can read next to the number, so these lose it. */
+const NOW_CAUGHT = new Set([
+  'The team has 21% spare capacity.',
+  'In a bad year (P10) you lose $6.4M.',
+  'The middle result (P50) is $8.2M beneath the target.',
+]);
+
 describe('ninth review: wrong words keep the tick on the number alone', () => {
-  it.each(WORDS)('(%s) %s', (spec, line) => {
+  it.each(WORDS.filter(([, l]) => NOW_CAUGHT.has(l)))('loses the tick since the twelfth review: (%s) %s', (spec, line) => {
+    expect(run(spec, line).status).not.toBe('checked');
+  });
+  it.each(WORDS.filter(([, l]) => !NOW_CAUGHT.has(l)))('(%s) %s', (spec, line) => {
     const r = run(spec, line);
     expect(r.status).toBe('checked');
     expect(r.evidence).toMatch(/^Checked/);

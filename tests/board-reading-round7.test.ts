@@ -165,6 +165,15 @@ A 20% budget cut still leaves a 62% chance.
 A 10% price rise trims the chance to 73%.
 Events deals take 95 days to close, more than any other channel.`.split('\n');
 
+/** Since the twelfth review the tick needs words it can read next to the number, so these lose it. */
+const NOW_CAUGHT = new Set([
+  'In a bad year (P10) you bring in $6.4M in profit.',
+  'The plan wins 323 deals before March.',
+  'The chance of hitting the target is 75% for the sales team alone.',
+  'The chance of hitting the target falls to 75% next quarter.',
+  'In a bad year (P10) the business loses $6.4M.',
+]);
+
 const status = (l: string) => verify({ persona: 'cfo', text: l, check: checkOf(l), ai: true }, ctx, say).status;
 
 describe('seventh review: the reading rules', () => {
@@ -175,7 +184,10 @@ describe('seventh review: the reading rules', () => {
   it.each(CAUGHT)('takes the tick away from: %s', (l) => {
     expect(status(l)).not.toBe('checked');
   });
-  it.each(WORDS)('keeps the tick on the number alone in: %s', (l) => {
+  it.each([...NOW_CAUGHT])('takes the tick away since the twelfth review: %s', (l) => {
+    expect(status(l)).not.toBe('checked');
+  });
+  it.each(WORDS.filter((l) => !NOW_CAUGHT.has(l)))('keeps the tick on the number alone in: %s', (l) => {
     const c = checkOf(l);
     expect(status(l)).toBe('checked');
     const at = checkedAt(l, c, ctx);

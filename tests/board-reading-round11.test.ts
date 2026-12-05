@@ -610,7 +610,7 @@ describe('eleventh review: reading the number', () => {
     expect(run('p10', 'The P10 result is HK$6.4M.').why).toBe('The line gives $6.4M in HK$, and your plan is in $.');
     expect(run('wins', 'The plan wins 323 leads.').why).toBe('The line gives 323 leads, and the check is of won deals.');
     expect(run('in:events:daysToClose:95', 'Events deals take 95 hrs to close.').why).toBe('The line gives 95 without saying days, and the check is of days.');
-    expect(run('pHit', 'The plan puts the chance of hitting the target at 100%.').why).toBe('Quotes 100%, which is not a number in your plan for what the line talks about.');
+    expect(run('pHit', 'The plan puts the chance of hitting the target at 100%.').why).toBe('Quotes 100%, which it could not tie to a number in your plan.');
   });
 });
 

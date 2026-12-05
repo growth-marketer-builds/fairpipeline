@@ -55,6 +55,10 @@ export function facts(ctx: BoardContext): Fact[] {
     add(90, 'pct', `share of years inside the ${k} result`);
   }
   add(base.trials, 'count', 'runs of the plan');
+  // "The middle 80% of runs land between the P10 and the P90", "the commit, which 80% of runs reach".
+  add(80, 'pct', 'share of runs between the P10 and P90 results');
+  add(80, 'pct', 'share of runs that reach the P20 result, the commit');
+  if (plan.months % 3 === 0) add(plan.months / 3, 'count', 'quarters in the period');
   add(quantile(base.totals, 0.2), 'money', 'P20 result, the commit');
   add(quantile(base.totals, 0.8), 'money', 'P80 result, the stretch');
   add(base.mean, 'money', 'average result');

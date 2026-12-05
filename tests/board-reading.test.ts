@@ -106,7 +106,11 @@ describe('the number check on lines written to fool it', () => {
   it.each(CAUGHT)('does not badge (%s) %s', (kind, line) => {
     expect(status(fill(line), check(kind))).not.toBe('checked');
   });
-  it.each(WORDS)('keeps the tick on the number alone (%s) %s', (kind, line) => {
+  // Since the twelfth review the tick needs words it can read next to the number: "was 75% last year" loses it.
+  it.each(WORDS.filter(([, l]) => /last year/.test(l)))('takes the tick away since the twelfth review (%s) %s', (kind, line) => {
+    expect(status(fill(line), check(kind))).not.toBe('checked');
+  });
+  it.each(WORDS.filter(([, l]) => !/last year/.test(l)))('keeps the tick on the number alone (%s) %s', (kind, line) => {
     const text = fill(line);
     expect(status(text, check(kind))).toBe('checked');
     const at = checkedAt(text, check(kind), ctx)!;

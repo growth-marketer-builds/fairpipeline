@@ -210,9 +210,18 @@ const CAUGHT = new Set([
   // Since the eleventh review: part of the period, and a per-rep count, said right after the number.
   'The chance of hitting the target is 75% by June.',
   'Paid search brings 320 leads per rep each month.',
+  // Since the twelfth review: words touching the number that the check cannot read.
+  'The chance of hitting the target is 75% for a target far bigger than yours.',
+  'The chance of hitting the target is 75% ignoring the market mood entirely.',
+  'The chance of hitting the target is 75% in the month of January.',
+  'In a bad year (P10) you bring in $6.4M in renewals.',
+  'No Events deal takes 95 days to close.',
+  'Paid search deals are worth $18,000 in profit.',
+  'The plan needs 323 deals to break even.',
+  'You spend $1.37M on salaries.',
 ]);
-/** Honest lines the AI is told not to write: a new sum, and a bad year that does not name P10. */
-const BY_DESIGN = new Set(['One year in ten you bring in $6.4M or less.', 'Events deals take 95 days to close, five days longer than Outbound.']);
+/** An honest line the AI is told not to write: a new sum. */
+const BY_DESIGN = new Set(['Events deals take 95 days to close, five days longer than Outbound.']);
 const NUMBER = /^\$?\d[\d.,]*\d?(?:%|M| days)?$/;
 
 describe('eighth review: honest lines keep the tick', () => {

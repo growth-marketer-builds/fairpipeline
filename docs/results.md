@@ -140,20 +140,40 @@ were fixed before the next. What they changed, among other things:
   Now a trailing zero is rounding only for money; a near miss must round to the plan's number or the figure
   the page shows; only the plan's currency sign, or none, passes; money with no sign, won deals and days
   are marked only before words on a short list; a bracket after a verb is a sign and after a noun an aside;
-  the period rules that read the clause are gone; and your target binds without its name. All 489 lines now
-  read as the reviewer expected, as do 60 more written after the review in other words
-  (`tests/board-reading-round11.test.ts`). These are the lines the check was fixed against, so they show it
+  the period rules that read the clause are gone; and your target binds without its name. The 447 of the
+  489 lines that the page decides now read as the reviewer expected (the other 42 are hedged honestly or
+  false in the words only, which the page leaves to the reader), as do 60 more written after the review in
+  other words (`tests/board-reading-round11.test.ts`). These are the lines the check was fixed against, so they show it
   works on them, not how often a new line slips past.
+- The words touching the number must be ones the check knows. A twelfth reviewer sent 575 fresh lines. Of
+  264 honest ones, 63 lost the tick, 55 with an untrue reason: a what-if named by its own label, "closed 27
+  of 137 deals, which is 20%" and "top-3 driver" were dropped on topic words; and 7 more kept the tick
+  with the mark on the wrong copy, because brackets and colons hid the words beside a figure. Of 184 lines with a figure that is not
+  the plan's, 54 were marked as matching ("a $6.4M loss", "$6.4M Canadian", "kr6.4M", "only 10% of $6.4M").
+  Of 99 true numbers quoted as another kind of figure, 89 kept the tick ("There is not a 75% chance", "more
+  than a 75% chance", "Spend is $1.37M/month", "323 deals this quarter"), as in the round before, so more
+  entries on block lists were not closing the gap. Now the tick needs words the check knows right before
+  and right after the number, and anything else gets one plain reason ("The check could not read how 75%
+  is used here"); a currency or sign must be the plan's and touch the figure; loss words are signs for
+  money only; a channel the number leans on is not its owner; and a line the check cannot tie is dropped
+  with that reason, not with a claim about what it talks about. Of the 539 lines the page decides (36 are
+  hedged honestly or false in the words only), 537 read as the reviewer expected: all 283 with another
+  figure or kind lose the tick, and 254 of 256 honest lines keep it, with the mark on the right copy. The
+  two left are dropped by design, because a figure in brackets after a verb reads as a sign ("brings
+  ($6.4M)"). Seventeen older test lines that were false in the words touching the number used to keep the
+  tick and now lose it (`tests/board-reading-round12.test.ts`). These are the lines the check was fixed
+  against, so they show it works on them, not how often a new line slips past.
 
 How often fresh lines found a fault, round by round, before that round's fixes. Each reviewer wrote new
 lines aimed at the rules then in place, so these rates are higher than a real AI's would be, and they fall
 only as far as the next fresh set shows:
 
-| Review | Honest lines | Greyed with an untrue reason | Lines with a figure that is not the plan's | Marked as matching |
-| --- | --- | --- | --- | --- |
-| Ninth | 122 | 22 (18%) | not counted apart | not counted apart |
-| Tenth | 192 | 34 (18%) | 70 | 32 (46%) |
-| Eleventh | 279 | 35 (13%) | 117 | 66 (56%) |
+| Review | Honest lines | Greyed with an untrue reason | Lines with a figure that is not the plan's | Marked as matching | True numbers quoted as another kind | Kept the tick |
+| --- | --- | --- | --- | --- | --- | --- |
+| Ninth | 122 | 22 (18%) | not counted apart | not counted apart | not counted apart | not counted apart |
+| Tenth | 192 | 34 (18%) | 70 | 32 (46%) | not counted apart | not counted apart |
+| Eleventh | 279 | 35 (13%) | 117 | 66 (56%) | 58 | 52 (90%) |
+| Twelfth | 264 | 55 (21%) | 184 | 54 (29%) | 99 | 89 (90%) |
 
 ## What these results do not show
 
