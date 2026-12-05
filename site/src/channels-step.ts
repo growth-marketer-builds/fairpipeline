@@ -1,10 +1,9 @@
 // Step 2: the channels, with what the file says about each.
 import { channelTemplate, KIND_LABEL, planProblems } from '../../src/engine/plan.js';
-import { pct, rate } from '../../src/engine/format.js';
+import { rate } from '../../src/engine/format.js';
 import { type ChannelKind, type Lever, type Plan, type Range } from '../../src/engine/types.js';
 import { $, h } from './dom.js';
-import { margin, state, nudge, plan, money, announce, setNudge } from './state.js';
-import { changed } from './steps.js';
+import { state, nudge, plan, money, announce, setNudge, flow } from './state.js';
 
 // ---------- Step 2: channels ----------
 
@@ -37,7 +36,7 @@ function renderNudge() {
       'div',
       { class: 'nudge-actions' },
       n.deals
-        ? h('button', { type: 'button', class: 'button secondary small', onclick: () => ((p.target = tidy), changed(), setNudge(null), renderNudge(), $('t-reps').focus(), announce(`Target set to ${money(tidy)}. Now check the number of reps.`)) }, `Use ${money(tidy)} as the target`)
+        ? h('button', { type: 'button', class: 'button secondary small', onclick: () => ((p.target = tidy), flow.changed(), setNudge(null), renderNudge(), $('t-reps').focus(), announce(`Target set to ${money(tidy)}. Now check the number of reps.`)) }, `Use ${money(tidy)} as the target`)
         : null,
       h('button', { type: 'button', class: 'button link small', onclick: () => (setNudge(null), renderNudge(), $('t-reps').focus()) }, 'Set the team now'),
     ),
@@ -99,7 +98,7 @@ export function renderChannels() {
             r[k] = fromShown(row.unit, v);
             sum.textContent = channelSummary(c);
             showProblems();
-            changed();
+            flow.changed();
           });
           grid.append(input);
         }
@@ -119,7 +118,7 @@ export function renderChannels() {
                   class: 'button link small',
                   onclick: () => {
                     (c as unknown as Record<string, Range>)[row.input] = { ...fromFile };
-                    changed();
+                    flow.changed();
                     renderChannels();
                     announce(`${c.name}: ${row.label.toLowerCase()} set from your file.`);
                   },
@@ -134,17 +133,17 @@ export function renderChannels() {
       nameInput.addEventListener('input', () => {
         c.name = nameInput.value;
         name.textContent = c.name || 'Unnamed channel';
-        changed();
+        flow.changed();
       });
       const on = h('input', { type: 'checkbox', id: id('on'), checked: c.on });
       on.addEventListener('change', () => {
         c.on = on.checked;
         details.classList.toggle('off', !c.on);
         showProblems();
-        changed();
+        flow.changed();
       });
       const paid = h('input', { type: 'checkbox', id: id('paid'), checked: c.paid });
-      paid.addEventListener('change', () => ((c.paid = paid.checked), changed()));
+      paid.addEventListener('change', () => ((c.paid = paid.checked), flow.changed()));
       // Optional: a channel that is still growing brings a little more each month.
       const growth = h('input', { id: id('growth'), type: 'number', inputmode: 'decimal', min: '-20', max: '20', step: '0.5', value: String(+((c.growth ?? 0) * 100).toFixed(2)), 'aria-describedby': id('growth-h') });
       growth.addEventListener('change', () => {
@@ -158,7 +157,7 @@ export function renderChannels() {
         if (v) c.growth = v / 100;
         else delete c.growth;
         showProblems();
-        changed();
+        flow.changed();
       });
       const details = h(
         'details',
@@ -186,7 +185,7 @@ export function renderChannels() {
                 class: 'button ghost small',
                 onclick: () => {
                   p.channels.splice(ci, 1);
-                  changed();
+                  flow.changed();
                   renderChannels();
                   showProblems();
                   announce(`Removed ${c.name}.`);
@@ -226,7 +225,7 @@ export function addChannel() {
   let n = p.channels.length + 1;
   while (p.channels.some((c) => c.id === `c${n}`)) n++;
   p.channels.push(channelTemplate(kind, `c${n}`, kind === 'custom' ? 'New channel' : KIND_LABEL[kind]));
-  changed();
+  flow.changed();
   renderChannels();
   const last = [...document.querySelectorAll<HTMLDetailsElement>('details.channel')].pop();
   if (last) {

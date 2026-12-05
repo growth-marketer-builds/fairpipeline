@@ -20,6 +20,8 @@ export interface Quoted {
   halfStep: number;
   /** A share said as "one in four", which also stands for its other side (75%). */
   either?: boolean;
+  /** Said as a rough figure: "about $1M". Money said this way may sit a little further from the fact. */
+  rough?: boolean;
 }
 
 const WORDS: Record<string, number> = {
@@ -92,7 +94,8 @@ export function quotedNumbers(text: string): Quoted[] {
     // A year on its own is a date, not a figure.
     if (unit === 'plain' && /^(19|20)\d{2}$/.test(digits)) continue;
     value *= mult;
-    out.push({ raw: m[0].trim(), value, unit, halfStep: halfStepOf(digits, mult) });
+    const rough = unit === 'money' && /\b(?:about|around|roughly|approximately|some|close\s+to)\s+$/i.test(s.slice(0, m.index));
+    out.push({ raw: m[0].trim(), value, unit, halfStep: halfStepOf(digits, mult), ...(rough ? { rough } : {}) });
   }
   // Numbers in words: "two reps", "sixty-five percent", "ninety days".
   let rest = s;
@@ -139,7 +142,8 @@ function close(q: Quoted, f: Fact): boolean {
   switch (f.unit) {
     case 'money':
       // Within 1%, or rounded as written, capped at 2.5% (so "$7M" cannot stand for $7.2M).
-      return d <= Math.max(0.01 * a, Math.min(q.halfStep, 0.025 * a)) + 1e-9;
+      // Said as "about $1M", up to 6%, so a $0.95M gap can be "about $1M" but $7.2M is never "about $8M".
+      return d <= Math.max(0.01 * a, Math.min(q.halfStep, (q.rough ? 0.06 : 0.025) * a)) + 1e-9;
     case 'pct':
     case 'points':
       // Shares are shown as whole percents, so within one point.

@@ -116,7 +116,9 @@ export function toObjection(raw: unknown, fallbackPersona: PersonaId = 'cfo'): O
   const text = str(o.text);
   if (!text) return null;
   const persona = (PERSONA_IDS as readonly string[]).includes(str(o.persona)) ? (str(o.persona) as PersonaId) : fallbackPersona;
-  const input = str(o.input) as Lever | 'reps' | '';
+  // Only known inputs and results are kept: an odd one, such as "spend" or "winRate", becomes no check at all.
+  const input = ((INPUTS as readonly string[]).includes(str(o.input)) ? str(o.input) : '') as Lever | 'reps' | '';
+  const metric = str(o.metric) && (METRICS as readonly string[]).includes(str(o.metric)) ? (str(o.metric) as Metric) : null;
   const value = num(o.value);
   const channel = str(o.channel);
   let check: Check = { type: 'none' };
@@ -131,7 +133,7 @@ export function toObjection(raw: unknown, fallbackPersona: PersonaId = 'cfo'): O
       if (str(o.scenario) && Number.isFinite(value)) check = { type: 'scenario', scenario: str(o.scenario), value };
       break;
     case 'result':
-      if (str(o.metric) && Number.isFinite(value)) check = { type: 'result', metric: str(o.metric) as Metric, value };
+      if (metric && Number.isFinite(value)) check = { type: 'result', metric, value };
       break;
     case 'driver':
       if (channel && input) check = { type: 'driver', channel, input };

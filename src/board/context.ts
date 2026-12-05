@@ -48,6 +48,12 @@ export function facts(ctx: BoardContext): Fact[] {
   add(base.p10, 'money', 'P10 result');
   add(base.p50, 'money', 'P50 result');
   add(base.p90, 'money', 'P90 result');
+  // "One year in ten brings in $6.4M or less (P10)": the shares that define P10 and P90.
+  for (const k of ['P10', 'P90'] as const) {
+    add(10, 'pct', `share of years beyond the ${k} result`);
+    add(90, 'pct', `share of years inside the ${k} result`);
+  }
+  add(base.trials, 'count', 'runs of the plan');
   add(quantile(base.totals, 0.2), 'money', 'P20 result, the commit');
   add(quantile(base.totals, 0.8), 'money', 'P80 result, the stretch');
   add(base.mean, 'money', 'average result');

@@ -1,11 +1,10 @@
 // Step 4: the what-ifs, ready-made and your own.
 import { bestChannel } from '../../src/engine/simulate.js';
 import { customScenario, runEach, runStacked } from '../../src/engine/scenarios.js';
-import { pct, rate, type Outcome } from '../../src/engine/format.js';
+import { pct, type Outcome } from '../../src/engine/format.js';
 import { type Levers } from '../../src/engine/types.js';
 import { $, h, icon, TICK } from './dom.js';
-import { state, plan, money } from './state.js';
-import { allScenarios } from './steps.js';
+import { state, plan, money, allScenarios } from './state.js';
 
 // ---------- Step 4: what-ifs ----------
 export function renderWhatIfs() {

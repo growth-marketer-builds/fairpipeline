@@ -300,13 +300,13 @@
         <p class="lede">Hard questions before the real meeting. Every challenge points at a number in your plan, and we check it.</p>
         <ul class="legend-list">
           <li><span class="tag tag-built">From your numbers</span> written by this page from your plan, so its numbers are yours by design.</li>
-          <li><span class="tag tag-checked">Number checked</span> written by the AI. The number it quotes is the one its check names, for the channel and input the line talks about. The rest of the sentence is the AI's view.</li>
+          <li><span class="tag tag-ai">AI's view</span> written by the AI. When a number in it matches your plan, that number alone is marked, like <mark class="num-ok">75%<span class="num-ok-tag"><span aria-hidden="true">✓</span> matches your plan</span></mark>. The tick is for the number, not for the words around it.</li>
           <li><span class="tag tag-opinion">Opinion</span> we could not check it, so weigh it yourself.</li>
           <li>The button under a challenge says what it changes, such as "Use your history: 19%", and runs your plan again.</li>
         </ul>
         <details class="panel ai" id="ai-panel">
           <summary>Use AI for sharper challenges (optional)</summary>
-          <p class="hint">With your own Anthropic key, an AI plays the board. Your plan's numbers go from this browser straight to Anthropic, nothing else. Your key stays in this tab's memory unless you tick remember. Every number the AI quotes, in digits or in common words, must match a number in your plan about the same thing, or the line is dropped and listed under "Lines we dropped". A number written some other way can slip past the check, so the tag vouches only for the numbers it read.</p>
+          <p class="hint">With your own Anthropic key, an AI plays the board. Your plan's numbers go from this browser straight to Anthropic, nothing else. Your key stays in this tab's memory unless you tick remember. Every number the AI quotes, in digits or in common words, must match a number in your plan about the same thing, or the line is dropped and listed under "Lines we dropped". A number written some other way can slip past the check, so the tick vouches only for the number it marks.</p>
           <div class="ai-grid">
             <div class="field"><label for="ai-key">Anthropic API key</label><input id="ai-key" type="password" autocomplete="off" spellcheck="false" aria-describedby="ai-key-hint" /><p class="hint" id="ai-key-hint">Starts with sk-ant-. Each run costs a few cents on your Anthropic account.</p></div>
             <div class="field"><label for="ai-model">Model</label><select id="ai-model"></select></div>

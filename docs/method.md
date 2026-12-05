@@ -138,12 +138,13 @@ checks it before showing it:
 | A driver | The input is in the top three of what moves the odds |
 
 Lines the page writes itself are labelled "From your numbers": their numbers come from the plan by
-construction, so a badge would add nothing. Lines an AI writes are labelled "Number checked" only when
-three things hold: the check passes, the line names what was checked (the channel and the input, or the
+construction, so a tick would add nothing. Lines an AI writes are labelled "AI's view", and the checked
+number inside one is marked with a tick and "matches your plan" only when three things hold: the check passes, the line names what was checked (the channel and the input, or the
 result, such as the chance or P10), and the line quotes the number that was checked. Otherwise the line is
 an "Opinion". A line that quotes a number the plan does not have for what the line talks about is dropped
 and listed under "Lines we dropped". Each challenge is shown once: a second line with the same check is
-left out. "Number checked" vouches for the number, not for the rest of the sentence.
+left out. The tick sits on the number, not on the sentence, so a true number never lends it to the words
+around it.
 
 **The number check.** Every number in a line is read with its unit (money, percent, points, days, months
 or a plain count), including numbers in words ("sixty-five percent", "ninety days", "two million"),
@@ -157,7 +158,7 @@ share one. A fact about one channel only counts when the line names that channel
 2.5%), percents and points by 1. Labels such as P10, Q3, FY27 and years are not counted as quoted numbers,
 and counts of one to three are allowed without a source ("two reps", "three channels").
 
-**What takes a badge away.** A line whose numbers all pass can still say something the check does not vouch
+**What takes the tick away.** A line whose numbers all pass can still say something the check does not vouch
 for, so it becomes an "Opinion" when:
 
 - a word in the same clause as the checked number, before or after it, turns it around: "not", "never",
@@ -169,7 +170,8 @@ for, so it becomes an "Opinion" when:
   "22% lower", "95 days fewer", "$6.4M a month", "75% per quarter";
 - the sentence adds a condition that makes it a different plan: "without", "after", "if", "even if",
   "even with", "once", "last year", "in a bad year" (except for P10), "stretch";
-- the sentence ranks the number against other channels: "lowest", "highest", "quicker than every other";
+- the sentence ranks a result of the whole plan ("the highest P50 yet"), which the check cannot test (a
+  channel's input ranked against the other channels is checked instead, below);
 - a count of one to three is about customers, clients, accounts, deals or partners and is not in the plan
   ("you lost 3 of your top 3 customers");
 - it leans on an amount with no number: "hundreds", "thousands", "most firms", "the majority", "nearly all",
@@ -178,12 +180,17 @@ for, so it becomes an "Opinion" when:
 Where the plan has the facts, a direction or comparison is checked against them rather than taken on trust:
 a what-if line that says the chance "rises", "falls" or "stays the same" must match the rerun; a P10, P50
 or P90 line that says "above" or "below the target" must match the target; a history line that says the
-file is "ahead of", "behind" or "the same as" the plan must match both; and "the biggest risk in the
-what-ifs" must be the what-if with the lowest chance.
+file is "ahead of", "behind" or "the same as" the plan must match both; a chance said as the share of runs
+"below the target" is the chance of missing, not of hitting; a line that compares two named channels, or
+ranks one ("the longest cycle", "more than any other channel"), must match the channels' own numbers; a
+monthly input given "a year" is a different number; a P10 or P90 called "the usual year" is not; and "the
+biggest risk in the what-ifs" must be the what-if with the lowest chance. The what-if's own name ("a 10%
+price rise") is not read as a direction, and words about the model ("after 4,000 runs") or the plan's own
+period ("next year") are not read as conditions.
 
 These are reading rules, not understanding. They catch the common ways of turning a number around, and
 `tests/board-reading.test.ts` lists the lines they were written against. A sentence can still say
-something false in words the rules do not read, which is why the badge vouches for the number only.
+something false in words the rules do not read, which is why the tick sits on the number only.
 
 The page's own lines are held to the same rules.
 

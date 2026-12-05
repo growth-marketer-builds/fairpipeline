@@ -782,6 +782,27 @@ input[aria-invalid='true'] {
   color: var(--ink);
   border: 1px solid var(--rule-strong);
 }
+.tag-ai {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+/* A checked AI number: only the figure carries the tick, never the sentence around it. */
+mark.num-ok {
+  background: var(--go-bg);
+  color: var(--ink);
+  padding: 0 4px;
+  border-radius: 4px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  font-weight: 700;
+}
+.num-ok-tag {
+  margin-left: 4px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--go);
+  white-space: nowrap;
+}
 .tag-opinion {
   background: var(--surface-2);
   color: var(--ink-2);

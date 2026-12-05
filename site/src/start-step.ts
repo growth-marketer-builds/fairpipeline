@@ -8,10 +8,9 @@ import { orrinvaleDealsCsv } from '../../src/samples/deals.js';
 import { parseCsv, type DateOrder } from '../../src/csv/read.js';
 import { applyHistory, attachHistory, defaultTargets, FIELD_LABEL, guessColumns, readDeals, summarise, type Field, type Mapping } from '../../src/csv/history.js';
 import { $, h } from './dom.js';
-import { state, nudge, plan, money, announce, setNudge } from './state.js';
+import { state, plan, money, announce, setNudge } from './state.js';
 import { go, setPlan } from './steps.js';
 import { lastYearWon } from './channels-step.js';
-import { tagFor } from './board-room.js';
 
 // ---------- Step 1: start ----------
 /** The example's odds on the start screen, worked out live from the same engine. */

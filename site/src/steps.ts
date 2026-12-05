@@ -1,12 +1,12 @@
 // Moving between the six steps, and working out the results as they are needed.
 import { simulate } from '../../src/engine/simulate.js';
 import { sensitivitySteps } from '../../src/engine/sensitivity.js';
-import { PRESETS, runEach } from '../../src/engine/scenarios.js';
+import { runEach } from '../../src/engine/scenarios.js';
 import { planProblems } from '../../src/engine/plan.js';
 import { monthName } from '../../src/engine/format.js';
 import { type Plan } from '../../src/engine/types.js';
 import { $, h, tick } from './dom.js';
-import { TRIALS, SENS_TRIALS, state, nudge, plan, money, announce, setNudge } from './state.js';
+import { TRIALS, SENS_TRIALS, state, plan, money, announce, setNudge, allScenarios, flow } from './state.js';
 import { renderChannels, showProblems } from './channels-step.js';
 import { renderTargetFields, renderOdds } from './odds-step.js';
 import { renderWhatIfs } from './whatifs-step.js';
@@ -130,4 +130,5 @@ function renderCurrent() {
   if (state.step === 6) renderSheet();
 }
 
-export const allScenarios = () => [...PRESETS, ...state.custom];
+flow.changed = changed;
+flow.refresh = refresh;

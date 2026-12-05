@@ -77,8 +77,9 @@ chance before and after.
   through the same number check. A line that quotes a number from outside your plan is dropped and listed
   under "Lines we dropped".
 
-The tags say what to trust: "From your numbers" was written by the page, "Number checked" passed the check,
-and "Opinion" is the AI's view with nothing to check.
+The tags say who wrote a line: "From your numbers" was written by the page, "AI's view" by the AI, and
+"Opinion" is a line with nothing the code could check. On an AI line, only the number that matches your plan
+is marked with a tick and "matches your plan". The tick is for that number, not for the sentence.
 
 ## Taking it to the board
 

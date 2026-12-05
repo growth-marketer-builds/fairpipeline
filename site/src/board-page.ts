@@ -8,8 +8,7 @@ import { fixIsValid, tryFix } from '../../src/board/evidence.js';
 import { cfoRead, onOwnHistory } from '../../src/board/fixed.js';
 import { $, h } from './dom.js';
 import { landingChart } from './charts.js';
-import { margin, teamCost, state, plan, money } from './state.js';
-import { boardCtx } from './board-room.js';
+import { margin, teamCost, state, plan, money, boardCtx } from './state.js';
 
 // ---------- Step 6: board page ----------
 export function renderSheet() {

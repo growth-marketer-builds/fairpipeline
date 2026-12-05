@@ -332,6 +332,11 @@ for (const [name, viewport] of SIZES) {
   const checkedAi = await page.locator('#board .challenge.checked').count();
   const dropped = await page.locator('#board details.dropped li').count();
   if (opinions !== 1 || checkedAi < 2 || dropped !== 1) problems.push(`${where}: expected 1 opinion, 2 checked and 1 dropped line, got ${opinions}, ${checkedAi} and ${dropped}`);
+  // The tick sits on the checked number, never on the whole sentence.
+  const marks = await page.locator('#board mark.num-ok').allTextContents();
+  if (!marks.some((m) => m.startsWith('$32K') && m.includes('matches your plan'))) problems.push(`${where}: the checked number is not marked inside its line (${JSON.stringify(marks)})`);
+  if (await page.locator('#board .tag-checked').count()) problems.push(`${where}: a whole sentence still carries a green check tag`);
+  if (process.env.SHOTS) await page.locator('#board .persona').first().screenshot({ path: `${process.env.SHOTS}/ai-board.png` });
   if (await page.evaluate(() => Object.keys(localStorage).some((k) => localStorage.getItem(k)?.includes('sk-ant')))) problems.push(`${where}: the key was stored without "remember" ticked`);
   await ctx.close();
   console.log(`Checked ${where}.`);

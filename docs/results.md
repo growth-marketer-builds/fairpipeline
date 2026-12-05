@@ -73,7 +73,7 @@ wrongly in the method. The hand-worked plans and the exact averages cover that.
 
 ## Reviews
 
-Six rounds of review by AI agents playing a recruiter, a head of growth, a CRO, a senior engineer and a
+Seven rounds of review by AI agents playing a recruiter, a head of growth, a CRO, a senior engineer and a
 sceptic on X, each scoring out of 10 and quoting the line behind every point lost. Each round's findings
 were fixed before the next. What they changed, among other things:
 
@@ -84,8 +84,18 @@ were fixed before the next. What they changed, among other things:
 - A shorter cycle speeds up new deals only, so a what-if cannot pile the pipeline into the first month.
 - The number check reads the words around a number in both directions, checks a stated direction or
   comparison against the plan, and treats conditions, ranks and changes as opinions. A sixth reviewer's 33
-  false lines lose their badge and 12 honest lines keep it (`tests/board-reading.test.ts`). These are the
+  false lines lose the tick and 12 honest lines keep it (`tests/board-reading.test.ts`). These are the
   lines the rules were written against, so they show the rules work, not how often a new line slips past.
+- The tick moved from the sentence to the number. An AI line is labelled "AI's view", and only the number
+  that matches the plan is marked "✓ matches your plan", so a true number never vouches for the words
+  around it. A seventh reviewer's 66 false lines now lose the tick and 12 honest lines keep it, as do 39
+  false and 15 honest lines written afterwards with the same ideas in other words
+  (`tests/board-reading-round7.test.ts`). The check now also uses facts it already held: a chance said as
+  "runs below the target", two channels compared by name, a rank worked out from the channels' own
+  numbers, a monthly input given for a year, and a P10 or P90 called the usual year. These too are the
+  lines the rules were written against.
+- An AI reply that names an input or result the plan does not have, such as "spend" or "winRate", is no
+  check at all, rather than an error on the page.
 
 ## What these results do not show
 

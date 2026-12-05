@@ -362,6 +362,17 @@ describe('AI lines from a stand-in reply', () => {
     expect(toObjection({ text: 'x', persona: 'king', check_type: 'input', channel: 'events', input: 'oppToWin', value: 'lots' })).toEqual({ persona: 'cfo', text: 'x', check: { type: 'none' } });
     expect(toObjection({ text: '' })).toBeNull();
     expect(toObjection({ text: 'y', fix_kind: 'scenario', fix_scenario: 'made-up' })!.fix).toBeUndefined();
+    // An input or result the plan does not have is no check at all, and the line never throws.
+    for (const raw of [
+      { text: 'Paid search spend is $10,000 a month.', check_type: 'input', channel: 'paid', input: 'spend', value: 10000 },
+      { text: 'Paid search wins 22%.', check_type: 'driver', channel: 'paid', input: 'winRate' },
+      { text: 'Revenue is $8.2M.', check_type: 'result', metric: 'revenue', value: 8.2e6 },
+      { text: 'The odds are 75%.', check_type: 'result', metric: 'constructor', value: 75 },
+    ]) {
+      const o = toObjection(raw)!;
+      expect(o.check).toEqual({ type: 'none' });
+      expect(() => verify(o, ctx, say())).not.toThrow();
+    }
   });
 
   it('reads a reply to an answer back', () => {

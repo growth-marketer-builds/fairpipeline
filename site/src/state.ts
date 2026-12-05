@@ -1,10 +1,11 @@
 // The run count, the page's state and small helpers every step uses.
-import { type ScenarioResult } from '../../src/engine/scenarios.js';
+import { PRESETS, type ScenarioResult } from '../../src/engine/scenarios.js';
+import { type BoardContext } from '../../src/board/context.js';
 import { type Plan, type Scenario, type SimResult, type Swing } from '../../src/engine/types.js';
 import { type ChannelHistory } from '../../src/csv/history.js';
 import { type Objection } from '../../src/board/evidence.js';
 import { sayFor } from '../../src/board/fixed.js';
-import { $, tick } from './dom.js';
+import { $ } from './dom.js';
 import { money as fmtMoney } from '../../src/engine/format.js';
 
 
@@ -59,3 +60,18 @@ export const announce = (t: string) => {
   el.textContent = '';
   setTimeout(() => (el.textContent = t), 30);
 };
+
+/** Every what-if: the presets, then the visitor's own. */
+export const allScenarios = () => [...PRESETS, ...state.custom];
+
+/** What the board room and the board page read, once the odds, what-ifs and drivers are ready. */
+export function boardCtx(): BoardContext | null {
+  if (!state.base || !state.scenarios || !state.swings) return null;
+  return { plan: plan(), base: state.base, scenarios: state.scenarios, swings: state.swings, history: state.byChannel };
+}
+
+/**
+ * Asks the steps make of the page as a whole: mark the plan changed, or run it again. steps.ts fills these
+ * in when it loads, so a step can ask without importing steps.ts back.
+ */
+export const flow: { changed: () => void; refresh: () => Promise<void> } = { changed: () => {}, refresh: async () => {} };

@@ -86,15 +86,15 @@ AI personas tend to flatter, and they make numbers up. Here each line is held to
 | Label | What it means |
 | --- | --- |
 | From your numbers | Written by the page from your plan, so its numbers are yours by design |
-| Number checked | Written by the AI. The check passed, the line names what was checked (the channel and input, or the result), quotes the checked number, and passes the reading rules below. It vouches for the number, not for the rest of the sentence |
+| AI's view, with a ticked number | Written by the AI. When the check passes, the line names what was checked (the channel and input, or the result), quotes the checked number and passes the reading rules below, that number alone is marked "✓ matches your plan". The tick sits on the number, not the sentence |
 | Opinion | Nothing the code could check. Weigh it yourself |
 
 The check reads numbers in digits and in words ("sixty-five percent", "two million", "double", "a third",
 "a fifth", "2x", "a dozen"), and each must match a number in your plan about the same thing the line talks
-about. A number written some other way can slip past it, so the tag vouches for the numbers it read. "Paid search wins 60% of
+about. A number written some other way can slip past it, so the tick vouches for the number it marks. "Paid search wins 60% of
 deals" cannot borrow the 60% chance of hitting the target, and a number about something outside the plan
 ("competitors grow 87% a year") gets the line dropped. The check reads numbers and the words around them,
-not meaning. It takes the badge away for common ways of turning a number around ("75% is the chance of
+not meaning. It takes the tick away for common ways of turning a number around ("75% is the chance of
 missing the target", "anything but 75%", "falls by 75%"), for a condition that makes it a different plan
 ("without Partners", "after a budget cut"), for a rank it cannot test ("the lowest of any channel"), for
 customers the plan does not hold, and for amounts with no number ("several", "most plans"). Where the plan
@@ -172,7 +172,7 @@ npm run check:demo     # the demo in a real browser (needs Playwright with Chrom
   checks the file's reading has no lean either way.
 - **The number check and the board room.** Every built-in challenge passes, a stand-in AI reply with a
   made-up number has that line dropped, a true number borrowed for a different claim is never marked
-  checked, 33 lines written to fool the check lose their badge while 12 honest ones keep it,
+  checked, 99 lines two reviewers wrote to fool the check lose the tick while 24 honest ones keep it,
   numbers in words are read, and every fix runs. The number-check and CSV cases are the cases the rules
   were written against, so they show the rules do what they say, not how often a new AI line slips past.
 - **The demo.** `npm run check:demo` walks every step at desktop, laptop and phone sizes in light and dark,

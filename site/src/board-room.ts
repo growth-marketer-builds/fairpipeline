@@ -2,18 +2,13 @@
 import { customScenario, runEach } from '../../src/engine/scenarios.js';
 import { chanceShift } from '../../src/engine/format.js';
 import { type BoardContext } from '../../src/board/context.js';
-import { PERSONAS, checkKey, fixIsValid, tryFix, verify, type Objection, type PersonaId, type Verified } from '../../src/board/evidence.js';
+import { PERSONAS, checkKey, checkedAt, fixIsValid, tryFix, verify, type Objection, type PersonaId, type Verified } from '../../src/board/evidence.js';
 import { answerCheck, cfoRead, fixedChallenges } from '../../src/board/fixed.js';
 import { $, h, store } from './dom.js';
-import { State, state, aiKey, plan, money, say, announce, setAiKey } from './state.js';
-import { changed, refresh } from './steps.js';
+import { State, state, aiKey, plan, money, say, announce, setAiKey, boardCtx, flow } from './state.js';
 import { BADGE } from './settings.js';
 
 // ---------- Step 5: board room ----------
-export function boardCtx(): BoardContext | null {
-  if (!state.base || !state.scenarios || !state.swings) return null;
-  return { plan: plan(), base: state.base, scenarios: state.scenarios, swings: state.swings, history: state.byChannel };
-}
 
 export function renderBoard() {
   const ctx = boardCtx();
@@ -61,10 +56,24 @@ export function renderBoard() {
 
 const markAi = (o: Objection): Objection => ({ ...o, ai: true });
 
-/** The label on a line: what the code checked, never more. */
+/** The label on a line: who wrote it, never a stamp on the whole sentence. */
 export function tagFor(v: Verified): HTMLElement {
   if (v.status !== 'checked') return h('span', { class: 'tag tag-opinion' }, 'Opinion');
-  return v.ai ? h('span', { class: 'tag tag-checked' }, 'Number checked') : h('span', { class: 'tag tag-built' }, 'From your numbers');
+  return v.ai ? h('span', { class: 'tag tag-ai' }, "AI's view") : h('span', { class: 'tag tag-built' }, 'From your numbers');
+}
+
+/**
+ * The words of a line. On a checked AI line only the checked number is marked, with a tick and "matches your
+ * plan", so a true number never lends its tick to the words around it.
+ */
+export function lineBody(v: Verified, ctx: BoardContext): (string | HTMLElement)[] {
+  const at = v.ai && v.status === 'checked' ? checkedAt(v.text, v.check, ctx) : null;
+  if (!at) return [v.text];
+  return [
+    v.text.slice(0, at.start),
+    h('mark', { class: 'num-ok' }, v.text.slice(at.start, at.end), h('span', { class: 'num-ok-tag' }, h('span', { 'aria-hidden': 'true' }, '✓'), ' matches your plan')),
+    v.text.slice(at.end),
+  ];
 }
 
 function challengeItem(v: Verified, ctx: BoardContext, key: string, withReply = true): HTMLElement {
@@ -116,7 +125,7 @@ function challengeItem(v: Verified, ctx: BoardContext, key: string, withReply = 
     'li',
     { class: `challenge ${v.status}` },
     tagFor(v),
-    h('p', { class: 'c-text' }, v.text),
+    h('p', { class: 'c-text' }, ...lineBody(v, ctx)),
     h('p', { class: 'c-evidence' }, v.status === 'checked' ? (v.evidence ?? '') : (v.why ?? '')),
     tools,
     out,
@@ -139,7 +148,7 @@ async function reply(v: Verified, text: string, box: HTMLElement, ctx: BoardCont
     const o = await aiReply(aiKey, $<HTMLSelectElement>('ai-model').value, ctx, v.persona as PersonaId, v.text, text);
     const r = verify(markAi(o), ctx, say());
     if (r.status === 'dropped') box.textContent = `The reply was dropped: ${r.why}`;
-    else box.replaceChildren(tagFor(r), ' ', r.text, r.evidence ? h('span', { class: 'c-evidence' }, ` ${r.evidence}`) : '');
+    else box.replaceChildren(tagFor(r), ' ', ...lineBody(r, ctx), r.evidence ? h('span', { class: 'c-evidence' }, ` ${r.evidence}`) : '');
   } catch (e) {
     box.textContent = (e as Error).message || 'The AI could not be reached.';
   }
@@ -154,9 +163,9 @@ function keepFix(v: Verified) {
   } else if (f.kind === 'reps') p.team.reps = Math.round(f.reps);
   else if (f.kind === 'target') p.target = Math.round(f.target);
   state.ai = null;
-  changed();
+  flow.changed();
   announce('Changed your plan. Running it again.');
-  void refresh();
+  void flow.refresh();
 }
 
 function keepAsWhatIf(v: Verified) {
