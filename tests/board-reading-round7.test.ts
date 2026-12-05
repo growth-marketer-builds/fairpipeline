@@ -75,8 +75,9 @@ The chance of hitting the target is roughly 75% lower than last year.
 The chance of hitting the target is 75% in the first quarter alone.`.split('\n');
 // Wrong sentences around a right number. The tick stays, on the number alone, and the words stay the AI's.
 // Since the eleventh review a period said away from the number is the AI's words, as the page says.
-const WORDS = `You have a 75% chance of hitting the target in every single quarter.
-Nobody believes the chance of hitting the target is 75%, and they are right.
+// Since the thirteenth review, words in the number's own clause that make it another figure (a chance of missing,
+// months under capacity, a cost, a bound after the noun) take the tick away. Those lines moved to the round 13 tests.
+const WORDS = `Nobody believes the chance of hitting the target is 75%, and they are right.
 Should Events dry up, the chance of hitting the target is 75%.
 With half the budget, the chance of hitting the target is 75%.
 Against a much higher target, the chance of hitting it is 75%.
@@ -118,7 +119,6 @@ Paid search won 22% of deals in your file, well above the plan.
 Paid search wins 22% of deals, and Outbound wins more.
 Events deals take 95 days to close, sooner than Content deals.
 Events deals take 95 days to close, your shortest cycle.
-Events deals take 95 days to close at the very most.
 Every Paid search lead turns into an $18,000 deal.
 Leads per month in Events is the least important input in this plan.
 Events leads hardly matter to the odds.

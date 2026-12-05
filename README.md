@@ -94,9 +94,12 @@ The check reads numbers in digits and in words ("sixty-five percent", "two milli
 about. "Paid search wins 60% of deals" cannot borrow the 60% chance of hitting the target, and a number about
 something outside the plan ("competitors grow 87% a year") gets the line dropped. The check reads numbers, not
 meaning, so the tick vouches for the number it marks and nothing else: the words further from it are the
-AI's. The words touching the number must be ones the check knows: a short list of linking words before it
-("is", "of", "brings"), and after it the figure's own noun ("chance", "deals", "in new bookings") and a frame
-("in the plan", "if Events slips", "today"). Anything else gets one plain reason: "The check could not read
+AI's. The words touching the number must be ones the check knows, for that kind of figure: a linking word
+before it ("is", "of", "at"), where "brings" and "earns" go with bookings and "spends" and "costs" with spend;
+after it the figure's own noun ("chance", "deals", "in new bookings"), then the end of the clause or a frame
+("in the plan", "if Events slips", "today"). Words in the number's own clause that make it another figure
+take the tick away too: "a 75% chance of missing", "under capacity in 21% of months", "95 days to get paid".
+Anything else gets one plain reason: "The check could not read
 how 75% is used here, so it does not vouch for it." A wording the check has not met loses the tick rather
 than keeping it. Some forms get a reason of their own: another kind of figure ("not 75%", "more than 75%",
 "falls by 75%", "75% per quarter", "323 deals in Q1", "$6.4M a rep", "$6.4M from Events" for a whole-plan

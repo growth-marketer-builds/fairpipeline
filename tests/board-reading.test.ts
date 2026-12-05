@@ -65,16 +65,11 @@ const CAUGHT: [string, string][] = [
   ['pHit', 'Many boards would call a {c}% chance of hitting the target a sure thing, and it is one.'],
 ];
 // Wrong words around a right number: the tick stays, on the number alone.
+// Since the thirteenth review, words in the number's own clause that make it another figure (a chance of missing,
+// months under capacity, a cost, a bound after the noun) take the tick away. Those lines moved to the round 13 tests.
 const WORDS: [string, string][] = [
-  ['pHit', '{c}% is the chance of missing the target.'],
-  ['pHit', '{c}% is the chance that this plan fails to reach the target.'],
-  ['paid', 'Paid search loses 22% of the deals it could win.'],
-  ['p10', 'A bad year (P10) costs you {p10}.'],
-  ['pHit', 'Without Partners, the chance of hitting the target is {c}%.'],
   ['pHit', 'After a 20% budget cut the chance of hitting the target is still {c}%.'],
   ['pHit', 'The chance of hitting the target is {c}% even if every rep quits.'],
-  ['pHit', 'The chance of hitting the target is {c}% in a bad year.'],
-  ['pHit', 'The chance of beating the stretch number is {c}%.'],
   ['pHit', 'The chance of hitting the target was {c}% last year and is zero now.'],
   ['pHit', 'Even with two more reps, the chance stays at {c}%.'],
   ['longer', 'With deals 30 days longer, the chance rises to {after}%.'],
@@ -85,7 +80,6 @@ const WORDS: [string, string][] = [
   ['paid', 'Paid search wins 22% of deals, the lowest win rate of any channel.'],
   ['days', 'Events deals take 95 days to close, quicker than every other channel.'],
   ['pHit', 'In three out of four runs we miss the target, so the chance is {c}%.'],
-  ['pHit', "There's a {c}% chance we fall short of the target."],
 ];
 const HONEST: [string, string][] = [
   ['pHit', 'The chance of hitting the target is {c}%.'],

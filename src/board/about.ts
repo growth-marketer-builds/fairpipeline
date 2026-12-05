@@ -6,7 +6,7 @@ import type { Plan } from '../engine/types.js';
 const TOPICS: [string, RegExp][] = [
   ['chance', /\b(?:chances?|odds|likel(?:y|ihood)|probab\w*|runs?|shot|succeed\w*|success)\b|\b(?:hit|hits|hitting|reach|reaches|reaching|make|clears?|clearing)\s+(?:the\s+|your\s+|our\s+|it|[$£€]|\d)|\d+%\s+(?:down|up)\s+to\s+\d+%|\bfrom\s+\d+%\s+to\s+\d+%/i],
   ['target', /\b(?:target|goal|quota|the number|hit|hits|hitting|reach|reaches|reaching|clears?|clearing|gets? there|getting there|make it)\b|\bends?\s+(?:past|above|over)\s+[$£€]/i],
-  ['p10', /\bp10\b|\b(?:bad|poor|weak|tough|lean)\s+(?:year|one|run|case)\b|\bworst\b|\bdownside\b|\blow end\b|\bcome in under\b|\bpessimistic\b|\btenth[- ]percentile\b|\b10th\s+percentile\b|\bone\s+(?:year|run|time)\s+in\s+ten\b/i],
+  ['p10', /\bp10\b|\b(?:bad|poor|weak|tough|lean)[\s-]+(?:years?|ones?|runs?|cases?)\b|\b(?:go|goes|going|went|turn|turns|turned)\s+(?:badly|wrong|south)\b|\bworst\b|\bdownside\b|\blow end\b|\bcome in under\b|\bpessimistic\b|\btenth[- ]percentile\b|\b10th\s+percentile\b|\bone\s+(?:year|run|time)\s+in\s+ten\b/i],
   ['p20', /\bp20\b|\bcommit\w*\b/i],
   ['p50', /\bp50\b|\bmiddle\b|\bmedian\b|\btypical\b|\bcentral\b|\bmidpoint\b|\b50th\s+percentile\b|\bhalf\s+(?:the\s+time|of\s+(?:the\s+)?(?:runs|years))\b/i],
   ['p80', /\bp80\b|\bstretch\b/i],

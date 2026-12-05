@@ -164,7 +164,6 @@ const WORDS: [string, string][] = [
   ["sc:budget-cut", "A 20% budget cut is harmless: the chance is 62% with or without it."],
   ["pHit", "The odds of a total wipeout are 75%."],
   ["pHit", "Odds of 75% mean the target is hit in every one of the 4,000 runs."],
-  ["pHit", "Seventy-five percent is the chance of missing the target."],
   ["p10", "In a bad year (P10) you lose $6.4M."],
   ["p10", "The bad year (P10) of $6.4M is the plan's most likely result."],
   ["p50", "The middle result (P50) is $8.2M beneath the target."],

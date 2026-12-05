@@ -163,6 +163,25 @@ were fixed before the next. What they changed, among other things:
   ($6.4M)"). Seventeen older test lines that were false in the words touching the number used to keep the
   tick and now lose it (`tests/board-reading-round12.test.ts`). These are the lines the check was fixed
   against, so they show it works on them, not how often a new line slips past.
+- Words in the number's own clause must not make it another figure. A thirteenth reviewer sent 742 fresh
+  lines: 213 honest, 224 with a figure that is not the plan's, and 305 that quote a true number as another
+  kind of figure. 82 of those 305 kept the tick. The check knew which words could touch a number, but not
+  which kind of figure they belonged to: "The bad year costs $6.4M" passed for bookings, "Spend brings in
+  $1.37M" for spend, "a 75% chance of missing the target" for the chance of hitting it, and after "chance"
+  or "of months" any words at all could follow ("in 21% of months at least"). Two honest lines got a reason
+  that was not true of them ("talks about something else"), and one loss ("A bad year wipes out $6.4M")
+  was marked as matching. Now the verb before a figure is read by kind; words of missing the target in the
+  number's clause take a chance's tick; a bound, a period or a split after a chance, a rate or a share of
+  months takes it too; months under capacity, a cycle to get paid, deals that churn, another target and a
+  plan without one of its channels each get a reason of their own; a line whose figures are all plan
+  numbers it does not name is greyed rather than dropped; and a line the check cannot bind says what was
+  checked ("The line does not name what was checked (the bad year (P10))"). 194 of the 213 honest lines
+  keep the tick (184 before), no line with another figure is marked, and 1 of the 305 other-kind lines
+  keeps it ("The chance of hitting the target next year is 75%", true when the plan is for next year).
+  Twelve older test lines kept the tick on the number alone and now lose it. Of 51 other honest lines in
+  other words, not used to tune the check, 49 keep the tick; the two that do not lost it before these fixes
+  too (`tests/board-reading-round13.test.ts`). These are the lines the check was fixed against, so they show it
+  works on them, not how often a new line slips past.
 
 How often fresh lines found a fault, round by round, before that round's fixes. Each reviewer wrote new
 lines aimed at the rules then in place, so these rates are higher than a real AI's would be, and they fall
@@ -174,6 +193,7 @@ only as far as the next fresh set shows:
 | Tenth | 192 | 34 (18%) | 70 | 32 (46%) | not counted apart | not counted apart |
 | Eleventh | 279 | 35 (13%) | 117 | 66 (56%) | 58 | 52 (90%) |
 | Twelfth | 264 | 55 (21%) | 184 | 54 (29%) | 99 | 89 (90%) |
+| Thirteenth | 213 | 2 (1%) | 224 | 1 (0.4%) | 305 | 82 (27%) |
 
 ## What these results do not show
 

@@ -94,6 +94,11 @@ const METRIC_LABEL: Record<Metric, string> = {
   wins: 'won deals in the period',
 };
 
+/** Words of a loss or a negative sum. A line with one never greys on a figure that merely equals a plan number. */
+const LOSS_WORDS = /\b(?:loss|losses|los(?:e|es|ing)|lost|negative|minus|red\s+ink|in\s+the\s+red|underwater|debt|deficit|owe[sd]?|shortfall|wipes?\s+out)\b|[-−\u2013]\s*[$£€]?\d|\([$£€]\d/i;
+
+const SAME_UNIT = (q: Quoted, f: Fact) => f.unit === q.unit || (q.unit === 'plain' && f.unit === 'count');
+
 const isShare = (m: Metric) => m === 'pHit' || m === 'overCapacity';
 
 /** How close a quoted value must be to count as the same number. */
@@ -120,6 +125,23 @@ export function verify(o: Objection, ctx: BoardContext, say: Say, allowed: Fact[
     const said = t.filter((k) => !k.startsWith('ch:') && !['period', 'change', 'gap', 'history'].includes(k));
     if (!said.length && t.some((k) => k.startsWith('ch:')))
       return { ...o, status: 'dropped', why: `Quotes ${line.unknown.join(', ')} without saying what it measures, so it cannot be tied to a number in your plan.` };
+    // Every figure is one of the plan's numbers, but the words do not say which: grey, not gone. "Our low end is $6.4M
+    // and our high end is $10.2M" quotes the P90 without naming it, and nothing in the line is outside the plan.
+    const unknown = quotedNumbers(text).filter((q) => line.unknown.includes(q.raw));
+    // Only a figure written as the plan's own number, to the precision it was written in, counts: "$8.25M" is not $8.23M.
+    // A loss or a sign is another figure, and drops: "a $6.4M loss", "-$6.4M".
+    const exact = (q: Quoted) => allowed.some((f) => SAME_UNIT(q, f) && Math.abs(q.value - f.value) <= q.halfStep + 1e-9);
+    // A figure whose own clause names a plan number with another value is that number, wrong: "the chance is 70%".
+    const wrongFor = (q: Quoted) => {
+      const { clause } = around(text, q.at, q.raw.length);
+      const named = allowed.filter((f) => SAME_UNIT(q, f) && about(clause, f.label, ctx.plan));
+      return named.length > 0 && !named.some((f) => Math.abs(q.value - f.value) <= q.halfStep + 1e-9);
+    };
+    // And the line must be about the plan: it ties another number to the plan, or names something the plan measures.
+    // "Competitors grow 75% a year" is about nothing in the plan, and drops however its number happens to fall.
+    const ofPlan = line.matched.length > 0 || said.length > 0;
+    if (ofPlan && unknown.length && unknown.every(exact) && !unknown.some(wrongFor) && !LOSS_WORDS.test(text))
+      return { ...o, status: 'opinion', why: `Quotes ${line.unknown.join(', ')}, the same as ${line.unknown.length > 1 ? 'numbers' : 'a number'} in your plan, but the line does not tie ${line.unknown.length > 1 ? 'them' : 'it'} to ${line.unknown.length > 1 ? 'those numbers' : 'that number'}, so it is not checked.` };
     return { ...o, status: 'dropped', why: `Quotes ${line.unknown.join(', ')}, which it could not tie to a number in your plan.` };
   }
   const opinion = (why: string): Verified => ({ ...o, status: 'opinion', why });
@@ -170,7 +192,7 @@ const CHANGE_BEFORE = new RegExp(
 const OF_RUNS = /^\s*of\s+(?:the\s+|all\s+|its\s+)?(?:[\d,]+\s+)?(?:[\w-]+\s+)?(?:runs?|simulations?|trials?|years?|outcomes?|time)\b/i;
 /** A whole-plan result said of one seller right before the number: "Each rep has a 75% chance", "Reps each win 323". */
 const PER_HEAD_BEFORE = new RegExp(
-  String.raw`\b(?:(?:each|every|any\s+one|the\s+average|a\s+typical|the\s+typical)\s+(?:single\s+)?(?:sales\s+)?(?:rep|seller|salesperson|sales\s*person|account\s+executive|AE)|reps\s+each)\s+(?:[a-z]+\s+){0,2}(?:a\s+|an\s+)?$` +
+  String.raw`\b(?:(?:each|every|any\s+one|the\s+average|a\s+typical|the\s+typical)\s+(?:single\s+)?(?:sales\s+)?(?:rep|seller|salesperson|sales\s*person|account\s+executive|AE|channel)|reps\s+each|channels\s+each)\s+(?:[a-z]+\s+){0,2}(?:a\s+|an\s+)?$` +
     // "The average deal is $8.23M": one deal or customer said to carry the whole plan's figure.
     String.raw`|\b(?:each|every|any\s+one|the\s+average|an\s+average|a\s+typical|the\s+typical)\s+(?:single\s+)?(?:deal|customer|invoice|contract)\s+(?:is\s+worth|is|was|comes\s+to|pays|brings(?:\s+in)?|worth)\s+(?:about\s+|around\s+)?$` +
     // "A rep's average result is $8.23M".
@@ -348,8 +370,12 @@ function quoteOf(text: string, c: Check, ctx?: BoardContext): { q: Quoted; at: n
   };
   // The channel named nearest the figure, on either side, in its sentence: "Content's win rate is 25%, the same 25%
   // that is Partners' low end" gives the second 25% to Partners.
-  const namedBefore = (h: { at: number }) => {
+  const namedBefore = (h: { at: number; q: Quoted }) => {
     if (!ctx || !('channel' in c)) return 0;
+    // A channel named right after the figure owns it: "35 is the low end for Events".
+    const on = ctx.plan.channels.filter((x) => x.on && x.name.trim());
+    const own = new RegExp(String.raw`^\s*(?:[\w%'’-]+\s+){0,6}?(?:for|in|from|at|of)\s+(?:the\s+)?(${on.map((x) => esc(x.name.trim())).join('|')})\b`, 'i').exec(around(text, h.at, h.q.raw.length).after);
+    if (own) return on.find((x) => x.name.trim().toLowerCase() === own[1]!.toLowerCase())?.id === c.channel ? 0 : 1;
     let last = '';
     let lastAt = -1;
     for (const ch of ctx.plan.channels.filter((x) => x.on && x.name.trim())) {
@@ -386,7 +412,7 @@ function quoteOf(text: string, c: Check, ctx?: BoardContext): { q: Quoted; at: n
   };
   const subject = subjectIn(words);
   const subjectWide = subjectIn(wide);
-  const rank = (h: { q: Quoted; at: number }) => [/\d/.test(h.q.raw) ? 0 : 1, exact(h), source(h), namedBefore(h), named(h), subject(h), subjectWide(h), later(h), Math.abs(h.q.value - c.value)];
+  const rank = (h: { q: Quoted; at: number }) => [/\d/.test(h.q.raw) ? 0 : 1, exact(h), namedBefore(h), source(h), named(h), subject(h), subjectWide(h), later(h), Math.abs(h.q.value - c.value)];
   return hits.sort((a, b) => {
     const [ra, rb] = [rank(a), rank(b)];
     const i = ra.findIndex((x, k) => x !== rb[k]);
@@ -453,7 +479,14 @@ function asQuoted(text: string, c: Check, ctx: BoardContext): string | null {
   const denied = /^\s*as\b/i.test(after) ? null : DENIED_BEFORE.exec(head);
   if (denied) return `The line denies the number ("${denied[0].trim()} ${q.raw}"), so the check cannot vouch for it.`;
   const bound = BOUND_BEFORE.exec(head);
-  if (bound) return `The line gives a bound ("${bound[0].trim()} ${q.raw}"), not the number that was checked.`;
+  // A percentile is a bound by definition: "the worst tenth of runs come in under $6.4M", "half the runs finish above $8.2M".
+  const definition =
+    c.type === 'result' &&
+    !!bound &&
+    ((c.metric === 'p10' && /\b(?:under|below|less\s+than|lower\s+than|short\s+of)\s*$/i.test(bound[0]) && /\b(?:worst|bottom|lowest)\s+(?:tenth|10%)|\bone\s+(?:year|run|time)\s+in\s+ten\b/i.test(head)) ||
+      (c.metric === 'p90' && /\b(?:over|above|more\s+than|higher\s+than|beyond)\s*$/i.test(bound[0]) && /\b(?:best|top|highest)\s+(?:tenth|10%)|\bone\s+(?:year|run|time)\s+in\s+ten\b/i.test(head)) ||
+      (c.metric === 'p50' && /\b(?:under|below|over|above|less\s+than|more\s+than)\s*$/i.test(bound[0]) && /\bhalf\b/i.test(head)));
+  if (bound && !definition) return `The line gives a bound ("${bound[0].trim()} ${q.raw}"), not the number that was checked.`;
   // "By 75% I mean the chance" opens a definition, not a change.
   if ((CHANGE_BEFORE.test(head) && !OF_RUNS.test(after) && !/^\s*by\s*$/i.test(head)) || CHANGE_AFTER.test(after)) return `The line gives ${q.raw} as a change or a share of something else, and the check is of a level.`;
   const gapBefore = GAP_BEFORE.exec(head);
@@ -475,9 +508,11 @@ function asQuoted(text: string, c: Check, ctx: BoardContext): string | null {
   if ((c.type === 'scenario' || (c.type === 'result' && c.metric !== 'overCapacity')) && (PERIOD_SUBJECT_BEFORE.test(before) || PERIOD_LABEL.test(head)))
     return `The line gives ${q.raw} per month or per quarter, which is not how the plan measures it.`;
   if (c.type === 'result' && (PER_HEAD.test(after) || PER_HEAD_BEFORE.test(before))) return `The line splits ${q.raw} per person, deal or channel, and it is a number for the whole plan.`;
+  const other = otherFigure(text, c, q, at, before, after, rest, ctx);
+  if (other) return other;
   // A number for the whole plan pinned on one channel: "$6.4M from Events", "You spend $1.37M on Events",
   // "Events' P10 is $6.4M". Only a channel touching the number counts, and not when the sentence names several.
-  if (c.type === 'result' && pinned(text, at, before, after, ctx)) return `The line ties ${q.raw}, a number for the whole plan, to one channel.`;
+  if ((c.type === 'result' || c.type === 'scenario') && pinned(text, at, before, after, ctx)) return `The line ties ${q.raw}, a number for the whole plan, to one channel.`;
   return unread(text, c, q, at, before, ctx.plan.months, ctx.plan.channels.filter((x) => x.on && x.name.trim()).map((x) => x.name.trim()));
 }
 
@@ -500,29 +535,30 @@ const LEAD_WORDS = new Set(
     'becomes become became stays stay stayed remains remain remained run runs ran turns turn turned converts convert converted sends send sent sells sell sold rates rated ' +
     'estimates estimate estimated places place placed sets set quotes quoted cites cited lists listed reports reported settles settle settled averages average averaged averaging ' +
     'out up works work worked amounts amount amounted scores scored marks marked counts count counted ' +
-    'succeeds succeed investing invested invest by same current only nearly almost beats beat beating misses missed covers covered ' +
-    'through buys buy bought funds fund funded leaves leave left met meets meet loses lose lost losing even cut moves moved'
+    'succeeds succeed investing invested invest by same current only nearly almost beats beat beating covers covered ' +
+    'through buys buy bought funds fund funded leaves leave left met meets meet even cut moves moved'
   ).split(' '),
 );
 /** Labels that may sit right before a figure: "P10 $6.4M", "Average: $8.2M". */
-const LEAD_LABEL = /\b(?:P10|P20|P50|P80|P90|median|average|mean|midpoint|spend|wins|chance|odds|commit|stretch|target|number|plan|file|history|likely|low|high)\s*$/i;
+const LEAD_LABEL = /\b(?:(?:plan|model|team|year)['’]s|P10|P20|P50|P80|P90|median|average|mean|midpoint|spend|wins|chance|odds|commit|stretch|target|number|plan|file|history|likely|low|high)\s*$/i;
 /** Measure nouns that may sit right before a figure: "become opportunities 7% of the time", "over capacity 21% of the time". */
-const LEAD_NOUNS = new Set('opportunities opps leads deals wins customers capacity reps'.split(' '));
+const LEAD_NOUNS = new Set('opportunities opps leads deals wins customers capacity reps overloaded swamped stretched'.split(' '));
 /** A year said of a figure for the whole period, when the period is a year: "323 deals a year", "spend is $1.37M all year". */
 const WHOLE_YEAR = /^\s*(?:all\s+year|(?:over|for|across|in)\s+(?:the\s+|a\s+)?(?:whole\s+|full\s+)?year|(?:over|in|across|for)\s+(?:the\s+)?(?:next\s+)?(?:twelve|12)\s+months|a\s+year|per\s+(?:year|annum)(?:\s+of\s+the\s+plan)?|annually|\/\s*(?:year|yr))\b/i;
 /** The end of what the number says: the sentence or clause ends, or a new clause starts. */
-const FRAME_END = String.raw`(?:$|[.,;:!?)\]]|\s+(?:and|but|so|which|while|though|although|because|whereas|yet|or|then)\b)`;
+const FRAME_END = String.raw`(?:$|[.,;:!?)\]]|\s+(?:and|but|so(?!\s+far\b)|which|while|though|although|because|whereas|yet|or|then)\b)`;
 /** What may follow any checked figure (after its own noun, if it has one): a frame for the whole plan, a condition, a source. */
 const FRAME_CONT = new RegExp(
   String.raw`^(?:` +
     FRAME_END +
     String.raw`|\s+(?:in|across|over|for|during|through|throughout)\s+(?:the|this|a|your|our|its|that)\s+(?:(?:whole|full|entire|current|same|base|planning|modelled|modeled)\s+)?(?:plan(?:\s+year)?|model|simulations?|year|period|runs?|base\s+case|forecast|file|history|CRM|data|export|scenario|what-if|sheet|numbers?|case|outcomes?)\b` +
-    String.raw`|\s+(?:in|for|during|over)\s+(?:a|the)\s+(?:bad|good|poor|weak|strong|typical|middle|median|average|worst|best|tough|normal|great|downside|upside|bleak|lean|slow|soft|flat|base)\s+(?:year|case|run|outcome|scenario|one)\b` +
-    String.raw`|\s+(?:if|when|unless|once|with|without|given|assuming|under|after|until|whereas)\b` +
-    String.raw`|\s+(?:as\s+(?:planned|written|it\s+stands|things\s+stand|modell?ed|forecast|shown|of\s+today|the\s+(?:plan|model)\s+stands)|on\s+(?:paper|average|balance|the\s+(?:current\s+)?(?:plan|model|numbers))|today|now|still|overall|in\s+total|all\s+told|at\s+present|right\s+now|so\s+far|for\s+now|on\s+current\s+numbers)\b` +
+    String.raw`|\s+(?:in|for|during|over)\s+(?:a|the)\s+(?:typical|middle|median|average|normal|base)\s+(?:year|case|run|outcome|scenario|one)\b` +
+    String.raw`|\s+(?:if|when|unless|once|with|without|given|assuming|under|until|whereas)\b(?!\s+(?:measured|counted|taken|split|given|read)\s+(?:per|by|each|a|monthly|quarterly)\b)(?!\s+(?:every|each)\s+(?:single\s+)?(?:rep|seller|channel)\b)` +
+    String.raw`|\s+after\b(?!\s+(?:tax|taxes|costs?|fees|expenses|discounts?|commissions?|refunds|churn|spend)\b)` +
+    String.raw`|\s+(?:as\s+(?:planned|written|it\s+stands|things\s+stand|modell?ed|forecast|shown|of\s+today|the\s+(?:plan|model)\s+stands)|on\s+(?:paper|average|balance|the\s+(?:current\s+)?(?:plan|model|numbers))|today|now|still|overall|in\s+total|all\s+told|at\s+present|right\s+now|so\s+far(?!\s+(?:this|in|for)\b)|for\s+now|on\s+current\s+numbers)\b` +
     String.raw`|\s+at\s+(?:likely|low|high|best\s+guess|the\s+(?:likely|low|high|middle)(?:\s+end)?|its\s+(?:likely|low|high))\b` +
-    String.raw`|\s+(?:against|vs\.?|versus|than|compared)\b` +
-    String.raw`|\s+(?:is|are|was|were|would|will|could|should|might|may|must|sits|lands|looks|means|mean|gives|leaves|seems|does|did|has|had|holds|stays|remains|matches|comes|feels|reads|says|shows|suggests|sounds|needs|isn['’]t|wasn['’]t|doesn['’]t|won['’]t)\b` +
+    String.raw`|\s+(?:against|vs\.?|versus|compared)\b` +
+    String.raw`|\s+(?:is|are|was|were|would|will|could|should|might|may|must|have\s+to|need\s+to|come|close|land|arrive|happen|sits|lands|looks|means|mean|gives|leaves|seems|does|did|has|had|holds|stays|remains|matches|comes|feels|reads|says|shows|suggests|sounds|needs|isn['’]t|wasn['’]t|doesn['’]t|won['’]t)\b` +
     String.raw`|\s+(?:that|who|where|we|you|it|they|I|this|these|those|here|there)\b` +
     String.raw`|\s+(?:from|to|per|in)\s+(?:the\s+|your\s+)?(?:plan|file|history|model|simulation|runs?|CRM|data)\b` +
     String.raw`|\s+(?:according|said|says)\b` +
@@ -533,12 +569,13 @@ const FRAME_CONT = new RegExp(
     String.raw`|\s+(?:enough|safe|good|fine|okay|ok|comfortable|acceptable|reassuring|worrying|risky|realistic|solid|decent|thin|tight)\b` +
     String.raw`|\s+(?:in\s+round\s+(?:numbers|terms)|or\s+so|give\s+or\s+take|at\s+(?:best\s+(?:guess|estimate)|a\s+best\s+guess))\b` +
     String.raw`|\s+to\s+(?:get|hit|make|reach|clears?|land|close|book|win|buy|bring|fund|run)\b` +
-    String.raw`|\s+(?:between\s+them|in\s+all|together|combined|altogether|worth)\b` +
+    String.raw`|\s+for\s+(?:the\s+|your\s+|its\s+|our\s+)?(?:(?:sales\s+)?team|reps|[\d,]+\s+(?:sales\s+)?reps)\b(?!\s+(?:alone|only|on\s+(?:its|their)\s+own|by\s+(?:itself|themselves)|each|apiece))` +
+    String.raw`|\s+(?:between\s+them|in\s+all|together|combined|altogether)\b|\s+worth\s+(?:about\s+|around\s+)?[$£€]?\d` +
     String.raw`|\s+at\s+(?:these|those|the\s+planned|your|its|the\s+plan['’]s)\b` +
     String.raw`|\s+the\s+(?:likely|low|high|middle|plan(?:ned)?)\s+(?:figure|value|case|end|number|estimate)\b` +
     String.raw`|\s+on\s+(?:a\s+|the\s+|your\s+|its\s+|this\s+)?(?:(?:monthly|planned|current|total)\s+)?(?:spend|budget|ranges?|plan|numbers|inputs|assumptions)\b` +
-    String.raw`|\s+(?:more\s+or\s+less|as\s+well|too|also|either\s+way|all\s+in|all\s+told|in\s+all|in\s+the\s+middle|(?:most\s+)?likely|typical(?:ly)?)\b` +
-    String.raw`|\s+as\b|\s*(?:->|→|=>)` +
+    String.raw`|\s+(?:more\s+or\s+less|as\s+well|too(?!\s+(?:few|many|much|little|high|low|small|big|large))|also|either\s+way|all\s+in|all\s+told|in\s+all|in\s+the\s+middle|(?:most\s+)?likely|typical(?:ly)?)\b` +
+    String.raw`|\s+as\b(?!\s+(?:an?\s+)?(?:monthly|quarterly|weekly|daily|per)\b)|\s*(?:->|→|=>)` +
     String.raw`|\s+at\s+(?:worst|best|the\s+(?:low|high)(?:\s+end)?)\b` +
     String.raw`|\s+even\s+(?:if|when|with|though)\b` +
     String.raw`|\s+(?:from\s+|between\s+)?(?:the\s+)?P\d0\s*(?:to|and|-|\u2013)\s*(?:the\s+)?P\d0\b` +
@@ -563,17 +600,32 @@ const HEAD_ANY: Record<string, RegExp> = {
   capacity: /^\s+(?:of\s+(?:the\s+|all\s+)?(?:[\d,]+\s+)?(?:simulated\s+)?(?:months?|periods?|runs?|the\s+time)\b|chance\b)/i,
   rate: /^\s+(?:(?:win|close|conversion|hit|lead-to-opportunity|lead\s+to\s+opportunity)(?:\s+rate)?\b|conversion\b|opportunit\w*\b|opps?\b|deals?\b|of\s+(?:them|those|these)\b|of\s+(?:its\s+|their\s+|the\s+|your\s+|all\s+|those\s+)?(?:[\w-]+\s+){0,2}?(?:opportunit\w*|opps?|deals?|pipeline|pitches|proposals|leads?|enquiries|the\s+time)\b)/i,
   days: /^\s*(?:(?:sales\s+)?cycle\b|for\s+(?:(?:a|an|each|every|the\s+(?:average|typical))\s+)?(?:[\w-]+\s+)?deals?\b|to\s+(?:close|sign|win|land|convert|book)\b|(?:from|between)\s+(?:the\s+)?(?:first|opportunity|opp|lead|demo|meeting|creation|open|qualified|start)\b)/i,
-  spend: /^\s+(?:across|on|over)\s+(?:all\s+)?(?:(?:the|its|your|our)\s+)?(?:\w+\s+)?channels\b/i,
 };
+/** Spend said across the channels: "$1.37M across all channels". What follows is read as after any other noun. */
+const SPEND_ACROSS = /^\s+(?:across|on|over)\s+(?:all\s+)?(?:(?:the|its|your|our)\s+)?(?:\w+\s+)?channels\b/i;
 /** A figure's own noun after which only the frame words may follow: "$6.4M in new bookings", "323 deals". */
 const HEAD: Record<string, RegExp> = {
-  money: /^\s+(?:dollars?|pounds|euros?|bucks|(?:(?:in|of)\s+)?(?:(?:new\s+(?:customer\s+)?|net\s+new\s+|total\s+|annual\s+|first-year\s+|won\s+|closed\s+|marketing\s+|channel\s+)?(?:bookings|revenue|sales|ARR|business|spend|spending|budget|value|ACV|contract\s+value)|P10|P20|P50|P80|P90|figure|number|result|outcome|mark|total|median|average|mean|commit|stretch))\b/i,
+  money: /^\s+(?:dollars?|pounds|euros?|bucks|(?:(?:in|of|worth\s+of)\s+)?(?:(?:new\s+(?:customer\s+)?|net\s+new\s+|total\s+|annual\s+|first-year\s+|won\s+|closed\s+)?(?:bookings|revenue|sales|ARR|business|value|ACV|contract\s+value)|P10|P20|P50|P80|P90|figure|number|result|outcome|mark|total|median|average|mean|commit|stretch))\b/i,
+  spendMoney: /^\s+(?:dollars?|pounds|euros?|bucks|(?:(?:in|of|worth\s+of)\s+)?(?:(?:total\s+|annual\s+|marketing\s+|channel\s+|programme\s+|program\s+)?(?:spend|spending|budget|investment|outlay)|figure|number|total))\b/i,
   deal: /^\s+(?:(?:a|per|each|for\s+(?:a|each|every|one))\s+(?:deal|win|sale|customer|contract|logo|account)|deals?|each|apiece|a\s+pop|on\s+average|average|per\s+deal|deal\s+size|ACV)\b/i,
   wins: /^\s+(?:(?:net\s+)?(?:new|won|closed|closed-won|signed|expected|total)\s+)?(?:deals?|wins?|customers?|clients?|logos?|contracts?|accounts?|sales|closed-won)\b/i,
-  leads: /^\s+(?:(?:(?:new|inbound|qualified|raw|fresh|marketing)\s+)?(?:leads?|enquiries|inquiries|sign-?ups)(?:\s+(?:a|per|each|every)\s+(?:single\s+)?month\b|\s+monthly\b)?|(?:a|per|each|every)\s+(?:single\s+)?month\b|monthly\b)/i,
+  leads: /^\s+(?:(?:(?:new|inbound|raw|fresh|marketing)\s+)?(?:leads?|enquiries|inquiries|sign-?ups)(?:\s+(?:a|per|each|every)\s+(?:single\s+)?month\b|\s+monthly\b)?|(?:a|per|each|every)\s+(?:single\s+)?month\b|monthly\b)/i,
   pct: /^\s+(?:per\s?cent|percent)\b/i,
   limit: /^\s+or\s+(?:more|less|better|worse|above|below|higher|lower)\b/i,
 };
+/** A bad year is the P10 and a good year the P90: "$6.4M in a bad year". No other figure is said of either. */
+const BAD_YEAR = /^\s+(?:in|for|during|over)\s+(?:a|the)\s+(?:bad|poor|weak|worst|tough|downside|bleak|lean|slow|soft|flat|low)\s+(?:year|case|run|outcome|scenario|one)\b/i;
+const GOOD_YEAR = /^\s+(?:in|for|during|over)\s+(?:a|the)\s+(?:good|strong|best|great|upside|high)\s+(?:year|case|run|outcome|scenario|one)\b/i;
+/** After a chance, a rate, a share of months or a cycle and its noun: a bound, a period or a split is another figure. */
+const ANY_DENY = /^\s*,?\s*(?:at\s+(?:the\s+)?(?:very\s+)?(?:least|most)|or\s+(?:more|less|fewer|better|worse|above|below)|(?:a|per|each|every)\s+(?:single\s+)?(?:month|quarter|week|day|year|rep|seller|person|head|channel)s?|for\s+(?:each|every|one|a\s+single)\s+(?!deal)|apiece|monthly|quarterly|weekly|yearly|annually)\b/i;
+/** Verbs of spending or losing money. A bookings figure, a deal size or a chance said with one is another kind of figure. */
+const SPEND_VERBS = new Set('costs cost spends spend spent spending invests invest invested investing burns burn burned burnt funds fund funded buys buy bought pays pay paid'.split(' '));
+/** Verb and particle pairs that spend or lose: "takes out $6.4M", "burns through $6.4M", "you are out $6.4M". */
+const SPEND_PHRASAL = /\b(?:(?:takes?|took|taking|pays?|paid|paying|shells?|shelled|forks?|forked|writes?|wrote|written|gives?|gave|hands?|handed)\s+(?:out|off|away|over|back)|(?:burns?|burned|burnt|runs?|ran|eats?|ate|goes|went|chews?|chewed)\s+through|(?:wipes?|wiped|wiping|writes?|wrote)\s+(?:out|off)|(?:is|are|was|were|be|been)\s+out)$/i;
+/** Verbs of money coming in. Spend said with one is bookings, not spend: "Spend brings in $1.37M". */
+const BOOK_VERBS = new Set('books book booked booking brings bring brought bringing earns earn earned returns return returned generates generate generated yields yield yielded produces produce produced delivers deliver delivered nets net netted worth wins win won winning sells sell sold'.split(' '));
+const BOOK_PHRASAL = /\b(?:(?:brings?|brought|bringing|pulls?|pulled|takes?|took|rakes?|raked)\s+in|(?:comes?|came|pays?|paid)\s+back)$/i;
+
 /** What may stand in a bracket right after the figure: "(P10)", "(plan)", "(75% of runs)". Not "(CAD)" or "(negative)". */
 const BRACKET_OK = /^\s*\((?:the\s+)?(?:P\d0\s*(?:to|-|\u2013)\s*P\d0|\w+\s+in\s+\w+|P10|P20|P50|P80|P90|median|average|mean|middle(?:\s+run)?|plan(?:ned)?|file|history|likely|low|high|base(?:\s+case)?|(?:bad|good|poor|weak|typical|middle)\s+year|commit|stretch|target|today|now|before|after|[^)]*\d+%[^)]*|[^)]*\b(?:runs?|chance|plan|file)\b[^)]*)\)/i;
 
@@ -582,13 +634,13 @@ function frameKind(c: Exclude<Check, { type: 'none' } | { type: 'driver' }>): { 
   if (c.type === 'scenario' || (c.type === 'result' && c.metric === 'pHit')) return { any: [HEAD_ANY.chance!], head: [HEAD.pct!] };
   if (c.type === 'result' && c.metric === 'overCapacity') return { any: [HEAD_ANY.capacity!], head: [HEAD.pct!] };
   if (c.type === 'result' && c.metric === 'wins') return { any: [], head: [HEAD.wins!] };
-  if (c.type === 'result' && c.metric === 'spend') return { any: [HEAD_ANY.spend!], head: [HEAD.money!] };
+  if (c.type === 'result' && c.metric === 'spend') return { any: [], head: [SPEND_ACROSS, HEAD.spendMoney!] };
   if (c.type === 'result') return { any: [], head: [HEAD.money!, HEAD.limit!] };
   if (c.input === 'oppToWin' || c.input === 'leadToOpp') return { any: [HEAD_ANY.rate!], head: [HEAD.pct!] };
   if (c.input === 'daysToClose') return { any: [HEAD_ANY.days!], head: [] };
   if (c.input === 'leads') return { any: [], head: [HEAD.leads!] };
   if (c.input === 'dealSize') return { any: [], head: [HEAD.deal!, HEAD.money!] };
-  return { any: [HEAD_ANY.spend!], head: [HEAD.money!] };
+  return { any: [], head: [HEAD.money!] };
 }
 
 /**
@@ -607,8 +659,11 @@ function unread(text: string, c: Exclude<Check, { type: 'none' } | { type: 'driv
   // "Paid search's 22% win rate", "The plan gives Events 95 days".
   const byChannel = !!chan && new RegExp(String.raw`\b(?:${chan})(?:['’]s?)?$`, 'i').test(lead);
   // "Do not read 75% as safe", "I would never call 75% a safe chance": a reading of the number is denied, not the number.
-  if (/(?:\bnot|\bnever|n['’]t)\s+(?:[\w'’-]+\s+)?(?:read|take|treat|mistake|call|see|count|view|regard|describe|label)$/i.test(lead)) return null;
-  if (lead && !/[:(=~]$/.test(lead) && !LEAD_LABEL.test(lead) && !byChannel && !range.test(lead)) {
+  if (/(?:\bnot|\bnever|n['’]t)\s+(?:[\w'’-]+\s+)?(?:read|take|treat|mistake|call|see|count|view|regard|describe|label|hear)(?:\s+(?:a|an|the))?\s*["“‘']?$/i.test(lead)) return null;
+  // The verb before the figure, past a pronoun: "A bad year costs you $6.4M", "you spend $6.4M".
+  const verb = kindOfVerb(c, lead.replace(/\s+(?:you|us|them|me|it)$/i, ''));
+  if (verb) return verb.replace('$', q.raw);
+  if (lead && !/[:(=~"“‘']$/.test(lead) && !LEAD_LABEL.test(lead) && !byChannel && !range.test(lead)) {
     const w = /([A-Za-z'’-]+)$/.exec(lead)?.[1]?.toLowerCase().replace(/[’']/g, '');
     const wins = c.type === 'result' && c.metric === 'wins' && /^(?:adds?|added|lands?|landed)$/.test(w ?? '');
     if (!w || (!LEAD_WORDS.has(w) && !LEAD_NOUNS.has(w) && !wins)) return no;
@@ -627,7 +682,8 @@ function unread(text: string, c: Exclude<Check, { type: 'none' } | { type: 'driv
   // A quote in words carries its own noun: "one month in five the team is swamped".
   if (/\s(?:in|out\s+of)\s/i.test(q.raw)) return null;
   const { any, head } = frameKind(c);
-  if (any.some((re) => re.test(tail))) return null;
+  const anyHead = any.map((re) => re.exec(tail)).find(Boolean);
+  if (anyHead) return ANY_DENY.test(tail.slice(anyHead[0].length)) ? no : null;
   const h = head.map((re) => re.exec(tail)).find(Boolean);
   let restOf = h ? tail.slice(h[0].length) : tail;
   const b2 = BRACKET_OK.exec(restOf);
@@ -635,9 +691,91 @@ function unread(text: string, c: Exclude<Check, { type: 'none' } | { type: 'driv
   // A figure for the whole period may be said "a year" when the period is a year.
   const year = c.type === 'result' && c.metric !== 'pHit' && c.metric !== 'overCapacity' && months === 12 ? WHOLE_YEAR.exec(restOf) : null;
   if (year) restOf = restOf.slice(year[0].length);
+  // Spend across the channels, then the rest: "$1.37M of spend across all channels".
+  const across = (c.type === 'result' && c.metric === 'spend') ? SPEND_ACROSS.exec(restOf) : null;
+  if (across) restOf = restOf.slice(across[0].length);
+  // "$6.4M at P10" names the figure checked; "$6.4M at P90" does not, and is read as any other word.
+  const atLabel = /^\s+(?:at|for|as)\s+(?:the\s+|its\s+|your\s+)?(P10|P50|P90)\b/i.exec(restOf);
+  if (c.type === 'result' && atLabel && atLabel[1]!.toLowerCase() === c.metric) return null;
+  // "$6.4M in a bad year" is the P10, "$10.2M in a good year" the P90.
+  if (c.type === 'result' && ((c.metric === 'p10' && BAD_YEAR.test(restOf)) || (c.metric === 'p90' && GOOD_YEAR.test(restOf)))) return null;
   // A channel named after the figure: "320 leads a month from Paid search", "$1.37M on Paid search, Events and the rest".
   if (chan && new RegExp(String.raw`^\s+(?:from|in|on|for|through|via|across|over|at)\s+(?:the\s+)?(?:${chan})\b`, 'i').test(restOf)) return null;
   return FRAME_CONT.test(restOf) ? null : no;
+}
+
+/** Words of missing the target. A chance said with one is the chance of missing, not of hitting. */
+const MISS = /\b(?:miss(?:es|ed|ing)?|fail(?:s|ed|ing|ure)?|falls?\s+short|fell\s+short|falling\s+short|(?:los(?:e|es|ing)|lost)(?=\s*(?:$|[.,;:!?)]|(?:the\s+(?:target|year|bet|plan|number)|out|money|runs?|years?|in|on)\b))|short\s+of\s+the\s+target|(?<!(?:budgets?|prices?|pricing|spend|costs?|deals?|\d%?)\s)cut(?!\s+(?:to|by|from)\b)|(?:do|does|did|will|would|can|could)(?:\s+not|n['’]t)\s+(?:hit|make|reach|cle[a]r|beat|get\s+to)|not\s+(?:hit|make|reach|cle[a]r|beat))\b/i;
+/** Words of hitting the target, when not denied. */
+const HIT = /\b(?<!(?:not|n['’]t)\s)(?:hit(?:s|ting)?|mak(?:e|es|ing)|reach(?:es|ing)?|cle[a]r(?:s|ing)?|beat(?:s|ing)?|succeed\w*)\b/i;
+/** A whole-plan figure said of each channel or rep anywhere in its clause: "what each channel brings", "to hit per rep". */
+const PER_HEAD_CLAUSE = /\bper\s+(?:single\s+)?(?:sales\s+)?(?:rep|seller|salesperson|head|person|channel)\b|\b(?:what|that)\s+(?:each|every)\s+(?:single\s+)?(?:sales\s+)?(?:rep|seller|channel)\b/i;
+/** Deals or runs that are lost or churn, right after the figure: "323 deals that churn", "22% of opportunities it lost before". */
+const LOSS_AFTER = /^\s*(?:[\w-]+\s+){0,4}?(?:that|which|who|it|they|you|we)\s+(?:(?:had|have|has|then|later)\s+)?(?:churn\w*|cancel\w*|lapse\w*|lost|los(?:e|es)|miss\w*|walk\w*\s+away|f[ae]ll\s+through|slip\w*|stall\w*)\b/i;
+/** A change said before a result as it stands: "The chance falls to 75%". A what-if's result may move; the plan's does not. */
+const MOVES_TO = /\b(?:falls?|fell|drops?|dropped|slips?|slipped|sinks?|sank|cut|(?:is|was)\s+cut|rises?|rose|climbs?|climbed|jumps?|jumped|grows?|grew|goes\s+(?:up|down)|went\s+(?:up|down))\s+to\s+(?:about\s+|around\s+)?$/i;
+/** Something other than the plan's target named in the clause: "the stretch target", "the target is $6.4M". */
+const OTHER_TARGET = /\b(?:stretch|internal|board|investor|revised|new|next\s+year['’]s)\s+(?:target|goal|number)\b/i;
+const CALLED_TARGET = /\b(?:target|goal|quota|budget|spend|spending|costs?|price|profit|loss(?:es)?)\s+(?:is|was|of|at|=|sits\s+at|stands\s+at|comes\s+to|would\s+be|will\s+be)\s+(?:about\s+|around\s+|roughly\s+)?$/i;
+const CALLED_BOOKINGS = /\b(?:bookings|revenue|sales|ARR|P10|P50|P90|median|result|bad\s+year|good\s+year|middle\s+run)\s+(?:is|was|of|at|=|comes\s+to|would\s+be|will\s+be)\s+(?:about\s+|around\s+|roughly\s+)?$/i;
+/** A cycle said of something other than closing a deal: "95 days to pay", "reps ramp in 95 days". */
+const DAYS_OTHER = /\b(?:ramp\w*|onboard\w*|hir(?:e|es|ed|ing)|train(?:s|ed|ing)?|pays?\s+back|paid\s+back|payback|break(?:s)?\s+even|first\s+(?:meeting|call|demo|reply|touch)|get\s+paid|to\s+pay|invoice\w*|renew\w*)\b/i;
+
+/**
+ * Why the checked figure is said of another figure in its own clause, or null: a chance of missing, a share of
+ * months under capacity, a cycle that is not to close, deals that churn, a target that is not the plan's.
+ */
+function otherFigure(text: string, c: Exclude<Check, { type: 'none' } | { type: 'driver' }>, q: Quoted, at: number, before: string, after: string, rest: string, ctx: BoardContext): string | null {
+  const chance = c.type === 'scenario' || (c.type === 'result' && c.metric === 'pHit');
+  const { sentence } = sentenceAt(text, at);
+  if (chance) {
+    // A what-if's own words ("lose your best channel") are its label, not a miss.
+    const label = c.type === 'scenario' ? labelWords(ctx.scenarios.find((x) => x.scenario.id === c.scenario)?.scenario.label ?? '') : [];
+    const isLabel = (m: RegExpExecArray) => label.some((w) => m[0].toLowerCase().startsWith(w.slice(0, 4)));
+    const a = MISS.exec(after);
+    if (a && !isLabel(a) && !HIT.test(after.slice(0, a.index))) return `The line ties ${q.raw} to missing the target, and the check is of the chance of hitting it.`;
+    const b = MISS.exec(before);
+    if (b && !isLabel(b) && !HIT.test(before.slice(b.index + b[0].length))) return `The line ties ${q.raw} to missing the target, and the check is of the chance of hitting it.`;
+    if (OTHER_TARGET.test(sentence)) return `The line gives ${q.raw} for another target ("${OTHER_TARGET.exec(sentence)![0]}"), and the check is of your target.`;
+  }
+  if (c.type === 'result') {
+    if (c.metric === 'pHit' && MOVES_TO.test(before)) return `The line says the figure moves to ${q.raw}, and the check is of the plan as it stands.`;
+    const names = ctx.plan.channels.filter((x) => x.on && x.name.trim()).map((x) => esc(x.name.trim()));
+    const without = names.length ? new RegExp(String.raw`\b(?:without|minus|excluding|leaving\s+out|dropping)\s+(?:the\s+)?(?:${names.join('|')})\b`, 'i').exec(sentence) : null;
+    if (without) return `The line gives ${q.raw} for the plan ${without[0]}, and the check is of the whole plan.`;
+    if (c.metric !== 'overCapacity' && PER_HEAD_CLAUSE.test(before + ' ' + after)) return `The line splits ${q.raw} per person, deal or channel, and it is a number for the whole plan.`;
+    if (c.metric !== 'pHit' && c.metric !== 'overCapacity' && c.metric !== 'wins' && c.metric !== 'spend' && CALLED_TARGET.test(before)) return `The line calls ${q.raw} the ${CALLED_TARGET.exec(before)![0].trim().split(/\s+/)[0]!.toLowerCase()}, and the check is of bookings.`;
+    if (c.metric === 'spend' && CALLED_BOOKINGS.test(before)) return `The line calls ${q.raw} ${CALLED_BOOKINGS.exec(before)![0].trim().split(/\s+(?:is|was|of|at|=|comes|would|will)\b/)[0]}, and the check is of spend.`;
+    // "The bad year is $6.4M, monthly."
+    if (c.metric !== 'overCapacity' && /(?<!\b(?:than|not|instead\s+of)\s)\b(?:in|for)\s+(?:each|every)\s+(?:single\s+)?(?:of\s+the\s+(?:\w+\s+)?)?(?:months?|quarters?|weeks?)\b/i.test(after)) return `The line gives ${q.raw} per month or per quarter, which is not how the plan measures it.`;
+    if (c.metric !== 'overCapacity' && /^\s*,\s*(?:monthly|quarterly|weekly|daily|(?:a|per|each|every)\s+(?:month|quarter|week|day))\s*(?:[.;!?]|$)/i.test(rest)) return `The line gives ${q.raw} per month or per quarter, which is not how the plan measures it.`;
+    if (c.metric === 'overCapacity') {
+      if (/\b(?:under|below|within|inside|short\s+of)\s+capacity\b/i.test(before + after)) return `The line gives ${q.raw} for months under capacity, and the check is of months over capacity.`;
+      if (/\bever\b/i.test(before + after)) return `The line gives ${q.raw} as the chance the team is ever over capacity, and the check is of the share of months over capacity.`;
+    }
+  }
+  if (c.type === 'scenario' && PER_HEAD_CLAUSE.test(before + ' ' + after)) return `The line splits ${q.raw} per person or channel, and the what-if's chance is for the whole plan.`;
+  if (c.type === 'scenario' && /\beach\s+(?:has|have|gets?|sees?)\s+(?:a\s+|an\s+)?$/i.test(before)) return `The line splits ${q.raw} per person or channel, and the what-if's chance is for the whole plan.`;
+  if (LOSS_AFTER.test(after) && !(chance && /^\s*(?:chance|odds)\b/i.test(after) && !MISS.test(after))) return `The line gives ${q.raw} for deals or opportunities that are lost, and the check is not of those.`;
+  if ((c.type === 'input' || c.type === 'history') && c.input === 'daysToClose' && DAYS_OTHER.test(before + ' ' + after)) return `The line gives ${q.raw} for something other than closing a deal, and the check is of the sales cycle.`;
+  if ((c.type === 'input' || c.type === 'history') && c.input === 'oppToWin' && /^\s*of\s+the\s+time\s+(?:it|they|we|you|that|when|if|once)\b/i.test(after)) return `The line gives ${q.raw} as a share of something other than opportunities, and the win rate is the share of opportunities won.`;
+  return null;
+}
+
+/**
+ * Why the verb right before the figure makes it another kind of figure, or null. "$" stands for the figure.
+ * "The bad year costs $6.4M" spends the P10, "Spend brings in $1.37M" earns the spend, "loses 73% of the time" loses.
+ */
+function kindOfVerb(c: Exclude<Check, { type: 'none' } | { type: 'driver' }>, lead: string): string | null {
+  const w = /([A-Za-z'’-]+)$/.exec(lead)?.[1]?.toLowerCase() ?? '';
+  const spendKind = c.type === 'result' && c.metric === 'spend';
+  if (spendKind) return BOOK_VERBS.has(w) || BOOK_PHRASAL.test(lead) ? 'The line gives $ as money coming in, and the check is of spend.' : null;
+  const what = c.type === 'scenario' || (c.type === 'result' && c.metric === 'pHit') ? 'the chance of hitting the target' : c.type === 'result' && c.metric === 'wins' ? null : c.type === 'result' && c.metric !== 'overCapacity' ? 'bookings' : (c.type === 'input' || c.type === 'history') && c.input === 'dealSize' ? 'deal size' : null;
+  if (!what) return null;
+  // A buyer pays the deal size: "each customer pays $18,000". A channel that pays it is spending.
+  if (what === 'deal size' && /^(?:pays?|paid|paying)$/.test(w) && /\b(?:customers?|clients?|buyers?|accounts?|they|deals?|logos?)\s+(?:\w+\s+)?(?:pays?|paid|paying)$/i.test(lead)) return null;
+  if (SPEND_VERBS.has(w) || SPEND_PHRASAL.test(lead)) return `The line gives $ as money or runs spent or lost, and the check is of ${what}.`;
+  return null;
 }
 
 /** A period after a lead count that keeps it monthly: "320 leads a month", "320 leads monthly for the whole year". */
@@ -679,6 +817,10 @@ function pinned(text: string, at: number, before: string, after: string, ctx: Bo
     const tail = s.slice(at - start).replace(/^\S+/, '');
     if (new RegExp(String.raw`^\s*(?:for|in|within|inside|on|at)\s+(?:the\s+)?${name}(?:\s+channel)?\s*,`, 'i').test(s)) return true;
     if (new RegExp(String.raw`\b${name}[- ](?:only|alone)\b`, 'i').test(head)) return true;
+    // "323 deals with Partners." names one channel as where the figure comes from; "with Events bringing 90 leads" is a condition.
+    if (new RegExp(String.raw`^\s*(?:[\w-]+\s+){0,2}with\s+(?:the\s+)?${name}(?:\s+channel)?\s*(?:[.,;:!?]|$)`, 'i').test(tail)) return true;
+    // "Events alone hits the target", "if you only count Events": one channel stands for the plan.
+    if (new RegExp(String.raw`\b${name}\s+(?:alone|only|on\s+its\s+own|by\s+itself)\b|\b(?:only|just)\s+(?:count(?:ing)?\s+)?${name}\b|\bcount(?:ing)?\s+(?:only\s+|just\s+)?${name}\b`, 'i').test(s)) return true;
     if (new RegExp(String.raw`^\s*(?:[\w-]+\s*){0,2}(?:,\s*)?(?:all\s+(?:of\s+(?:them|it)\s+)?(?:from|through|via|in|on)\s+${name}\b|(?:is|are|was|were)\s+(?:all\s+)?${name}['’]s?(?=[\s.,;]|$))`, 'i').test(tail)) return true;
   }
   return false;
@@ -760,7 +902,7 @@ function bindsTo(text: string, c: Check, ctx: BoardContext): string | null {
   if ('channel' in c && c.channel !== 'team' && !t.has(`ch:${c.channel}`)) return 'The check passed, but the line does not name the channel it checked.';
   const need = c.type === 'result' ? SUBJECT[c.metric] : c.type === 'scenario' ? ['chance', ...scenarioWords(c.scenario, ctx)] : 'input' in c ? INPUT_SUBJECT[c.input] ?? [] : [];
   const byLabel = c.type === 'scenario' && namedByLabel(text, ctx.scenarios.find((x) => x.scenario.id === c.scenario)?.scenario.label ?? '');
-  if (need.length && !need.some((k) => t.has(k)) && !byLabel) return 'The check passed, but the line talks about something else.';
+  if (need.length && !need.some((k) => t.has(k)) && !byLabel) return `The line does not name what was checked (${checkedName(c, ctx)}).`;
   if (c.type === 'driver' || c.type === 'none') return null;
   if (!quoteOf(text, c, ctx)) {
     const other = unitOfCheck(c) === 'pct' ? otherSide(quotedNumbers(text), c.value) : undefined;
@@ -768,6 +910,28 @@ function bindsTo(text: string, c: Check, ctx: BoardContext): string | null {
     return 'The check passed, but the line does not quote the number it checked.';
   }
   return null;
+}
+
+const INPUT_NAME = { leads: 'leads a month', leadToOpp: 'the lead to opportunity rate', oppToWin: 'the win rate', dealSize: 'deal size', daysToClose: 'days to close' };
+/** What a check is of, in the page's words: "the bad year (P10)". */
+function checkedName(c: Check, ctx: BoardContext): string {
+  const ch = 'channel' in c ? ctx.plan.channels.find((x) => x.id === c.channel)?.name.trim() : undefined;
+  const of = ch ? ` in ${ch}` : '';
+  if (c.type === 'result')
+    return {
+      pHit: 'the chance of hitting the target',
+      p10: 'the bad year (P10)',
+      p50: 'the middle run (P50)',
+      p90: 'the good year (P90)',
+      mean: 'the average result',
+      wins: 'won deals',
+      spend: 'spend',
+      overCapacity: 'months over capacity',
+    }[c.metric];
+  if (c.type === 'scenario') return `the chance after "${ctx.scenarios.find((x) => x.scenario.id === c.scenario)?.scenario.label ?? c.scenario}"`;
+  if (c.type === 'input' || c.type === 'history' || c.type === 'driver')
+    return ((INPUT_NAME as Record<string, string>)[c.input] ?? c.input) + of;
+  return 'the number';
 }
 
 const STOP = new Set(['the', 'and', 'for', 'with', 'your', 'our', 'its', 'from', 'into', 'more', 'less', 'than', 'that', 'this', 'then', 'what', 'when']);

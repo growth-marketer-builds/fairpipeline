@@ -263,12 +263,14 @@ describe('the evidence check', () => {
     const chance = Math.round(ctx.base.pHit * 100);
     const check = { type: 'result' as const, metric: 'pHit' as const, value: chance };
     // A wrong sentence around the right number keeps the tick, and the tick sits on the number alone.
-    const line = `The chance of missing the target is ${chance}%.`;
+    const line = `The chance of hitting the target is ${chance}%, so the plan cannot miss.`;
     const v = verify(o(check, line), ctx, say());
     expect(v.status).toBe('checked');
     expect(v.evidence).toContain(`chance of hitting the target is ${chance}%`);
     const at = checkedAt(line, check, ctx)!;
     expect(line.slice(at.start, at.end)).toBe(`${chance}%`);
+    // Words in the number's own clause that make it another figure take the tick away: a chance of missing is not one of hitting.
+    expect(verify(o(check, `The chance of missing the target is ${chance}%.`), ctx, say()).status).toBe('opinion');
   });
 
   it('does not badge a line with an unsourced count of customers or one of these vague amounts', () => {

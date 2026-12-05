@@ -167,10 +167,18 @@ and counts of one to three are allowed without a source ("two reps", "three chan
 **What takes the tick away.** The check reads numbers, not meaning, so it vouches for the number it marks
 and for nothing else in the sentence. It also asks that the words touching the number be ones it knows.
 Right before the number: nothing, a colon or a bracket, a label ("P10", "chance", "average"), a channel
-name ("Paid search's 22% win rate"), or one word from a short list of linking verbs and prepositions ("is",
-"of", "brings", "wins", "at", "to"). Right after it: the figure's own noun ("chance", "of the runs", "deals",
-"in new bookings", "days to close"), then the end of the clause or a frame word ("in the plan", "if Events
-slips", "today", "against the target", "from Paid search", or a verb such as "is" or "beats"). When any
+name ("Paid search's 22% win rate"), or one linking verb or preposition the check knows ("is", "of", "at",
+"to"). Verbs are read by the kind of figure: "brings", "earns" and "returns" go with bookings, never with
+spend, and "spends", "costs", "pays" and "burns through" go with spend, never with bookings, a deal size or a
+chance. "Loses" and "misses" never vouch for a figure. Right after it: the figure's own noun ("chance", "of
+the runs", "deals", "in new bookings", "days to close"), then the end of the clause or a frame word ("in the
+plan", "if Events slips", "today", "against the target", "from Paid search", or a verb such as "is" or
+"beats"). After a chance, a rate, a share of months or a cycle and its noun, other words may follow, but not a
+bound, a period or a split ("at least", "each month", "per rep"). The rest of the number's own clause is read
+too, for words that make it another figure: missing the target ("a 75% chance of missing", "you miss in 75% of
+runs"), months under capacity, a cycle to get paid or to ramp, deals that churn or were lost, another target
+("the stretch target"), the plan without one of its channels, and a result that "falls to" a level. A
+what-if's own label ("lose your best channel") is not read as a miss. When any
 other word touches the number, the line becomes an "Opinion" with one reason: "The check could not read how
 75% is used here, so it does not vouch for it." So "75% for the sales team alone", "$6.4M in profit",
 "$1.37M on salaries" and "323 deals to break even" lose the tick, while "75% before any what-if is applied",

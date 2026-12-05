@@ -162,7 +162,6 @@ Nothing moves your odds like Partners leads.
 Partners leads are the main thing moving your odds.
 Deal size in Events matters above all else.
 The team is over capacity in 21% of months, so hiring would change the odds a lot.
-The team is under capacity in 21% of months.
 The plan needs 323 deals to break even.
 The plan wins 323 deals per rep.
 You have already won 323 deals this year.
