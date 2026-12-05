@@ -1,0 +1,201 @@
+{
+  "version": 1,
+  "name": "Orrinvale 2027 new business plan",
+  "currency": "USD",
+  "startMonth": "2027-01",
+  "months": 12,
+  "target": 7200000,
+  "alreadyRunning": true,
+  "team": {
+    "reps": 9,
+    "oppsPerRep": 11,
+    "rampMonths": 3
+  },
+  "channels": [
+    {
+      "id": "paid",
+      "name": "Paid search",
+      "kind": "paid-search",
+      "on": true,
+      "paid": true,
+      "spend": {
+        "low": 38000,
+        "likely": 45000,
+        "high": 55000
+      },
+      "leads": {
+        "low": 260,
+        "likely": 320,
+        "high": 380
+      },
+      "leadToOpp": {
+        "low": 0.1,
+        "likely": 0.13,
+        "high": 0.16
+      },
+      "oppToWin": {
+        "low": 0.18,
+        "likely": 0.22,
+        "high": 0.27
+      },
+      "dealSize": {
+        "low": 14000,
+        "likely": 18000,
+        "high": 23000
+      },
+      "daysToClose": {
+        "low": 45,
+        "likely": 70,
+        "high": 100
+      }
+    },
+    {
+      "id": "events",
+      "name": "Events",
+      "kind": "events",
+      "on": true,
+      "paid": true,
+      "spend": {
+        "low": 20000,
+        "likely": 30000,
+        "high": 45000
+      },
+      "leads": {
+        "low": 60,
+        "likely": 90,
+        "high": 130
+      },
+      "leadToOpp": {
+        "low": 0.2,
+        "likely": 0.25,
+        "high": 0.32
+      },
+      "oppToWin": {
+        "low": 0.22,
+        "likely": 0.28,
+        "high": 0.34
+      },
+      "dealSize": {
+        "low": 25000,
+        "likely": 32000,
+        "high": 42000
+      },
+      "daysToClose": {
+        "low": 60,
+        "likely": 95,
+        "high": 140
+      }
+    },
+    {
+      "id": "partners",
+      "name": "Partners",
+      "kind": "partners",
+      "on": true,
+      "paid": false,
+      "spend": {
+        "low": 6000,
+        "likely": 8000,
+        "high": 10000
+      },
+      "leads": {
+        "low": 25,
+        "likely": 35,
+        "high": 50
+      },
+      "leadToOpp": {
+        "low": 0.3,
+        "likely": 0.38,
+        "high": 0.45
+      },
+      "oppToWin": {
+        "low": 0.25,
+        "likely": 0.32,
+        "high": 0.4
+      },
+      "dealSize": {
+        "low": 28000,
+        "likely": 35000,
+        "high": 48000
+      },
+      "daysToClose": {
+        "low": 50,
+        "likely": 80,
+        "high": 120
+      }
+    },
+    {
+      "id": "outbound",
+      "name": "Outbound",
+      "kind": "outbound",
+      "on": true,
+      "paid": false,
+      "spend": {
+        "low": 15000,
+        "likely": 18000,
+        "high": 22000
+      },
+      "leads": {
+        "low": 120,
+        "likely": 160,
+        "high": 210
+      },
+      "leadToOpp": {
+        "low": 0.06,
+        "likely": 0.09,
+        "high": 0.12
+      },
+      "oppToWin": {
+        "low": 0.12,
+        "likely": 0.16,
+        "high": 0.2
+      },
+      "dealSize": {
+        "low": 16000,
+        "likely": 22000,
+        "high": 30000
+      },
+      "daysToClose": {
+        "low": 60,
+        "likely": 90,
+        "high": 130
+      }
+    },
+    {
+      "id": "content",
+      "name": "Content",
+      "kind": "content",
+      "on": true,
+      "paid": false,
+      "spend": {
+        "low": 8000,
+        "likely": 10000,
+        "high": 12000
+      },
+      "leads": {
+        "low": 140,
+        "likely": 180,
+        "high": 230
+      },
+      "leadToOpp": {
+        "low": 0.05,
+        "likely": 0.07,
+        "high": 0.09
+      },
+      "oppToWin": {
+        "low": 0.2,
+        "likely": 0.25,
+        "high": 0.3
+      },
+      "dealSize": {
+        "low": 12000,
+        "likely": 15000,
+        "high": 19000
+      },
+      "daysToClose": {
+        "low": 40,
+        "likely": 60,
+        "high": 90
+      }
+    }
+  ]
+}

@@ -12,7 +12,8 @@ export const LEVER_LABEL: Record<Lever, string> = {
   daysToClose: 'Days to close',
 };
 
-export function sensitivity(plan: Plan, base: SimResult, trials = 1500): Swing[] {
+/** The runs, one input at a time, so the page can pause between them and stay responsive. */
+export function* sensitivitySteps(plan: Plan, base: SimResult, trials = 1500): Generator<void, Swing[]> {
   const opts = { trials, seed: base.seed };
   const out: Swing[] = [];
   for (const c of plan.channels.filter((x) => x.on)) {
@@ -23,6 +24,7 @@ export function sensitivity(plan: Plan, base: SimResult, trials = 1500): Swing[]
       const [worseValue, betterValue] = input === 'daysToClose' ? [r.high, r.low] : [r.low, r.high];
       const worse = simulate(plan, {}, { ...opts, fix: { channel: c.id, input, value: worseValue } });
       const better = simulate(plan, {}, { ...opts, fix: { channel: c.id, input, value: betterValue } });
+      yield;
       out.push({
         channel: c.id,
         channelName: c.name,
@@ -55,6 +57,18 @@ export function sensitivity(plan: Plan, base: SimResult, trials = 1500): Swing[]
       swing: (better.pHit - worse.pHit) * 100,
     });
   }
+  return sortSwings(out);
+}
+
+export function sensitivity(plan: Plan, base: SimResult, trials = 1500): Swing[] {
+  const it = sensitivitySteps(plan, base, trials);
+  for (;;) {
+    const r = it.next();
+    if (r.done) return r.value;
+  }
+}
+
+function sortSwings(out: Swing[]): Swing[] {
   // Sort by the swing in odds; when the odds barely move (a plan far above or below target), by the swing in the middle result.
   return out.sort((a, b) => Math.abs(b.swing) - Math.abs(a.swing) || Math.abs(b.p50Better - b.p50Worse) - Math.abs(a.p50Better - a.p50Worse));
 }

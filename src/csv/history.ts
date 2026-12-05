@@ -223,9 +223,10 @@ const roundRate = (r: Range): Range => ({ low: Math.round(r.low * 1000) / 1000, 
  * new channel. The file has deals, not leads, so lead-to-opportunity rates stay as they are and leads
  * are set so opportunities per month match the history.
  */
-export function applyHistory(plan: Plan, history: ChannelHistory[], targets: Record<string, string>): { plan: Plan; changed: string[] } {
+export function applyHistory(plan: Plan, history: ChannelHistory[], targets: Record<string, string>): { plan: Plan; changed: string[]; byChannel: Record<string, ChannelHistory> } {
   const next: Plan = JSON.parse(JSON.stringify(plan)) as Plan;
   const changed: string[] = [];
+  const byChannel: Record<string, ChannelHistory> = {};
   // Several sources can go to one channel; join them first.
   const groups = new Map<string, ChannelHistory[]>();
   for (const h of history) {
@@ -241,6 +242,7 @@ export function applyHistory(plan: Plan, history: ChannelHistory[], targets: Rec
       next.channels.push(ch);
     }
     const h = hs.length === 1 ? hs[0]! : merge(hs);
+    byChannel[ch.id] = h;
     if (h.win) ch.oppToWin = roundRate(h.win);
     if (h.deal) ch.dealSize = round(h.deal, 100);
     if (h.days) ch.daysToClose = round(h.days, 1);
@@ -251,7 +253,17 @@ export function applyHistory(plan: Plan, history: ChannelHistory[], targets: Rec
     ch.on = true;
     changed.push(ch.name);
   }
-  return { plan: next, changed };
+  return { plan: next, changed, byChannel };
+}
+
+/** History per plan channel, for comparing only: the plan's numbers are left alone. New-channel and skipped sources are left out. */
+export function attachHistory(plan: Plan, history: ChannelHistory[], targets: Record<string, string>): Record<string, ChannelHistory> {
+  const out: Record<string, ChannelHistory> = {};
+  for (const c of plan.channels) {
+    const hs = history.filter((h) => targets[h.source] === c.id);
+    if (hs.length) out[c.id] = hs.length === 1 ? hs[0]! : merge(hs);
+  }
+  return out;
 }
 
 function uniqueId(plan: Plan, source: string): string {

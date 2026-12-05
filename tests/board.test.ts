@@ -112,7 +112,7 @@ describe('fixed challenges (no key)', () => {
       expect(v.evidence).toMatch(/^Checked/);
       expect(o.fix, o.text).toBeDefined();
       expect(fixIsValid(ctx.plan, o.fix)).toBe(true);
-      expect(o.text).not.toMatch(/[–—]/);
+      expect(o.text).not.toMatch(/[\u2013\u2014]/);
     }
   });
 

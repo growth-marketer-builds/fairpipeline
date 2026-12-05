@@ -299,6 +299,8 @@ describe('formatting', () => {
     expect(pct(0.642)).toBe('64%');
     expect(rate(0.065)).toBe('6.5%');
     expect(rate(0.22)).toBe('22%');
+    // 0.07 x 100 is 7.000000000000001 in floating point; it still reads 7%.
+    expect(rate(0.07)).toBe('7%');
     expect(oddsChange(0.72, 0.41)).toBe('72% to 41%');
     expect(monthName('2027-03')).toBe('March 2027');
     expect(monthName('2027-03', true)).toBe('Mar');

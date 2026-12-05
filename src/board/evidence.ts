@@ -135,7 +135,7 @@ export function verify(o: Objection, ctx: BoardContext, say: Say, allowed: Fact[
       const i = ctx.swings.findIndex((s) => s.channel === c.channel && s.input === c.input);
       if (i < 0 || i > 2) return opinion('That is not one of the three inputs that move your odds most.');
       const s = ctx.swings[i]!;
-      return { ...o, status: 'checked', evidence: `Checked: ${s.label.toLowerCase()} is number ${i + 1} on the list of what moves your odds, from ${Math.round(s.pWorse * 100)}% to ${Math.round(s.pBetter * 100)}%.` };
+      return { ...o, status: 'checked', evidence: `Checked: ${s.label} is number ${i + 1} on the list of what moves your odds, from ${Math.round(s.pWorse * 100)}% to ${Math.round(s.pBetter * 100)}%.` };
     }
     default:
       return opinion('It does not point at a number the plan can check.');

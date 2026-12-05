@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Run the secrets and personal-data scan before every push.
+exec bash "$(git rev-parse --show-toplevel)/scripts/scan.sh"

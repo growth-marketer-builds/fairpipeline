@@ -14,7 +14,8 @@
     "scan": "bash scripts/scan.sh",
     "lint": "tsc --noEmit && node scripts/lint-copy.mjs",
     "check:demo": "npm run build:site && node scripts/check-demo.mjs",
-    "demo": "npm run build:site && node scripts/serve.mjs"
+    "demo": "npm run build:site && node scripts/serve.mjs",
+    "screenshots": "npm run build:site && node scripts/screenshots.mjs"
   },
   "engines": {
     "node": ">=20"

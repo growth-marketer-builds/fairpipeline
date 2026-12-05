@@ -25,8 +25,8 @@ export const pct = (v: number) => `${Math.round(v * 100)}%`;
 
 /** A rate from 0 to 1 with one decimal when small: 0.065 is "6.5%". */
 export const rate = (v: number) => {
-  const p = v * 100;
-  return `${p < 10 && Math.round(p) !== p ? p.toFixed(1) : Math.round(p)}%`;
+  const p = Math.round(v * 1000) / 10;
+  return `${p < 10 && !Number.isInteger(p) ? p.toFixed(1) : Math.round(p)}%`;
 };
 
 export const count = (v: number) => (v >= 100 ? Math.round(v).toLocaleString('en-US') : trim(v.toFixed(v < 10 ? 1 : 0)));

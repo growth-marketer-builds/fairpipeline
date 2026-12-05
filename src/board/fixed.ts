@@ -267,7 +267,7 @@ export function cfoRead(ctx: BoardContext): CfoRead {
       q: 'What are you doing about it?',
       a: v({
         persona: 'cfo',
-        text: `We check ${input && input !== 'reps' ? LEVER_LABEL[input as Lever].toLowerCase() : 'hiring'} in ${name} first, because it moves the odds most, and we report it monthly against the plan.`,
+        text: `We check ${input && input !== 'reps' ? LEVER_LABEL[input as Lever].toLowerCase() : 'hiring'} in ${name} first, because putting it right moves the chance more than any other fix we tried, and we report it monthly against the plan.`,
         check: fixFirst.check,
         fix: fixFirst.fix,
         fixLabel: fixFirst.fixLabel,

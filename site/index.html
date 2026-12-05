@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FairPipeline: the odds of hitting your revenue target</title>
+    <meta
+      name="description"
+      content="Plan your pipeline channel by channel with low, likely and high numbers. FairPipeline runs your plan thousands of times and shows the chance of hitting your target, when the money lands and which assumption matters most. Runs in your browser."
+    />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://api.anthropic.com; object-src 'none'; base-uri 'self'; form-action 'none'" />
+    <meta name="referrer" content="no-referrer" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://growth-marketer-builds.github.io/fairpipeline/" />
+    <meta property="og:title" content="FairPipeline: the odds of hitting your revenue target" />
+    <meta property="og:description" content="Ranges, not single numbers. See the chance of hitting your target, when the revenue lands, and what a budget cut or a slower sales cycle does to the odds. Free, and runs in your browser." />
+    <meta name="color-scheme" content="light" />
+    <link rel="icon" href="logo.svg" type="image/svg+xml" />
+    <link rel="preload" href="fonts/newsreader-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="fonts/lexend-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the planner</a>
+
+    <header class="topbar">
+      <div class="wrap topbar-inner">
+        <a class="brand" href="./" aria-label="FairPipeline home">
+          <svg width="36" height="36" viewBox="0 0 64 64" aria-hidden="true">
+            <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="13.5" fill="var(--logo-tile)" stroke="var(--logo-edge)" stroke-width="1.5" />
+            <path d="M14 46h36" stroke="var(--logo-mark)" stroke-width="3" stroke-linecap="round" opacity="0.55" />
+            <path d="M18 42V34M27 42V26M36 42V30M45 42V18" stroke="var(--logo-mark)" stroke-width="5" stroke-linecap="round" />
+            <path d="M14 20h36" stroke="#f2b233" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="4 5" />
+          </svg>
+          <span class="wordmark">Fair<b>Pipeline</b></span>
+        </a>
+        <p class="private">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
+          <span class="private-long">Private. Runs in your browser.</span><span class="private-short" aria-hidden="true">Private</span>
+        </p>
+        <div class="top-actions">
+          <button id="comfort" class="comfort" type="button" aria-pressed="false" title="Make the text bigger and easier to read">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 18 9 5l5 13M6 13h6M15 18l3-8 3 8M16 16h4" /></svg>
+            <span>Larger text</span>
+          </button>
+          <details class="reading" id="reading">
+            <summary class="comfort">
+              <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>
+              <span class="reading-word">Reading settings</span>
+            </summary>
+            <div class="reading-panel" role="group" aria-label="Reading settings">
+              <label class="switch"><input type="checkbox" id="theme" /> <span>Dark background</span></label>
+              <label class="switch"><input type="checkbox" id="dys-font" /> <span>Easy-reading font</span></label>
+              <label class="switch"><input type="checkbox" id="calm" /> <span>Calm colours, no motion</span></label>
+              <p class="hint">Your choices are remembered on this device.</p>
+            </div>
+          </details>
+        </div>
+      </div>
+    </header>
+
+    <nav class="steps" aria-label="Steps" id="steps-nav" hidden>
+      <ol class="wrap" id="stepper"></ol>
+    </nav>
+
+    <div class="plan-bar" id="plan-bar" hidden>
+      <div class="wrap plan-bar-inner">
+        <p class="plan-name"><span class="visually-hidden">Plan: </span><b id="plan-title"></b> <span id="plan-sub" class="hint"></span></p>
+        <div class="plan-tools">
+          <button type="button" class="button ghost small" id="save-plan">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>
+            Save plan
+          </button>
+          <label class="button ghost small file-button">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 20V9M7 14l5-5 5 5M5 4h14" /></svg>
+            Open plan
+            <input type="file" accept=".json,application/json" id="open-plan" class="visually-hidden" />
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <main id="main" class="wrap" tabindex="-1">
+      <p id="announce" class="visually-hidden" role="status" aria-live="polite"></p>
+
+      <!-- Step 1: Start -->
+      <section class="step" data-step="1" aria-labelledby="s1-h">
+        <div class="hero">
+          <h1 id="s1-h" tabindex="-1">See the odds of hitting your revenue target.</h1>
+          <p class="lede">Plan each channel with a low, a likely and a high number. FairPipeline runs your plan thousands of times and shows the chance of hitting the target, the month the money lands, and which assumption matters most.</p>
+        </div>
+
+        <h2 class="small-h" id="start-h">How do you want to start?</h2>
+        <ul class="starts" aria-labelledby="start-h">
+          <li>
+            <button type="button" class="start-card" id="start-example">
+              <svg class="icon start-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 19h16" /><path d="M7 16v-4M12 16V7M17 16v-7" /></svg>
+              <span class="start-title">Try the example company</span>
+              <span class="start-text">Orrinvale, a made-up software company, with a year of made-up deals. Opens on its odds.</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" class="start-card" id="start-blank">
+              <svg class="icon start-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z" /><path d="M14 7l3 3" /></svg>
+              <span class="start-title">Type your own numbers</span>
+              <span class="start-text">Five common channels with starting numbers you change. About ten minutes.</span>
+            </button>
+          </li>
+          <li>
+            <label class="start-card file-button">
+              <svg class="icon start-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z" /><path d="M14 3v5h5M9 13h6M9 17h6" /></svg>
+              <span class="start-title">Start from a CRM export</span>
+              <span class="start-text">A CSV of deals from HubSpot, Salesforce, Pipedrive, Close or a spreadsheet. Read here, never uploaded.</span>
+              <input type="file" accept=".csv,text/csv,text/plain" id="csv-file" class="visually-hidden" />
+            </label>
+          </li>
+        </ul>
+        <p class="hint start-more">
+          Have a saved plan? <label class="button link small file-button">Open it<input type="file" accept=".json,application/json" id="open-plan-2" class="visually-hidden" /></label>.
+          Want to see the import first? <button type="button" class="button link small" id="try-example-csv">Read the example deals file</button> or <button type="button" class="button link small" id="download-example-csv">download it</button>.
+        </p>
+        <p id="start-status" class="status" role="status" aria-live="polite"></p>
+
+        <section class="panel import" id="import" aria-labelledby="import-h" hidden>
+          <h2 id="import-h" tabindex="-1">Check what we read from your file</h2>
+          <p class="hint" id="import-summary"></p>
+          <div id="import-columns"></div>
+          <div id="import-dates"></div>
+          <div id="import-preview"></div>
+          <h3 class="small-h">Which channel is each source?</h3>
+          <p class="hint">Your file has deals, not leads. We use it for win rates, deal sizes, days to close and opportunities a month. Lead to opportunity rates stay as they are.</p>
+          <div id="import-sources"></div>
+          <div class="actions">
+            <button type="button" class="button primary" id="import-use">Use this history</button>
+            <button type="button" class="button ghost" id="import-cancel">Cancel</button>
+          </div>
+          <p id="import-status" class="status" role="status" aria-live="polite"></p>
+        </section>
+
+        <ol class="how">
+          <li><b>Put in ranges.</b> For each channel: spend, leads, conversion rates, deal size and days to close, as low, likely and high.</li>
+          <li><b>See the odds.</b> Your plan runs thousands of times. You see the chance of hitting the target and when the money lands.</li>
+          <li><b>Test it.</b> Try a budget cut or a slower sales cycle, hear the board's challenges, then print one page for the meeting.</li>
+        </ol>
+      </section>
+
+      <!-- Step 2: Channels -->
+      <section class="step" data-step="2" aria-labelledby="s2-h" hidden>
+        <p class="step-of">Step 2 of 6</p>
+        <h1 id="s2-h" tabindex="-1">Your channels</h1>
+        <p class="lede">For each number, give your lowest likely value, your best guess and your highest. A wide range is fine: it is honest.</p>
+        <div class="field basics">
+          <label for="plan-name">Plan name</label>
+          <input id="plan-name" type="text" maxlength="80" autocomplete="off" />
+        </div>
+        <div id="channels"></div>
+        <div class="add-row">
+          <label for="add-kind" class="visually-hidden">Kind of channel to add</label>
+          <select id="add-kind">
+            <option value="paid-search">Paid search</option>
+            <option value="events">Events</option>
+            <option value="partners">Partners</option>
+            <option value="outbound">Outbound</option>
+            <option value="content">Content</option>
+            <option value="custom" selected>Something else</option>
+          </select>
+          <button type="button" class="button secondary small" id="add-channel">Add a channel</button>
+        </div>
+
+        <section class="panel" aria-labelledby="team-h">
+          <h2 id="team-h">Your sales team</h2>
+          <p class="hint">Deals the team cannot work are deals you lose. Set opportunities a rep can work to 0 to leave the team out.</p>
+          <div class="team-grid">
+            <div class="field"><label for="t-reps">Sales reps</label><input id="t-reps" type="number" inputmode="numeric" min="0" step="1" /></div>
+            <div class="field"><label for="t-per">New opportunities one rep can work a month</label><input id="t-per" type="number" inputmode="decimal" min="0" step="1" /></div>
+            <div class="field"><label for="t-ramp">Months before a new rep works a full load</label><input id="t-ramp" type="number" inputmode="numeric" min="0" step="1" /></div>
+          </div>
+          <label class="switch"><input type="checkbox" id="already" /> <span>These channels were already running before the period starts, so deals in progress close in the first months</span></label>
+        </section>
+        <p id="plan-problems" class="error" role="alert"></p>
+        <div class="actions">
+          <button type="button" class="button primary" id="to-3">See the odds</button>
+        </div>
+      </section>
+
+      <!-- Step 3: Target and odds -->
+      <section class="step" data-step="3" aria-labelledby="s3-h" hidden>
+        <p class="step-of">Step 3 of 6</p>
+        <h1 id="s3-h" tabindex="-1">Target and odds</h1>
+        <div class="target-grid panel">
+          <div class="field"><label for="p-target">Revenue target</label><input id="p-target" type="text" inputmode="decimal" autocomplete="off" aria-describedby="p-target-hint" /><p class="hint" id="p-target-hint">New revenue in the period, such as 2.5M or 800000.</p></div>
+          <div class="field"><label for="p-start">Period starts</label><input id="p-start" type="month" /></div>
+          <div class="field">
+            <label for="p-months">Length</label>
+            <select id="p-months">
+              <option value="3">3 months</option>
+              <option value="6">6 months</option>
+              <option value="12">12 months</option>
+              <option value="18">18 months</option>
+              <option value="24">24 months</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="p-currency">Currency</label>
+            <select id="p-currency">
+              <option value="USD">US dollars ($)</option>
+              <option value="GBP">Pounds (£)</option>
+              <option value="EUR">Euros (€)</option>
+            </select>
+          </div>
+        </div>
+        <div id="odds" aria-live="polite"></div>
+        <section class="panel" aria-labelledby="land-h">
+          <h2 id="land-h">When the money lands</h2>
+          <p class="hint">Each bar is the middle result for that month. The thin line runs from a bad month (P10) to a good one (P90).</p>
+          <div id="landing"></div>
+        </section>
+        <section class="panel" aria-labelledby="spread-h">
+          <h2 id="spread-h">How the runs spread out</h2>
+          <div id="spread"></div>
+        </section>
+        <section class="panel" aria-labelledby="moves-h">
+          <h2 id="moves-h">What moves the odds most</h2>
+          <p class="hint">We held each number at its low end, then its high end, and ran the plan again. The longest bars are the assumptions worth checking first.</p>
+          <div id="moves"><p class="status">Working this out…</p></div>
+        </section>
+        <div class="actions">
+          <button type="button" class="button primary" id="to-4">Try what-ifs</button>
+          <button type="button" class="button ghost" id="back-2">Change the channels</button>
+        </div>
+      </section>
+
+      <!-- Step 4: What-if -->
+      <section class="step" data-step="4" aria-labelledby="s4-h" hidden>
+        <p class="step-of">Step 4 of 6</p>
+        <h1 id="s4-h" tabindex="-1">What if?</h1>
+        <p class="lede">Each what-if shows how your chance of hitting the target changes. Pick several to stack them.</p>
+        <div id="stack-result" class="stack-result" aria-live="polite"></div>
+        <ul id="whatifs" class="whatifs"></ul>
+        <details class="panel custom" id="custom">
+          <summary>Make your own what-if</summary>
+          <div class="custom-grid">
+            <div class="field"><label for="w-name">Name</label><input id="w-name" type="text" maxlength="40" placeholder="Such as: lean year" /></div>
+            <div class="field"><label for="w-spend">Spend change, %</label><input id="w-spend" type="number" inputmode="decimal" step="5" placeholder="-10" /></div>
+            <div class="field"><label for="w-leads">Leads change, %</label><input id="w-leads" type="number" inputmode="decimal" step="5" /></div>
+            <div class="field"><label for="w-deal">Deal size change, %</label><input id="w-deal" type="number" inputmode="decimal" step="5" /></div>
+            <div class="field"><label for="w-win">Win rate change, %</label><input id="w-win" type="number" inputmode="decimal" step="5" /></div>
+            <div class="field"><label for="w-days">Extra days to close</label><input id="w-days" type="number" inputmode="numeric" step="15" /></div>
+            <div class="field"><label for="w-reps">Reps added or lost</label><input id="w-reps" type="number" inputmode="numeric" step="1" /></div>
+            <div class="field"><label for="w-pause">Channel with no leads</label><select id="w-pause"></select></div>
+            <div class="field"><label for="w-pause-m">For how many months, from the start</label><input id="w-pause-m" type="number" inputmode="numeric" min="0" step="1" value="3" /></div>
+          </div>
+          <button type="button" class="button secondary" id="w-add">Add my what-if</button>
+          <p id="w-status" class="status" role="status" aria-live="polite"></p>
+        </details>
+        <div class="actions">
+          <button type="button" class="button primary" id="to-5">Face the board</button>
+          <button type="button" class="button ghost" id="to-6b">Go to the board page</button>
+        </div>
+      </section>
+
+      <!-- Step 5: Board room -->
+      <section class="step" data-step="5" aria-labelledby="s5-h" hidden>
+        <p class="step-of">Step 5 of 6</p>
+        <h1 id="s5-h" tabindex="-1">The board room</h1>
+        <p class="lede">Hard questions before the real meeting. Every challenge points at a number in your plan, and we check it.</p>
+        <ul class="legend-list">
+          <li><span class="tag tag-checked">Checked</span> we recomputed the number, compared it with your file, or ran the what-if again.</li>
+          <li><span class="tag tag-opinion">Opinion</span> we could not check it, so weigh it yourself.</li>
+          <li><b>Try the fix</b> changes the assumption it targets and runs your plan again.</li>
+        </ul>
+        <details class="panel ai" id="ai-panel">
+          <summary>Use AI for sharper challenges (optional)</summary>
+          <p class="hint">With your own Anthropic key, an AI plays the board. Your plan's numbers go from this browser straight to Anthropic, nothing else. Your key stays in this tab's memory unless you tick remember. Every number the AI quotes is checked against your plan, and a line quoting a number not in the plan is dropped.</p>
+          <div class="ai-grid">
+            <div class="field"><label for="ai-key">Anthropic API key</label><input id="ai-key" type="password" autocomplete="off" spellcheck="false" aria-describedby="ai-key-hint" /><p class="hint" id="ai-key-hint">Starts with sk-ant-. Each run costs a few cents on your Anthropic account.</p></div>
+            <div class="field"><label for="ai-model">Model</label><select id="ai-model"></select></div>
+          </div>
+          <label class="switch"><input type="checkbox" id="ai-remember" /> <span>Remember my key on this device</span></label>
+          <div class="actions">
+            <button type="button" class="button primary" id="ai-run">Ask the AI board</button>
+            <button type="button" class="button ghost" id="ai-forget">Forget my key</button>
+          </div>
+          <p id="ai-status" class="status" role="status" aria-live="polite"></p>
+        </details>
+        <div id="board"></div>
+        <section class="panel cfo" aria-labelledby="cfo-h">
+          <h2 id="cfo-h">The sceptical CFO read</h2>
+          <div id="cfo"></div>
+        </section>
+        <div class="actions">
+          <button type="button" class="button primary" id="to-6">Make the board page</button>
+        </div>
+      </section>
+
+      <!-- Step 6: Board page -->
+      <section class="step" data-step="6" aria-labelledby="s6-h" hidden>
+        <p class="step-of no-print">Step 6 of 6</p>
+        <div class="no-print">
+          <h1 id="s6-h" tabindex="-1">Your board page</h1>
+          <p class="lede">One page: your plan next to the two what-ifs that hurt it most. Print it or save it as a PDF from the print window.</p>
+          <div class="actions">
+            <button type="button" class="button primary" id="print">Print the board page</button>
+            <button type="button" class="button ghost" id="save-plan-2">Save the plan file</button>
+          </div>
+        </div>
+        <article id="sheet" class="sheet" aria-label="Board page"></article>
+      </section>
+    </main>
+
+    <footer class="footer no-print">
+      <div class="wrap">
+        <p><b>FairPipeline shows what your own assumptions add up to.</b> It is not a forecast of what will happen, and its odds are only as good as the ranges you give it.</p>
+        <p>Free to use under the <a href="https://github.com/growth-marketer-builds/fairpipeline/blob/main/LICENSE">PolyForm Shield licence</a>. <a href="https://github.com/growth-marketer-builds/fairpipeline">Source code and how it works</a>.</p>
+      </div>
+    </footer>
+    <div id="tip" class="tip" role="tooltip" hidden></div>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
