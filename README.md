@@ -27,8 +27,8 @@ you type leaves your browser unless you choose to use your own Anthropic key for
   4,000 times, with one shared market mood per run so a bad year hits every channel at once, and shows
   the chance of hitting the target, a bad year (P10), the middle (P50), a good year (P90) and when the
   money lands.
-- **The assumption that matters most.** Each input is held at the low end of its range, then the high end,
-  and the longest bars are the ones to check before anyone else does. What-ifs stack: budget cut, best
+- **The assumption that matters most.** Each input is held at the P10 of its range, then its P90, and
+  the longest bars are the ones to check before anyone else does. What-ifs stack: budget cut, best
   channel dries up, two more reps, slower deals, smaller deals, a price rise, or your own.
 - **A board room that has to show its working.** The CFO, the CEO, the Head of Sales, a sceptical investor
   and a buyer challenge the plan from your own numbers and your deals file, and every challenge carries
@@ -89,24 +89,14 @@ AI personas tend to flatter, and they make numbers up. Here each line is held to
 | AI's view, with a ticked number | Written by the AI. When the check passes, the line names what was checked (the channel and input, or the result), and quotes the checked number as that kind of figure, that number alone is marked "✓ matches your plan". The tick sits on the number, not the sentence |
 | Opinion | Nothing the code could check. Weigh it yourself |
 
-The check reads numbers in digits and in words ("sixty-five percent", "two million", "double", "a third",
-"3/4", "2x", "a dozen"), and each must match a number in your plan about the same thing the line talks
-about. "Paid search wins 60% of deals" cannot borrow the 60% chance of hitting the target, and a number about
-something outside the plan ("competitors grow 87% a year") gets the line dropped. The check reads numbers, not
-meaning, so the tick vouches for the number it marks and nothing else: the words further from it are the
-AI's. The words touching the number must be ones the check knows, for that kind of figure: a linking word
-before it ("is", "of", "at"), where "brings" and "earns" go with bookings and "spends" and "costs" with spend;
-after it the figure's own noun ("chance", "deals", "in new bookings"), then the end of the clause or a frame
-("in the plan", "if Events slips", "today"). Words in the number's own clause that make it another figure
-take the tick away too: "a 75% chance of missing", "under capacity in 21% of months", "95 days to get paid".
-Anything else gets one plain reason: "The check could not read
-how 75% is used here, so it does not vouch for it." A wording the check has not met loses the tick rather
-than keeping it. Some forms get a reason of their own: another kind of figure ("not 75%", "more than 75%",
-"falls by 75%", "75% per quarter", "323 deals in Q1", "$6.4M a rep", "$6.4M from Events" for a whole-plan
-number), a figure that is not the plan's (a sign such as "-75%" or "a $6.4M loss", a currency other than the
-plan's, "75 points" for a level, "323 leads" for won deals, "95 hrs" for days, "74%" for 75%), customers the
-plan does not hold, and amounts with no number ("several", "most plans"). Dropped lines are listed under
-"Lines we dropped". The checks are in [docs/method.md](docs/method.md#the-board-room).
+The check reads numbers in digits and in words, each must match a number in your plan about the same
+thing the line talks about, and a number about something outside the plan gets the line dropped. The tick
+vouches for the number it marks and nothing else: the words in the number's own clause must be ones the
+check knows for that kind of figure (a phrase that only sets the scene, such as "With 11 reps", is skipped),
+and a chance must be a chance of hitting the target, so "Our burn in a bad year is $6.4M" and "a 75% chance
+of missing" lose it, while words in another clause are the AI's. The lists of known words were built from lines reviewers wrote, so a fresh wording can still
+keep or lose the tick when it should not; the rules and reasons are in
+[docs/method.md](docs/method.md#the-board-room) and the counts in [docs/results.md](docs/results.md).
 
 Without a key, the challenges are written by the page from your numbers. With your own Anthropic key,
 Claude writes sharper ones and every line goes through the same checks. You can answer back to any

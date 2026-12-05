@@ -182,6 +182,23 @@ were fixed before the next. What they changed, among other things:
   other words, not used to tune the check, 49 keep the tick; the two that do not lost it before these fixes
   too (`tests/board-reading-round13.test.ts`). These are the lines the check was fixed against, so they show it
   works on them, not how often a new line slips past.
+- Every word in the number's own clause must belong to its kind of figure. A fourteenth reviewer ran 629 checks
+  on 618 fresh sentences: 179 honest, 202 with a figure that is not the plan's, and 228 that quote a true number
+  as another kind of figure. 100 of those 228 kept the tick, 81 of them with the giveaway in the number's own
+  clause, because the clause rules were block lists: "Our burn in a bad year is $6.4M" passed because "is" is a
+  known word, and "The odds are 75% against hitting the target" because "against" was not on the list of
+  misses. Five lines with another figure were marked as matching, with a sign or a currency the check did not
+  read ("a negative result of $6.4M", "$6.4M, in euros"), and two honest lines with a denied miss ("We do not
+  miss the target in 75% of runs") were told they tie 75% to missing. Now every word of the number's clause is
+  read against an allow list for its kind; a chance must be a chance of hitting the target; a currency named
+  after a comma or in the next sentence counts; a denied miss gets the neutral reason; and the plan's own
+  chance is marked on the copy said "today". On the reviewer's lines, 165 of the 179 honest checks keep the
+  tick (165 before) and none of the 14 greyed has an untrue reason, no line with another figure is marked, and
+  none of the 81 other-kind lines with the giveaway in the clause keeps it; 18 of the 19 with it in another
+  clause still do, as the page says. These lines were used to make the change, so no rate is claimed from
+  them. Of 40 lines written after the change and not used to make it, 14 of 20 honest lines keep the tick (18
+  on the round 13 code) and none of 20 other-kind lines does (11 on the round 13 code). Fifteen older test
+  lines kept the tick on the number alone and now lose it (`tests/board-reading-round14.test.ts`).
 
 How often fresh lines found a fault, round by round, before that round's fixes. Each reviewer wrote new
 lines aimed at the rules then in place, so these rates are higher than a real AI's would be, and they fall
@@ -194,6 +211,7 @@ only as far as the next fresh set shows:
 | Eleventh | 279 | 35 (13%) | 117 | 66 (56%) | 58 | 52 (90%) |
 | Twelfth | 264 | 55 (21%) | 184 | 54 (29%) | 99 | 89 (90%) |
 | Thirteenth | 213 | 2 (1%) | 224 | 1 (0.4%) | 305 | 82 (27%) |
+| Fourteenth | 179 | 2 (1%) | 202 | 5 (2.5%) | 228 | 100 (44%) |
 
 ## What these results do not show
 

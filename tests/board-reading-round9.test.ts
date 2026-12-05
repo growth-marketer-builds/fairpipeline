@@ -155,6 +155,8 @@ const WRONG_FIGURE: [string, string][] = [
   ["pHit", "The chance of hitting the target is 75% if Outbound stops."],
 ];
 
+// Since the fourteenth review every word in the number's own clause is read by kind: the odds of a wipeout, a P10
+// called the most likely result and costs in a good year are other figures, and moved to the round 14 tests.
 /**
  * False lines whose number is the plan's, quoted as the same kind of figure. The tick stays on the number alone, the
  * words are labelled as the AI's, and the "Checked:" line under them gives the plan's own figure.
@@ -162,12 +164,9 @@ const WRONG_FIGURE: [string, string][] = [
 const WORDS: [string, string][] = [
   ["cap", "The team has 21% spare capacity."],
   ["sc:budget-cut", "A 20% budget cut is harmless: the chance is 62% with or without it."],
-  ["pHit", "The odds of a total wipeout are 75%."],
   ["pHit", "Odds of 75% mean the target is hit in every one of the 4,000 runs."],
   ["p10", "In a bad year (P10) you lose $6.4M."],
-  ["p10", "The bad year (P10) of $6.4M is the plan's most likely result."],
   ["p50", "The middle result (P50) is $8.2M beneath the target."],
-  ["p90", "In a good year (P90) costs reach $10.2M."],
   ["sc:longer-cycle", "With deals 30 days shorter the chance is 57%."],
   ["sc:best-dries-up", "Your best channel drying up for a quarter raises the chance to 58%."],
 ];

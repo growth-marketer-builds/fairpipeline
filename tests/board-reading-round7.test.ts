@@ -77,12 +77,13 @@ The chance of hitting the target is 75% in the first quarter alone.`.split('\n')
 // Since the eleventh review a period said away from the number is the AI's words, as the page says.
 // Since the thirteenth review, words in the number's own clause that make it another figure (a chance of missing,
 // months under capacity, a cost, a bound after the noun) take the tick away. Those lines moved to the round 13 tests.
+// Since the fourteenth review every word in the number's own clause is read by kind, so a miss said as "under" or
+// "below", a P10 called the most likely outcome, and a target for next year lose the tick. Those lines moved to the
+// round 14 tests.
 const WORDS = `Nobody believes the chance of hitting the target is 75%, and they are right.
 Should Events dry up, the chance of hitting the target is 75%.
 With half the budget, the chance of hitting the target is 75%.
 Against a much higher target, the chance of hitting it is 75%.
-75% of runs come in under the target.
-75% of runs end below the target.
 The chance of hitting the target is 75%, twenty-five points worse than a coin toss.
 A coin toss beats this plan: the chance of hitting the target is 75%.
 The chance of hitting the target is 75%, and a 20% budget cut would lift it.
@@ -92,7 +93,6 @@ In a bad year (P10) you bring in $6.4M, so even a bad year hits the target.
 In a bad year (P10) you bring in $6.4M, target met.
 In a bad year (P10) you bring in $6.4M in profit.
 A bad year (P10) brings in $6.4M and a good year brings in less.
-The P10 of $6.4M is your most likely outcome.
 The middle result (P50) is $8.2M, so the typical year leaves you short.
 The middle result (P50) is $8.2M, which is what a bad year looks like.
 In a good year (P90) you bring in $10.2M, and you should expect that most years.
@@ -157,7 +157,6 @@ The chance of hitting the target is 75%, and if deals take 30 days longer it is 
 The chance of hitting the target is 75% once the market mood is counted.
 If nothing changes, the chance of hitting the target is 75%.
 After 4,000 runs, the chance of hitting the target is 75%.
-The chance of hitting the $7.2M target next year is 75%.
 One year in ten brings in $6.4M or less (P10).
 The middle result (P50) is $8.2M, about $1M over the target.
 With deals 30 days longer the chance is still only 57%.

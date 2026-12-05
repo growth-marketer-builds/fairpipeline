@@ -132,14 +132,18 @@ export function verify(o: Objection, ctx: BoardContext, say: Say, allowed: Fact[
     // A loss or a sign is another figure, and drops: "a $6.4M loss", "-$6.4M".
     const exact = (q: Quoted) => allowed.some((f) => SAME_UNIT(q, f) && Math.abs(q.value - f.value) <= q.halfStep + 1e-9);
     // A figure whose own clause names a plan number with another value is that number, wrong: "the chance is 70%".
+    // "Nine runs in ten beat $6.4M" gives the share that defines the P10 beside the P10 itself: not another chance.
+    const definesPercentile = (q: Quoted) => /\bin\s+(?:ten|10)$/i.test(q.raw) && unknown.some((u) => u.unit === 'money' && exact(u));
     const wrongFor = (q: Quoted) => {
+      if (definesPercentile(q)) return false;
       const { clause } = around(text, q.at, q.raw.length);
       const named = allowed.filter((f) => SAME_UNIT(q, f) && about(clause, f.label, ctx.plan));
       return named.length > 0 && !named.some((f) => Math.abs(q.value - f.value) <= q.halfStep + 1e-9);
     };
     // And the line must be about the plan: it ties another number to the plan, or names something the plan measures.
     // "Competitors grow 75% a year" is about nothing in the plan, and drops however its number happens to fall.
-    const ofPlan = line.matched.length > 0 || said.length > 0;
+    // Two or more of the plan's own figures in one line tie it to the plan too: "Nine runs in ten beat $6.4M".
+    const ofPlan = line.matched.length > 0 || said.length > 0 || (unknown.length > 1 && unknown.every(exact));
     if (ofPlan && unknown.length && unknown.every(exact) && !unknown.some(wrongFor) && !LOSS_WORDS.test(text))
       return { ...o, status: 'opinion', why: `Quotes ${line.unknown.join(', ')}, the same as ${line.unknown.length > 1 ? 'numbers' : 'a number'} in your plan, but the line does not tie ${line.unknown.length > 1 ? 'them' : 'it'} to ${line.unknown.length > 1 ? 'those numbers' : 'that number'}, so it is not checked.` };
     return { ...o, status: 'dropped', why: `Quotes ${line.unknown.join(', ')}, which it could not tie to a number in your plan.` };
@@ -305,8 +309,26 @@ function otherCurrency(text: string, at: number, len: number, sym: string, code:
   const after = /^\s*([A-Z]{3})\b/.exec(tail);
   if (after && after[1] !== code && CODES.has(after[1]!)) return after[1]!;
   const word = CURRENCY_WORDS_AFTER.exec(tail);
-  return word ? word[0].trim() : null;
+  if (word) return word[0].trim();
+  // A currency named after a comma ("$6.4M, in euros", "$6.4M, Canadian") or in the next sentence ("That is in
+  // Australian dollars."). Only a name that is not the plan's own counts.
+  const sentenceEnd = /[.?!](?=\s|$)/.exec(tail);
+  const sameSentence = sentenceEnd ? tail.slice(0, sentenceEnd.index) : tail;
+  const nextSentence = sentenceEnd ? tail.slice(sentenceEnd.index + 1).split(/[.?!](?=\s|$)/)[0]! : '';
+  const named =
+    /^\s*,\s*(?:(?:all\s+)?in\s+)?([A-Za-z]+(?:\s+[A-Za-z]+)?)/.exec(sameSentence) ??
+    /^\s*(?:that|this|it|these|those|all|the\s+figures?|the\s+numbers?|figures?|numbers?)\s+(?:is|are|was|were|['’]s)\s+(?:all\s+)?(?:in\s+)?([A-Za-z]+(?:\s+[A-Za-z]+)?)/i.exec(nextSentence);
+  const name = named ? CURRENCY_NAMES.find(([re]) => re.test(named[1]!)) : undefined;
+  return name && name[1] !== code ? named![1]!.trim() : null;
 }
+/** Currency names and the code each stands for: "in euros", "Canadian", "Australian dollars". */
+const CURRENCY_NAMES: [RegExp, string][] = [
+  [/^(?:euros?|EUR)\b/i, 'EUR'],
+  [/^(?:pounds?|sterling|GBP)\b/i, 'GBP'],
+  [/^(?:US|American|USD)(?:\s+dollars?)?\b/i, 'USD'],
+  [/^(?:Canadian|Australian|Aussie|Kiwi|New\s+Zealand|Hong\s+Kong|Singapore|Singaporean|Mexican|Taiwanese|Chilean|Colombian|Argentine|Argentinian)\b/i, 'other'],
+  [/^(?:yen|yuan|renminbi|rupees?|francs?|kronor|krona|krone|kroner|pesos?|reais|rand|won|zloty|lira|shekels?|dirhams?|riyals?|ringgit|baht|dong|naira)\b/i, 'other'],
+];
 
 /** The sentence and the clause around a position: clauses end at punctuation and at "so", "but", "which", "and". */
 function around(text: string, at: number, len: number): { clause: string; before: string; after: string } {
@@ -412,7 +434,15 @@ function quoteOf(text: string, c: Check, ctx?: BoardContext): { q: Quoted; at: n
   };
   const subject = subjectIn(words);
   const subjectWide = subjectIn(wide);
-  const rank = (h: { q: Quoted; at: number }) => [/\d/.test(h.q.raw) ? 0 : 1, exact(h), namedBefore(h), source(h), named(h), subject(h), subjectWide(h), later(h), Math.abs(h.q.value - c.value)];
+  // The plan's own chance is the copy said "today" or "now", not the one beside a what-if: "Hiring two reps leaves
+  // the chance at 75%, the same 75% you have today."
+  const asItStands = (h: { at: number; q: Quoted }) => {
+    if (c.type !== 'result' || c.metric !== 'pHit') return 0;
+    const t = words(h);
+    if (/\b(?:today|now|currently|as\s+it\s+stands|as\s+planned)\b/i.test(t)) return 0;
+    return /\b(?:if|after|hir(?:e|es|ed|ing)|cut(?:s|ting)?|leaves?|drops?|rais(?:e|es|ed|ing)|los(?:e|es|ing)|adds?|adding|with(?:out)?)\b/i.test(t) ? 2 : 1;
+  };
+  const rank = (h: { q: Quoted; at: number }) => [/\d/.test(h.q.raw) ? 0 : 1, exact(h), namedBefore(h), source(h), asItStands(h), named(h), subject(h), subjectWide(h), later(h), Math.abs(h.q.value - c.value)];
   return hits.sort((a, b) => {
     const [ra, rb] = [rank(a), rank(b)];
     const i = ra.findIndex((x, k) => x !== rb[k]);
@@ -498,7 +528,7 @@ function asQuoted(text: string, c: Check, ctx: BoardContext): string | null {
   if (limit && !(percentile && /^\s*or\s/i.test(limit[0]))) return `The line gives ${q.raw} as a limit ("${limit[0].replace(/^[\s,]+/, '').trim()}"), not the number that was checked.`;
   const part = PART_AFTER.exec(after);
   if (part && !(c.type === 'result' && c.metric === 'overCapacity')) return `The line gives ${q.raw} for part of the period ("${part[0].trim()}"), and the plan's figure is for the whole period.`;
-  const partThis = (c.type === 'result' || c.type === 'scenario') && c.type !== 'scenario' ? PART_THIS.exec(rest) : c.type === 'scenario' ? PART_THIS.exec(rest) : null;
+  const partThis = c.type === 'result' || c.type === 'scenario' ? PART_THIS.exec(rest) : null;
   if (partThis && !(c.type === 'result' && c.metric === 'overCapacity')) return `The line gives ${q.raw} for part of the period ("${partThis[0].trim()}"), and the plan's figure is for the whole period.`;
   if (c.type === 'input' && c.input === 'leads') {
     if (!MONTHLY_AFTER.test(after) && (NOT_MONTHLY.test(after) || PER_OTHER.test(after))) return `The plan's ${q.raw} is per month, and the line gives it for a different period.`;
@@ -513,7 +543,7 @@ function asQuoted(text: string, c: Check, ctx: BoardContext): string | null {
   // A number for the whole plan pinned on one channel: "$6.4M from Events", "You spend $1.37M on Events",
   // "Events' P10 is $6.4M". Only a channel touching the number counts, and not when the sentence names several.
   if ((c.type === 'result' || c.type === 'scenario') && pinned(text, at, before, after, ctx)) return `The line ties ${q.raw}, a number for the whole plan, to one channel.`;
-  return unread(text, c, q, at, before, ctx.plan.months, ctx.plan.channels.filter((x) => x.on && x.name.trim()).map((x) => x.name.trim()));
+  return unread(text, c, q, at, before, ctx.plan.months, ctx.plan.channels.filter((x) => x.on && x.name.trim()).map((x) => x.name.trim())) ?? clauseWords(text, c, q, at, ctx);
 }
 
 // The frame around the checked figure, read by allow lists. The words touching the number must be ones the check
@@ -732,10 +762,13 @@ function otherFigure(text: string, c: Exclude<Check, { type: 'none' } | { type: 
     // A what-if's own words ("lose your best channel") are its label, not a miss.
     const label = c.type === 'scenario' ? labelWords(ctx.scenarios.find((x) => x.scenario.id === c.scenario)?.scenario.label ?? '') : [];
     const isLabel = (m: RegExpExecArray) => label.some((w) => m[0].toLowerCase().startsWith(w.slice(0, 4)));
+    // "We do not miss the target in 75% of runs" denies the miss: the check cannot say what it means, and says so.
+    const denied = (s: string, m: RegExpExecArray) => /(?:\bnot|\bnever|n['’]t)\s+(?:\w+\s+)?$/i.test(s.slice(0, m.index));
+    const unsure = `The check could not read how ${q.raw} is used here, so it does not vouch for it.`;
     const a = MISS.exec(after);
-    if (a && !isLabel(a) && !HIT.test(after.slice(0, a.index))) return `The line ties ${q.raw} to missing the target, and the check is of the chance of hitting it.`;
+    if (a && !isLabel(a) && !HIT.test(after.slice(0, a.index))) return denied(after, a) ? unsure : `The line ties ${q.raw} to missing the target, and the check is of the chance of hitting it.`;
     const b = MISS.exec(before);
-    if (b && !isLabel(b) && !HIT.test(before.slice(b.index + b[0].length))) return `The line ties ${q.raw} to missing the target, and the check is of the chance of hitting it.`;
+    if (b && !isLabel(b) && !HIT.test(before.slice(b.index + b[0].length))) return denied(before, b) ? unsure : `The line ties ${q.raw} to missing the target, and the check is of the chance of hitting it.`;
     if (OTHER_TARGET.test(sentence)) return `The line gives ${q.raw} for another target ("${OTHER_TARGET.exec(sentence)![0]}"), and the check is of your target.`;
   }
   if (c.type === 'result') {
@@ -759,6 +792,268 @@ function otherFigure(text: string, c: Exclude<Check, { type: 'none' } | { type: 
   if (LOSS_AFTER.test(after) && !(chance && /^\s*(?:chance|odds)\b/i.test(after) && !MISS.test(after))) return `The line gives ${q.raw} for deals or opportunities that are lost, and the check is not of those.`;
   if ((c.type === 'input' || c.type === 'history') && c.input === 'daysToClose' && DAYS_OTHER.test(before + ' ' + after)) return `The line gives ${q.raw} for something other than closing a deal, and the check is of the sales cycle.`;
   if ((c.type === 'input' || c.type === 'history') && c.input === 'oppToWin' && /^\s*of\s+the\s+time\s+(?:it|they|we|you|that|when|if|once)\b/i.test(after)) return `The line gives ${q.raw} as a share of something other than opportunities, and the win rate is the share of opportunities won.`;
+  return null;
+}
+
+// The words of the number's own clause, read by allow lists. Round 13 read only the word touching the number, so
+// "Our burn in a bad year is $6.4M" kept the tick: "is" is a known word. Here every word of the clause before the
+// number must belong to the checked figure's kind (a bad year, spend, a win rate) or be a plain word any figure may
+// sit among, and so must the words after it up to a condition or an aside. A chance must be a chance of hitting the
+// target. A phrase in front that sets the scene ("With 11 reps", "If Events underdelivers") and the cause of a
+// chance ("Monthly leads give a 75% chance") are not the figure's subject, and are not read.
+
+/** One word of a clause and where it starts. Numbers are "0"; "n't" is "not"; "year's" is "year". */
+type Tok = { w: string; at: number };
+function toks(s: string): Tok[] {
+  const out: Tok[] = [];
+  for (const m of s.matchAll(/(?<![A-Za-z])[$£€¥₹]?\d[\d,]*(?:\.\d+)?(?:\s*(?:%|[kKmMbB]{1,2}\b|bn\b)|st\b|nd\b|rd\b|th\b)?|[A-Za-z][A-Za-z0-9’'-]*/g)) {
+    if (/^[$£€¥₹\d]/.test(m[0])) {
+      out.push({ w: '0', at: m.index! });
+      continue;
+    }
+    const w = m[0].toLowerCase().replace(/’/g, "'").replace(/'(?:s|re|d|ll|ve|m)?$/, '');
+    if (/n't$/.test(w)) {
+      out.push({ w: w.slice(0, -3), at: m.index! }, { w: 'not', at: m.index! });
+      continue;
+    }
+    for (const p of w.split('-')) if (p) out.push({ w: p, at: m.index! });
+  }
+  return out;
+}
+const words = (s: string) => new Set(s.trim().split(/\s+/));
+/** Words any figure may sit among: articles, pronouns, plain verbs, numbers in words, the plan and its period. */
+const PLAIN = words(
+  'a an the this that these those it its our your their my we you they i us me them here there what how 0 ' +
+    'is are was were be been being am will would could should can may might must do does did has have had having get gets got ' +
+    'at of to in on for from as about around roughly approximately nearly almost just exactly precisely still now today currently current also only and by over across through during within up than more most much little very quite so ' +
+    'same whole full entire overall right honestly really actually basically together all with ' +
+    'one two three four five six seven eight nine ten eleven twelve twenty hundred thousand half dollars ' +
+    'plan plans planned model modelled modeled simulation simulations simulated runs run year years period months target goal number figure result results outcome outcomes forecast estimate case range board channel channels headline ' +
+    'leaves leave see sees saw shows show showed says say said read reads gives give gave puts put putting sets set expects expect expected predicts predict projects estimates assumes assume looks look looking ' +
+    'lands land sits sit sat stands stand comes come came ends end works work makes make means mean meant keeps keep holds hold depends relies rests counts counting relying banking need needs needed want wants ' +
+    'stays stay stayed remains remain unchanged steady own bank rounds know knows call happens happen finish finishes spread round numbers terms like become becomes adds add added sums sum total totals moves written ' +
+    'hit hits hitting reach reaches reaching make makes making beat beats meet meets succeed success',
+);
+/** Words a figure of each kind is said with. */
+const KIND_WORDS: Record<string, Set<string>> = {
+  chance: words('chance chances odds probability likelihood likely shot confidence percent cent time times trials trial success simulated bet wager proposition futures worlds draws ran above past beyond'),
+  capacity: words('capacity over overloaded swamped stretched maxed flat past exceeded exceeds breaks limit team sales reps opportunities opps work can handle bites runs out months time share more than there go goes'),
+  money: words('bookings revenue sales arr business new customer total book books booked booking brings bring delivers deliver produces produce generates generate lands against p10 p20 p50 p80 p90 percentile room headroom'),
+  p10: words('bad worst downside pessimistic low poor weak tough lean bottom end lowest tenth badly things go goes went wrong miss misses missing floor cash around live survive'),
+  p50: words('median middle mid central typical base likely half time midpoint'),
+  p90: words('good strong best great upside optimistic high top tops tenth well'),
+  mean: words('average mean expected value'),
+  wins: words('wins win won winning deals deal customers logos clients contracts accounts closed close closes signed sign signing signs new net average reps team sales expect against between takes take requires brings bring spend spends worth sizes size leads'),
+  spend: words('spend spends spent spending budget budgets costs cost marketing programme program investment invest invests invested investing outlay asking ask total takes split behind returns times bookings burn burns burning buys buy won deals wins chance odds'),
+  input: words('moving move moved setting set lowering raising changing plan planned pencilled penciled expected assumes assumed file history crm shows historically actually low high end quickest good won down real actual last highest lowest against likely value figure guess middle median typical agrees agree matches both'),
+  oppToWin: words('win wins won winning rate opportunities opportunity opps deals closes closed close closing opens open gets time turns converts into customers pipeline sales qualified leads become'),
+  leadToOpp: words('leads lead converts convert converted conversion turns turn into opportunities opportunity opps rate time becoming'),
+  leads: words('leads lead month monthly per brings bringing bring delivers generates produces sends send each every grow grows'),
+  dealSize: words('every lead leads turns into deal deals size average averaged averages value contract contracts worth each acv per brings brought apiece win wins sale sales customer customers pays pay ticket small big large'),
+  daysToClose: words('sign signs signed signing days day close closes closing closed cycle sales takes take took taking needs need to from lead long longest shortest deal deals average signature ran run runs'),
+};
+/** Words said of how good a figure is, which may follow it: "75% is decent", "323 is a lot". */
+const JUDGE = words('proof evidence checking testing hopeful ambitious aggressive generous conservative cautious punchy enough safe good fine okay ok comfortable acceptable decent solid bankable reassuring worrying risky realistic thin tight well too either yes lot lots worry concern problem issue warning comfort worse better');
+/** Words that end what is said after the number: a condition, an aside, a relative clause, "or", "not". */
+const AFTER_STOP = words('if when whenever unless assuming given once should provided or then because according with after before even that which who rather not instead');
+/** Words that start a new subject before the number: "Spend stays the same even when bookings are only $6.4M". */
+const BEFORE_RESET = words('when if unless once whereas even than between that which who yet since against');
+/** Words that open a phrase in front of the subject, and the words a subject starts with. */
+const FRONT = words('with without on for by after across over in at from under given assuming all overall honestly frankly so if when unless once even');
+const DET = words('the a an our your its their this that these those my');
+const NUMBER_WORD = /^(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)$/;
+/** Verbs whose subject is a cause of the chance or the deals, not the figure: "Monthly leads give a 75% chance". */
+const CAUSE = words('give gives gave giving feeds feed fed leaves leave left buys buy bought yields yield produce produces matter matters');
+/** A period shorter than the plan's, or one month of it. */
+const PERIOD_WORD = /^(?:months?|monthly|quarters?|quarterly|weeks?|weekly|days?|daily|q[1-4]|h[12]|january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)$/;
+/** Labels a figure may be named by, right before "of": "Budget your costs against the P10 of $6.4M". */
+const LABEL = /^(?:p10|p20|p50|p80|p90|median|mean|average)$/;
+const CHANCE_NOUNS = words('chance chances odds probability likelihood shot');
+const HIT_VERB = /^(?:hit|hits|hitting|met|reach|reaches|reaching|reached|make|makes|making|made|cle[a]r|cle[a]rs|cle[a]ring|cle[a]red|beat|beats|beating|meet|meets|meeting|land|lands|landing|succeed|succeeds|succeeding|pass|passes|passing|achieve|achieves|achieving)$/;
+const HIT_SUBJECT = words('we you they i it the a an our your this its their plan team company business model simulation sales us bookings revenue');
+const HIT_ADVERB = words('will would can could actually still ever really comfortably eventually finally successfully ultimately just');
+const HIT_DET = words('the its our your this that their plan full whole');
+const HIT_OBJECT = words('target goal number mark it');
+/** Words that may follow a chance phrase before the number: "the chance of hitting the target is 75%". */
+const COPULA = words('unchanged steady becomes stays stay remains then reads 0 points sit sat stand come out land lands hold holds end ends winds cut from rounds falls fall fell drops drop dropped goes go moves slips sinks rises climbs jumps down up is are was were at sits stands comes in to about around roughly just only still now today of remains stays looks like puts put right exactly nearly almost close currently here');
+
+/** The end of "hitting the target" from t[i], or -1 when the words do not say a hit. After "of", "target" alone will do. */
+function hitClause(t: Tok[], i: number, afterOf: boolean): number {
+  let j = i;
+  if (afterOf && t[j] && /^(?:target|goal|success|succeeding)$/.test(t[j]!.w)) return j + 1;
+  while (t[j] && HIT_SUBJECT.has(t[j]!.w)) j++;
+  while (t[j] && HIT_ADVERB.has(t[j]!.w)) j++;
+  if (!t[j]) return -1;
+  if (/^(?:get|gets|getting|got)$/.test(t[j]!.w) && t[j + 1]?.w === 'there') return j + 2;
+  if (/^(?:get|gets|getting|got)$/.test(t[j]!.w) && t[j + 1]?.w === 'to') j += 2;
+  else if (HIT_VERB.test(t[j]!.w)) j++;
+  else return -1;
+  // "landing at or above $7.2M", "finishing over the target".
+  while (t[j] && /^(?:at|or|above|over|beyond|past)$/.test(t[j]!.w)) j++;
+  while (t[j] && HIT_DET.has(t[j]!.w)) j++;
+  if (t[j]?.w === '0') j++;
+  if (t[j] && HIT_OBJECT.has(t[j]!.w)) j++;
+  return j;
+}
+
+/** Why the chance's own words are not a chance of hitting the target, or null. */
+function chanceWords(B: Tok[], A: Tok[], after: string, raw: string, sentence: string, no: string, whatIf: boolean): string | null {
+  const clause = [...B, ...A].map((x) => x.w).join(' ');
+  // "landing below the target", "end the year under $7.2M", "out of reach": a miss in other words. After "75% chance
+  // of success", what the chance means is read no further: "means one year in four ends below target".
+  const own = A[0] && CHANCE_NOUNS.has(A[0].w) ? raw.split(/\b(?:means?|meaning|depends|rests|relies|leans|hinges)\b/i)[0]! : raw;
+  if (/\b(?:below|under|beneath)\s+(?:the\s+|our\s+|your\s+|its\s+|this\s+)?(?:[$£€]?\d|target|goal|number)|\b(?:short|shy)\s+of\b|\bout\s+of\s+reach\b/i.test(own)) return no;
+  // "The target beats us", "the target escapes us": the target is the one that wins.
+  if (/\b(?:target|goal|number)\s+(?:beats|escapes|eludes|evades|gets\s+away)\b|\b(?:hits|beats|catches)\s+(?:us|we|you)\b/.test(clause)) return no;
+  // After the number: "75% chance of hitting the target", "75% chance we hit it", "75% of runs hit the target".
+  if (A[0] && CHANCE_NOUNS.has(A[0].w)) {
+    const next = A[1];
+    const prep = !!next && /^(?:of|to|that|for)$/.test(next.w);
+    if (prep || (next && HIT_SUBJECT.has(next.w) && next.w !== 'a' && next.w !== 'an')) {
+      const k = hitClause(A, prep ? 2 : 1, prep && (next!.w === 'of' || next!.w === 'for'));
+      if (k < 0) return no;
+      const left = A[k] ? after.slice(A[k]!.at) : '';
+      // What follows may be the frame, or what the chance does: "depends on Events", "leans hardest on Events leads".
+      if (left.trim() && !FRAME_CONT.test(' ' + left.replace(/^\s+/, '')) && !/^\s*(?:depends|rests|relies|leans|hinges|turns)\b/i.test(left)) return no;
+    }
+  } else if (A[0]?.w === 'of') {
+    // "75% of runs": the clause must say a hit, and not deny it.
+    // The hit may be said earlier in the sentence: "Most of the 4,000 runs hit the target: 75% of them."
+    const said = toks(sentence).some((x) => HIT_VERB.test(x.w) || x.w === 'success') || /\b(?:get|gets|getting|got)\s+there\b|\bworks\b/i.test(sentence);
+    const above = /\b(?:end|ends|finish|finishes|land|lands|come\s+in|comes\s+in|close|closes)\s+(?:at\s+or\s+)?(?:above|past|over|beyond)\b/i.test(sentence);
+    if (!said && !above) return no;
+    if (/\bnot\b/.test(clause)) return no;
+  }
+  // Before the number: "The chance of hitting the target is 75%".
+  let n = -1;
+  B.forEach((x, i) => CHANCE_NOUNS.has(x.w) && (n = i));
+  if (n >= 0 && B[n + 1]) {
+    const nx = B[n + 1]!;
+    let k = n + 1;
+    let parsed = true;
+    if (/^(?:of|to|that|for)$/.test(nx.w)) k = B[n + 2] ? hitClause(B, n + 2, nx.w === 'of' || nx.w === 'for') : n + 2;
+    else if (HIT_SUBJECT.has(nx.w) && nx.w !== 'a' && nx.w !== 'an') k = hitClause(B, n + 1, false);
+    else parsed = false;
+    if (k < 0) return no;
+    // A what-if's chance may move: "the chance recovers to 57%". The plan's own chance, and a chance of something, may not.
+    if ((parsed || !whatIf) && B.slice(k).some((x) => !COPULA.has(x.w))) return no;
+  }
+  return null;
+}
+
+/** Whether t[i] belongs to a rate of another number: "$114K a month", "11 a month per rep", "35 leads a month". */
+function rateOfOther(t: Tok[], i: number): boolean {
+  let j = i;
+  while (j > 0 && /^(?:a|an|per|each|every|month|months|week|quarter|rep|seller|head|deal)$/.test(t[j]!.w) && t[j - 1]!.w !== '0') j--;
+  return t[j - 1]?.w === '0' || (j !== i && t[j]?.w === '0');
+}
+
+/**
+ * Why a word in the number's own clause is not one the check knows for this kind of figure, or null. Before the
+ * number every word must be known; after it, the words up to a condition or an aside. A what-if's own words come
+ * before its chance, so only the chance's words are read for a what-if.
+ */
+function clauseWords(text: string, c: Exclude<Check, { type: 'none' } | { type: 'driver' }>, q: Quoted, at: number, ctx: BoardContext): string | null {
+  const no = `The check could not read how ${q.raw} is used here, so it does not vouch for it.`;
+  const { before, after } = around(text, at, q.raw.length);
+  // Phrases that say nothing about the kind: "works out at", "at best guess", "per the model", "under the plan as
+  // written", "against the $7.2M target", "on a monthly spend of $114K".
+  const tidy = (s: string) =>
+    s
+      .replace(/\b(works?|comes?|turns?|worked|came|turned|averages?)\s+out\b/gi, '$1')
+      .replace(/\bmore\s+likely\s+than\s+not\b/gi, 'likely')
+      .replace(/\bthe\s+(?:best|worst|highest|lowest|biggest|smallest|longest|shortest|largest)\s+(?:of|in|among|across)\s+(?:your\s+|the\s+|all\s+)?(?:channels|plan)\b/gi, '')
+      .replace(/^\s*(?:nobody|no\s+one|everyone|I|we|you|they|the\s+board)\s+(?:believes?|thinks?|doubts?|feels?|knows?)\s+(?:that\s+)?/i, '')
+      .replace(/\bnext\s+to\b/gi, 'than')
+      .replace(/\b(tops?)\s+out\b/gi, '$1')
+      .replace(/\bat\s+(?:a\s+)?best\s+(?:guess|estimate)\b/gi, '')
+      .replace(/\bper\s+(?:year|annum)\b/gi, 'a year')
+      .replace(/\bunder\s+(?=(?:the|your|this)\s+plan\b)/gi, 'in ')
+      .replace(/\bper\s+(?=(?:the|your|our|its)\s+(?:model|plan|file|simulation|history|CRM|runs?)\b)/gi, 'by ')
+      .replace(/\b(?:below|under|above|over|past|beyond|short\s+of|ahead\s+of|behind|against)\s+(?:the\s+|an?\s+|our\s+|your\s+|this\s+year['’]s\s+)?(?:[$£€]?[\d.,]+\s*[kKmMbB]?\s*)?(?:target|goal)\b/gi, '')
+      .replace(/\bagainst\s+(?:this\s+year['’]s\s+|the\s+|our\s+|your\s+)?[$£€]?[\d.,]+\s*[kKmMbB]?(?=\s*(?:$|[.,;:!?]))/gi, '')
+      .replace(/\bon\s+(?:a\s+)?(?:monthly\s+)?(?:spend|budget)\s+of\s+[$£€]?[\d.,]+\s*[kKmMbB]?(?:\s+(?:a|per)\s+month)?/gi, '');
+  // A number inside quote marks is read in its quote, and a denied reading ("I would not describe 75% as safe") was read before.
+  const quoted = /["“‘]\s*$/.test(before);
+  const readingDenied = /(?:\bnot|\bnever|n['’]t|\bnobody|\bno\s+one)\s+(?:[\w'’-]+\s+)?(?:read|take|treat|mistake|call|see|count|view|regard|describe|label|hear)(?:\s+(?:a|an|the))?\s*["“‘']?$/i.test(before.replace(/\s+(?:a|an|the)\s*$/i, ''));
+  if (readingDenied) return null;
+  let B = quoted ? [] : toks(tidy(before));
+  // "If Events underdelivers the P10 ...": a reset word at the start opens a scene; anywhere else it starts the subject.
+  const reset = B.map((x) => BEFORE_RESET.has(x.w)).lastIndexOf(true);
+  if (reset > 0 || (reset === 0 && !FRONT.has(B[0]!.w))) B = B.slice(reset + 1);
+  // A phrase in front sets the scene ("With 11 reps", "On these ranges", "In total"): the subject starts at the next
+  // "the" or "a". A period or a split in front is never scene: "Each quarter the plan wins 323 deals".
+  if (B[0] && FRONT.has(B[0].w)) {
+    const k = B.findIndex((x, i) => i > 0 && !DET.has(x.w));
+    // "a" in a rate ("$114K a month", "11 a month") is not where the subject starts.
+    const s = k < 0 ? -1 : B.findIndex((x, i) => i > k && DET.has(x.w) && !(/^an?$/.test(x.w) && (B[i - 1]!.w === '0' || PERIOD_WORD.test(B[i + 1]?.w ?? ''))));
+    if (s > 0) {
+      const scene = B.slice(0, s);
+      // "Across four quarters" is the whole year; "Each quarter" and "In January" are not.
+      const whole = (i: number) =>
+        (/s$/.test(scene[i]!.w) && (scene[i - 1]?.w === '0' || NUMBER_WORD.test(scene[i - 1]?.w ?? ''))) || (/^(?:a|per)$/.test(scene[i - 1]?.w ?? '') && scene.slice(0, i).some((y) => y.w === '0'));
+      if (c.type !== 'scenario' && scene.some((x, i) => (/^(?:each|every|per)$/.test(x.w) || PERIOD_WORD.test(x.w)) && !rateOfOther(scene, i) && !whole(i))) return no;
+      B = B.slice(s);
+    } else B = B.slice(1);
+  }
+  // "Budget your costs against the P10 of $6.4M": the figure is named right before it.
+  const last = B.length - 1;
+  if (last > 0 && B[last]!.w === 'of' && LABEL.test(B[last - 1]!.w)) {
+    let d = last - 1;
+    while (d > 0 && !DET.has(B[d - 1]!.w)) d--;
+    B = B.slice(Math.max(0, d - 1));
+  }
+  const afterText = tidy(after);
+  const Aall = toks(afterText);
+  let end = Aall.findIndex((x, i) => AFTER_STOP.has(x.w) || (x.w === 'to' && !!Aall[i + 1] && (HIT_VERB.test(Aall[i + 1]!.w) || /^(?:get|keep|hold|book|win|buy|fund|bring|produce|deliver|generate)$/.test(Aall[i + 1]!.w))));
+  if (end < 0) end = Aall.length;
+  const A = Aall.slice(0, end);
+  const chance = c.type === 'scenario' || (c.type === 'result' && c.metric === 'pHit');
+  if (chance) {
+    const why = chanceWords(B, Aall, afterText, before + q.raw + after, sentenceAt(text, at).sentence, no, c.type === 'scenario');
+    if (why) return why;
+  }
+  if (c.type === 'scenario') return B.some((x) => /^(?:each|every|per)$/.test(x.w)) ? no : null;
+  // "Monthly leads give a 75% chance", "$1.37M of spend buys 323 won deals": only the words after the verb are read.
+  if (chance || (c.type === 'result' && c.metric === 'wins')) {
+    let v = -1;
+    B.forEach((x, i) => CAUSE.has(x.w) && (v = i));
+    if (v >= 0) B = B.slice(v + 1);
+  }
+  const names = ctx.plan.channels.filter((x) => x.on && x.name.trim()).flatMap((x) => toks(x.name).map((y) => y.w));
+  const kinds: Set<string>[] = [PLAIN, new Set([ctx.plan.currency.toLowerCase(), ...names])];
+  // After a number for the whole plan, a channel is named only beside the rest: "on Paid search, Events and the other three channels".
+  const restOfSentence = text.slice(at + q.raw.length).split(/[.?!](?=\s|$)/)[0]!;
+  const several = ctx.plan.channels.filter((x) => x.on && x.name.trim() && new RegExp(String.raw`\b${esc(x.name.trim())}\b`, 'i').test(restOfSentence)).length >= 3;
+  const nameAfter = c.type !== 'result' || several || /\b(?:channels|together|all|between\s+them)\b/i.test(restOfSentence) ? new Set<string>() : new Set(names);
+  if (c.type === 'result') {
+    if (c.metric === 'pHit') kinds.push(KIND_WORDS.chance!);
+    else if (c.metric === 'overCapacity') kinds.push(KIND_WORDS.capacity!);
+    else if (c.metric === 'wins') kinds.push(KIND_WORDS.wins!);
+    else if (c.metric === 'spend') kinds.push(KIND_WORDS.spend!);
+    else kinds.push(KIND_WORDS.money!, KIND_WORDS[c.metric]!);
+  } else {
+    kinds.push(KIND_WORDS.input!, KIND_WORDS[c.input] ?? new Set());
+  }
+  const known = (w: string) => HIT_VERB.test(w) || kinds.some((k) => k.has(w));
+  // "Paid search at best turns 16% of leads into opportunities": a plan input at the end of its range.
+  const range = c.type === 'input' ? (ctx.plan.channels.find((x) => x.id === c.channel)?.[c.input as keyof (typeof ctx.plan.channels)[number]] as { low: number; high: number } | undefined) : undefined;
+  const scale = c.type === 'input' && (c.input === 'oppToWin' || c.input === 'leadToOpp') ? 100 : 1;
+  const atEnd = !!range && typeof range.low === 'number' && (Math.abs(range.low * scale - c.value) < 1e-6 || Math.abs(range.high * scale - c.value) < 1e-6);
+  const rangeEnd = atEnd ? words('best worst slowest quickest most least') : new Set<string>();
+  // "Content deals are the smallest at $15,000" ranks a channel's own figure; "the smallest Paid search deal is" names another figure.
+  const ranks = (i: number) => c.type === 'input' && /^(?:smallest|biggest|largest|highest|lowest|longest|shortest)$/.test(B[i]!.w) && B.slice(i + 1, i + 6).some((x) => x.w === 'at');
+  // A percentile said by its definition: "the worst tenth of runs come in under $6.4M", "half the runs finish above $8.2M".
+  const share = B.some((x) => /^(?:tenth|half|ten)$/.test(x.w)) ? words('under below above over beyond fall falls') : new Set<string>();
+  // "Twelve monthly budgets come to $1.37M": months that add up to the period.
+  const monthly = c.type === 'result' && c.metric === 'spend' && B.some((x) => x.w === 'budgets') ? words('monthly') : new Set<string>();
+  if (B.some((x, i) => !known(x.w) && !rangeEnd.has(x.w) && !share.has(x.w) && !monthly.has(x.w) && !ranks(i) && !rateOfOther(B, i))) return no;
+  // After a chance noun, the chance's own words were read above: "75% chance of success means one year in four ends below target".
+  if (chance && A[0] && CHANCE_NOUNS.has(A[0].w)) return null;
+  // "$800K under the target": a gap given by another number. "the target is hit in every one of the 4,000 runs".
+  const gap = (i: number) => A[i - 1]?.w === '0' && /^(?:under|below|above|over|short|ahead|behind)$/.test(A[i]!.w);
+  const every = chance ? words('every each') : new Set<string>();
+  if (A.some((x, i) => nameAfter.has(x.w) || (!known(x.w) && !JUDGE.has(x.w) && !gap(i) && !rangeEnd.has(x.w) && !every.has(x.w) && !rateOfOther(A, i)))) return no;
   return null;
 }
 

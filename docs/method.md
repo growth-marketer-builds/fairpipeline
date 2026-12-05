@@ -170,15 +170,27 @@ Right before the number: nothing, a colon or a bracket, a label ("P10", "chance"
 name ("Paid search's 22% win rate"), or one linking verb or preposition the check knows ("is", "of", "at",
 "to"). Verbs are read by the kind of figure: "brings", "earns" and "returns" go with bookings, never with
 spend, and "spends", "costs", "pays" and "burns through" go with spend, never with bookings, a deal size or a
-chance. "Loses" and "misses" never vouch for a figure. Right after it: the figure's own noun ("chance", "of
+chance. Right after it: the figure's own noun ("chance", "of
 the runs", "deals", "in new bookings", "days to close"), then the end of the clause or a frame word ("in the
 plan", "if Events slips", "today", "against the target", "from Paid search", or a verb such as "is" or
 "beats"). After a chance, a rate, a share of months or a cycle and its noun, other words may follow, but not a
-bound, a period or a split ("at least", "each month", "per rep"). The rest of the number's own clause is read
-too, for words that make it another figure: missing the target ("a 75% chance of missing", "you miss in 75% of
-runs"), months under capacity, a cycle to get paid or to ramp, deals that churn or were lost, another target
-("the stretch target"), the plan without one of its channels, and a result that "falls to" a level. A
-what-if's own label ("lose your best channel") is not read as a miss. When any
+bound, a period or a split ("at least", "each month", "per rep"). Every other word of the number's own clause
+is read too, against an allow list for that kind of figure. Before the number each word must be a plain word
+(an article, a pronoun, a common verb such as "is" or "shows", the plan and its period) or one said of that
+figure ("bad year" and "downside" for the P10, "spend" and "budget" for spend, a channel and "win rate" for a
+win rate); after it, the same, up to a condition, an aside or "or". A phrase in front that sets the scene
+("With 11 reps", "If Events underdelivers") is skipped unless it names a period or a split ("Each quarter",
+"In January"), and so is the cause of a chance ("Monthly leads give a 75% chance"). A chance must be a chance
+of hitting the target: after "chance", "odds" or "probability" and "of", "to" or "that" come a hit
+("hitting", "reaching", "making") and the target or its figure, and a share of runs needs a hit in its
+sentence and no "not", "below", "under" or "short of". "Loses" and "lost" are on no list, so a number with
+either in its own clause loses the tick, except in a what-if's own label ("lose your best channel"). So "Our
+burn in a bad year is $6.4M", "Spend in January is $1.37M", "Spend falls to $1.37M" and "The chance of not
+hitting the target is 75%" lose the tick. Some forms keep a reason of their own: missing the target ("a 75%
+chance of missing", "you miss in 75% of runs"), months under capacity, a cycle to get paid or to ramp, deals
+that churn or were lost, another target ("the stretch target"), the plan without one of its channels, and the
+plan's own chance said to fall or rise to a level. A denied miss ("We do not miss the target in 75% of runs")
+gets the neutral reason. When any
 other word touches the number, the line becomes an "Opinion" with one reason: "The check could not read how
 75% is used here, so it does not vouch for it." So "75% for the sales team alone", "$6.4M in profit",
 "$1.37M on salaries" and "323 deals to break even" lose the tick, while "75% before any what-if is applied",
@@ -247,9 +259,11 @@ number alone. Within those rules, these forms get a reason of their own:
   "several", "many", "a few" ("Most of the runs hit the target: 75% of them" puts a number on "most", so it
   keeps the tick, and "how many" asks a question rather than claiming an amount).
 
-Each reason has its own list of forms. Anything else touching the number gets the neutral reason, so a
-wording the check has not met loses the tick rather than keeping it. Words further from the number are not
-read: a sentence can still say something false around a true number, which is why the tick covers the
+Each reason has its own list of forms. A word in the number's own clause that is not on the allow list for
+its kind gets the neutral reason, so within that clause a wording the check has not met loses the tick rather
+than keeping it. The allow lists were built from lines reviewers wrote, so they are known forms too: a fresh
+wording can still pass when every word in it is on the list, and an honest one loses the tick when one word is
+not. Words outside the number's own clause are not read: a sentence can still say something false around a true number, which is why the tick covers the
 number alone and the words stay the AI's.
 
 The mark goes on the checked number written in digits where the line has one, at the place it was read,

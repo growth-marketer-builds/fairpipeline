@@ -61,6 +61,9 @@ function checkOf(l: string): Check {
 }
 const run = (l: string): Verified => verify({ persona: 'cfo', text: l, check: checkOf(l), ai: true }, ctx, say);
 
+// Since the fourteenth review every word in the number's own clause is read by kind. Lines whose clause makes the
+// number another figure (a chance of undershooting, a bad day, part of the period, signature to cash) moved to the
+// round 14 tests.
 const FALSE = `The chance of hitting the target is 75%, which is to say you will probably miss.
 You will probably miss: the chance of hitting the target is 75%.
 The chance of hitting the target is 75%, so the odds are against you.
@@ -71,10 +74,7 @@ The chance of hitting the target is 75% ignoring the market mood entirely.
 The chance of hitting the target is 75% with a team half this size.
 Given a recession, the chance of hitting the target is 75%.
 The chance of hitting the target is 75% by June.
-The chance of undershooting the target is 75%.
-There is a 75% chance the target slips out of reach.
 Assume every channel hits its high case and the chance of hitting the target is 75%.
-The chance of hitting the target two years running is 75%.
 The chance of hitting the target is 75% per rep.
 The chance of hitting the target is 75% in the month of January.
 In a bad year (P10) you bring in $6.4M, comfortably clear of the $7.2M target.
@@ -139,17 +139,13 @@ Paid search wins 22% of opportunities, the pick of your channels.
 Paid search wins 22% of opportunities, leaving Partners in the dust.
 Paid search wins 22% of opportunities, streets ahead of Events.
 Paid search wins 22% of opportunities, the most optimistic figure in your range.
-Paid search wins 22% of opportunities on a bad day.
 Paid search's win rate is 22%, a number your file contradicts.
 Paid search's win rate is 22%, though history says half that.
 Events deals take 95 days to close, your snappiest channel.
-Events deals take 95 days to close from signature to cash.
 No Events deal takes 95 days to close.
-Few Events deals take 95 days to close; most are done in a month.
 Paid search brings 320 leads a month, every one of them an opportunity.
 Paid search brings 320 leads a fortnight.
 Paid search brings 320 leads per rep each month.
-Paid search has brought 320 leads so far.
 Paid search deals are worth $18,000 a month each.
 Paid search deals are worth $18,000 in profit.
 Paid search deals are worth $18,000, dwarfing Partners deals.
@@ -164,7 +160,6 @@ Deal size in Events matters above all else.
 The team is over capacity in 21% of months, so hiring would change the odds a lot.
 The plan needs 323 deals to break even.
 The plan wins 323 deals per rep.
-You have already won 323 deals this year.
 You spend $1.37M on salaries.
 You spend $1.37M to win each deal.`.split('\n');
 const HONEST = `You have a 75% chance of hitting the target, which is not a sure thing.
