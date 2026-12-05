@@ -40,6 +40,7 @@ export function facts(ctx: BoardContext): Fact[] {
   add(plan.months, 'months', 'months in the period');
   add(plan.months, 'count', 'months in the period');
   add(plan.team.reps, 'count', 'sales reps');
+  add(plan.channels.filter((c) => c.on).length, 'count', 'channels in the plan');
   add(plan.team.oppsPerRep, 'count', 'opportunities one rep can work a month');
   add(plan.team.reps * plan.team.oppsPerRep, 'count', 'opportunities the team can work a month');
   add(plan.team.rampMonths, 'months', 'ramp-up months for a new rep');

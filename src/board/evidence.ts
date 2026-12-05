@@ -6,7 +6,7 @@
 //
 // Every challenge can carry a fix: the change to the assumption it targets. "Try the fix" applies it,
 // runs the plan again with the same random runs, and shows the odds before and after.
-import { chanceShift } from '../engine/format.js';
+import { chanceShift, currencySymbol } from '../engine/format.js';
 import { LEVER_LABEL } from '../engine/sensitivity.js';
 import { simulate, stack } from '../engine/simulate.js';
 import { PRESETS } from '../engine/scenarios.js';
@@ -118,7 +118,7 @@ export function verify(o: Objection, ctx: BoardContext, say: Say, allowed: Fact[
   if (v.status !== 'checked') return v;
   if (line.loose.length) return opinion(`The line also claims "${line.loose[0]}", which no number in your plan can check.`);
   // A check only vouches for a line that names what it checked and quotes the number it checked, as that number.
-  const miss = bindsTo(text, o.check, ctx) ?? asQuoted(text, o.check, ctx);
+  const miss = bindsTo(text, o.check, ctx) ?? asQuoted(text, o.check, ctx) ?? nearMiss(text, o.check, ctx, say);
   return miss ? opinion(miss) : v;
 }
 
@@ -130,29 +130,40 @@ export function verify(o: Objection, ctx: BoardContext, say: Say, allowed: Fact[
 const BOUND_BEFORE = new RegExp(
   String.raw`\b(?:more than|less than|fewer than|over|under|above|below|at least|at most|up to|beyond|exceeds?|tops?` +
     String.raw`|(?:far |well |much )?(?:greater|higher|lower|bigger|smaller|better|worse) than|north of|south of` +
-    String.raw`|upwards of|in excess of|shy of)\s*$`,
+    String.raw`|upwards of|in excess of|shy of|(?:capped|tops?\s+out|peaks?|maxe?s?\s+out|limited|ceiling)\s+(?:at|of))\s*$`,
   'i',
 );
 /** A denial said right before the number: "is not 75%", "nowhere near 75%". */
-const DENIED_BEFORE = /\b(?:not|never|nowhere near|anything but|hardly|barely|scarcely|far from|no longer)\s+(?:quite\s+|even\s+|exactly\s+|really\s+)?$/i;
+const DENIED_BEFORE = /\b(?:not|never|nowhere near|anything but|hardly|barely|scarcely|far from|no longer)\s+(?:quite\s+|even\s+|exactly\s+|really\s+)?(?:[a-z]+\s+)?$/i;
 /** A change said right before the number: "falls by 75%", "down 22%". */
-const CHANGE_BEFORE = /\b(?:by|down|up|cut|raised|lowered)\s+(?:about\s+|around\s+|roughly\s+|some\s+)?$/i;
+const CHANGE_BEFORE = /\b(?:by|down|(?<!\bend(?:s|ed)?\s)up|cut|raised|lowered)\s+(?:about\s+|around\s+|roughly\s+|some\s+)?$/i;
+/** "Cleared by 75% of the runs" is a share of the runs, not a change by 75%. */
+const OF_RUNS = /^\s*of\s+(?:the\s+|all\s+|its\s+)?(?:[\d,]+\s+)?(?:[\w-]+\s+)?(?:runs?|simulations?|trials?|years?|outcomes?|time)\b/i;
+/** A whole-plan result said of one person before the number: "Each rep has a 75% chance". */
+const PER_HEAD_BEFORE = /\b(?:each|every|per|any\s+one|the\s+average|a\s+typical|the\s+typical)\s+(?:sales\s+)?(?:rep|seller|salesperson|person|deal|customer)\b(?:\s+[\w']+){0,3}\s*$/i;
 /** A change or a share of something else said right after the number: "22% lower", "57% of what it was". */
 const CHANGE_AFTER = new RegExp(
   String.raw`^\s*(?:lower|higher|fewer|more|less|smaller|bigger|longer|shorter|quicker|faster|slower|better|worse` +
     String.raw`|too\s+(?:high|low|much|little|many|few)` +
-    String.raw`|against\b(?!\s+(?:a|an|the|your|our)\s+(?:[$£€]?[\d.,]+\s*(?:[MKmk]|bn|million|thousand)?\s+)?(?:target|goal|plan|budget)\b)` +
-    String.raw`|of\s+(?!(?:the\s+|its\s+|their\s+|your\s+|our\s+|all\s+)?(?:[\w-]+\s+)?(?:runs?|simulations?|trials?|years?|outcomes?|deals?|opportunities|opps|months)\b))`,
+    String.raw`|against\s*$|of\s+(?:what\b|last\s+(?:year|quarter|month)|(?:the|your|our)\s+(?:plan|target|goal|market|budget)\b|(?:its|their|the)\s+(?:old|previous|former|original|earlier)\b))`,
   'i',
 );
 /** A period right after the number: "75% per quarter", "$18,000 a month". */
-const RATE_AFTER = /^\s*(?:(?:in\s+)?(?:a|per|each|every)\s+(?:single\s+)?(?:month|quarter|week|day|fortnight)|monthly|quarterly|weekly|daily)\b/i;
-/** A whole-plan result said of every month or quarter anywhere after it in its clause. */
-const RATE_ANY = /\b(?:in\s+)?(?:each|every)\s+(?:single\s+)?(?:month|quarter|week|day)\b|\bper\s+(?:month|quarter|week|day)\b|\b(?:monthly|quarterly|weekly)\b/i;
+const RATE_AFTER = /^\s*(?:(?:in\s+)?(?:a|an|per|each|every)\s+(?:single\s+)?(?:month|quarter|week|day|fortnight|hour)|monthly|quarterly|weekly|daily|hourly)\b/i;
+/** A period said up to three words before the number in its clause: "Your monthly spend is $1.37M". */
+const RATE_BEFORE = /\b(?:monthly|quarterly|weekly|daily|(?:each|every|per|a)\s+(?:single\s+)?(?:month|quarter|week|day))\b(?:\s+[\w']+){0,3}\s*$/i;
+/** A period later in the clause with no other number before it: "75% chance of hitting the target in every quarter". */
+const RATE_LATER = /\bin\s+(?:each|every)\s+(?:single\s+)?(?:month|quarter|week|day)\b|\bper\s+(?:month|quarter|week|day)\b|\b(?:monthly|quarterly|weekly)\b/i;
+/** A channel named right after the number: "$6.4M from Events", "$1.37M on Events", "75% if Partners stops". */
+const PREP_AFTER = /^\s*(?:(?:[a-z]+\s+)?(?:from|on|in|for|through|via|of|by)|if|when|unless|without|once)\s+(?:the\s+)?$/i;
+/** A win rate given as a share of leads: "Paid search wins 22% of its leads". The plan's win rate is of opportunities. */
+const OF_LEADS = /^\s*of\s+(?:its\s+|their\s+|the\s+|your\s+|all\s+)?(?:[\w-]+\s+){0,2}leads\b/i;
+/** A count said after a money figure: "6.4M leads". */
+const COUNT_AFTER = /^\s*(?:[a-z]+\s+)?(?:leads?|deals?|opportunities|opps|customers?|clients?|wins|reps|people|users|accounts?|runs)\b/i;
 /** A whole-plan result split per person or per deal: "$6.4M a rep", "323 deals per rep". */
 const PER_HEAD = /^\s*(?:deals?\s+|won\s+)?(?:a|per|each)\s+(?:sales\s+)?(?:rep|head|person|seller|deal|customer)\b/i;
 /** A period other than a month after a monthly input: "320 leads a year". */
-const NOT_MONTHLY = /^\s*(?:[a-z]+\s+){0,2}(?:(?:a|per|each|every)\s+(?:single\s+)?(?:year|quarter|week|day|fortnight)|annually|yearly|quarterly|weekly|daily|in\s+total)\b/i;
+const NOT_MONTHLY = /^\s*(?:[a-z]+\s+){0,2}(?:(?:a|an|per|each|every)\s+(?:single\s+)?(?:year|quarter|week|day|fortnight|hour)|annually|yearly|quarterly|weekly|daily|hourly|in\s+total)\b/i;
 /** A limit said after the number: "95 days at the very most", "75% at best". */
 const LIMIT_AFTER = /^\s*(?:at\s+(?:the\s+)?(?:very\s+)?(?:most|least|best|worst)|or\s+(?:more|less|fewer|so|above|below|over|under)|max(?:imum)?|min(?:imum)?|tops|at\s+a\s+push)\b/i;
 /** The number given as a gap from the target or the plan: "$6.4M adrift of the target". */
@@ -168,7 +179,7 @@ function around(text: string, at: number, len: number): { clause: string; before
   const rel = at - sStart;
   const head = sentence.slice(0, rel);
   const tail = sentence.slice(rel + len);
-  const cut = /[,;:()]|\b(?:so|(?<!anything )but|which|and|while|though|although|because)\b/gi;
+  const cut = /,(?!\d)|[;:()]|\b(?:so|(?<!anything )but|which|and|while|though|although|because)\b/gi;
   const heads = [...head.matchAll(cut)];
   const from = heads.length ? heads[heads.length - 1]!.index! + heads[heads.length - 1]![0].length : 0;
   const stop = cut.exec(tail);
@@ -184,21 +195,27 @@ const unitOfCheck = (c: Exclude<Check, { type: 'none' } | { type: 'driver' }>): 
  * four" phrases, the closest match wins, and the far side of "one in four" never counts, so the mark lands on
  * the number itself.
  */
-function quoteOf(text: string, c: Check): { q: Quoted; at: number } | null {
+function quoteOf(text: string, c: Check, ctx?: BoardContext): { q: Quoted; at: number } | null {
   if (c.type === 'none' || c.type === 'driver') return null;
   const own: Fact = { value: c.value, unit: unitOfCheck(c), label: 'the checked number' };
-  const hits = quotedNumbers(text)
-    .filter((q) => matchFact({ ...q, either: false }, [own]))
-    .map((q) => ({ q, at: text.indexOf(q.raw) }))
-    .filter((h) => h.at >= 0);
+  const all = quotedNumbers(text);
+  let hits = all.filter((q) => matchFact({ ...q, either: false }, [own])).map((q) => ({ q, at: q.at }));
+  // "25%, so three years in four you miss": a phrase never carries the tick when the digits beside it give the other side.
+  if (own.unit === 'pct' && !hits.some((h) => /\d/.test(h.q.raw)) && otherSide(all, c.value)) hits = [];
   if (!hits.length) return null;
-  const rank = (h: { q: Quoted }) => (/\d/.test(h.q.raw) ? 0 : 1) * 1e9 + Math.abs(h.q.value - c.value);
+  // The same figure twice ("20% budget cut ... Events winning 20%"): the one whose clause names the checked channel.
+  const named = (h: { at: number; q: Quoted }) =>
+    ctx && 'channel' in c && topics(around(text, h.at, h.q.raw.length).clause, ctx.plan).has(`ch:${c.channel}`) ? 0 : 1;
+  const rank = (h: { q: Quoted; at: number }) => (/\d/.test(h.q.raw) ? 0 : 1) * 1e9 + named(h) * 1e6 + Math.abs(h.q.value - c.value);
   return hits.sort((a, b) => rank(a) - rank(b) || a.at - b.at)[0]!;
 }
 
+/** A share in digits that is the other side of the checked one: 25% when 75% was checked. */
+const otherSide = (qs: Quoted[], v: number) => qs.find((q) => q.unit === 'pct' && /\d/.test(q.raw) && Math.abs(q.value - (100 - v)) <= 1 && Math.abs(q.value - v) > 1);
+
 /** Where the checked number sits in a line, so the page can mark the number and not the sentence. */
-export function checkedAt(text: string, c: Check, _ctx?: BoardContext): { start: number; end: number } | null {
-  const hit = quoteOf(text, c);
+export function checkedAt(text: string, c: Check, ctx?: BoardContext): { start: number; end: number } | null {
+  const hit = quoteOf(text, c, ctx);
   return hit ? { start: hit.at, end: hit.at + hit.q.raw.length } : null;
 }
 
@@ -208,16 +225,21 @@ export function checkedAt(text: string, c: Check, _ctx?: BoardContext): { start:
  * one channel. They never read what the rest of the sentence says.
  */
 function asQuoted(text: string, c: Check, ctx: BoardContext): string | null {
-  const hit = quoteOf(text, c);
+  const hit = quoteOf(text, c, ctx);
   if (!hit || c.type === 'none' || c.type === 'driver') return null;
   const { q, at } = hit;
   const head = text.slice(0, at);
-  const { clause, after } = around(text, at, q.raw.length);
+  const { before, after } = around(text, at, q.raw.length);
+  const sym = currencySymbol(ctx.plan.currency);
+  if (q.cur && q.cur !== sym) return `The line gives ${q.raw}, and your plan is in ${sym}.`;
+  if (q.unit === 'money' && !q.cur && COUNT_AFTER.test(after)) return `The line gives ${q.raw} as a count, and the check is of money.`;
+  if (q.unit === 'points' && unitOfCheck(c) === 'pct') return `The line gives ${q.raw}, a change in points, and the check is of a level.`;
+  if ((c.type === 'input' || c.type === 'history') && c.input === 'oppToWin' && OF_LEADS.test(after)) return `The line gives ${q.raw} as a share of leads, and the win rate is the share of opportunities won.`;
   const denied = DENIED_BEFORE.exec(head);
   if (denied) return `The line denies the number ("${denied[0].trim()} ${q.raw}"), so the check cannot vouch for it.`;
   const bound = BOUND_BEFORE.exec(head);
   if (bound) return `The line gives a bound ("${bound[0].trim()} ${q.raw}"), not the number that was checked.`;
-  if (CHANGE_BEFORE.test(head) || CHANGE_AFTER.test(after)) return `The line gives ${q.raw} as a change or a share of something else, and the check is of a level.`;
+  if ((CHANGE_BEFORE.test(head) && !(/\bby\s*$/i.test(head) && OF_RUNS.test(after))) || CHANGE_AFTER.test(after)) return `The line gives ${q.raw} as a change or a share of something else, and the check is of a level.`;
   const gap = GAP_AFTER.exec(after);
   if (gap) return `The line gives ${q.raw} as a gap ("${gap[0].trim()}"), and the check is of a level.`;
   const percentile = c.type === 'result' && (c.metric === 'p10' || c.metric === 'p50' || c.metric === 'p90');
@@ -225,17 +247,77 @@ function asQuoted(text: string, c: Check, ctx: BoardContext): string | null {
   if (limit && !(percentile && /^\s*or\s/i.test(limit[0]))) return `The line gives ${q.raw} as a limit ("${limit[0].trim()}"), not the number that was checked.`;
   if (c.type === 'input' && c.input === 'leads') {
     if (NOT_MONTHLY.test(after)) return `The plan's ${q.raw} is per month, and the line gives it for a different period.`;
-  } else if (RATE_AFTER.test(after) || ((c.type === 'scenario' || (c.type === 'result' && c.metric !== 'overCapacity')) && RATE_ANY.test(after))) {
+  } else if (RATE_AFTER.test(after) || ((c.type === 'scenario' || (c.type === 'result' && c.metric !== 'overCapacity')) && (RATE_BEFORE.test(before) || rateLater(after)))) {
     return `The line gives ${q.raw} per month or per quarter, which is not how the plan measures it.`;
   }
-  if (c.type === 'result' && PER_HEAD.test(after)) return `The line splits ${q.raw} per person or per deal, and it is a number for the whole plan.`;
-  // A number for the whole plan pinned on one channel: "$6.4M from Events", "You spend $1.37M on Events".
-  if (c.type === 'result' && [...topics(clause, ctx.plan)].some((k) => k.startsWith('ch:'))) return `The line ties ${q.raw}, a number for the whole plan, to one channel.`;
+  if (c.type === 'result' && (PER_HEAD.test(after) || PER_HEAD_BEFORE.test(before))) return `The line splits ${q.raw} per person or per deal, and it is a number for the whole plan.`;
+  // A number for the whole plan pinned on one channel: "$6.4M from Events", "You spend $1.37M on Events",
+  // "Events alone has a 75% chance". Only a channel touching the number counts, not one named elsewhere in the clause.
+  if (c.type === 'result' && pinned(before, after, ctx)) return `The line ties ${q.raw}, a number for the whole plan, to one channel.`;
   return null;
 }
 
+/** A period later in the clause, with no other number between it and the checked one. */
+function rateLater(after: string): boolean {
+  const m = RATE_LATER.exec(after);
+  return !!m && !quotedNumbers(after.slice(0, m.index)).length;
+}
+
+/** A channel named up to four words before the number in its clause, or right after it behind "from", "on" and the like. */
+function pinned(before: string, after: string, ctx: BoardContext): boolean {
+  const near = before.match(/(?:\S+\s+){0,4}\S*\s*$/)?.[0] ?? '';
+  if ([...topics(near, ctx.plan)].some((k) => k.startsWith('ch:'))) return true;
+  for (const c of ctx.plan.channels.filter((x) => x.on && x.name.trim())) {
+    const i = after.toLowerCase().indexOf(c.name.trim().toLowerCase());
+    if (i >= 0 && PREP_AFTER.test(after.slice(0, i))) return true;
+  }
+  return false;
+}
+
+/** The checked number as the plan gives it, nearest the quote when the plan gives a low, likely and high. */
+function planValue(c: Check, ctx: BoardContext, q: Quoted): number | null {
+  const ch = 'channel' in c ? ctx.plan.channels.find((x) => x.id === c.channel) : undefined;
+  switch (c.type) {
+    case 'input': {
+      if (!ch) return null;
+      const r = ch[c.input];
+      return [r.low, r.likely, r.high].map((v) => shown(c.input, v)).sort((a, b) => Math.abs(a - q.value) - Math.abs(b - q.value))[0]!;
+    }
+    case 'history': {
+      const h = ch && ctx.history[ch.id];
+      const v = h && (c.input === 'oppToWin' ? h.winRate : c.input === 'dealSize' ? h.deal?.likely : h.days?.likely);
+      return v === null || v === undefined || !h ? null : shown(c.input, v);
+    }
+    case 'scenario': {
+      const s = ctx.scenarios.find((x) => x.scenario.id === c.scenario);
+      return s ? s.result.pHit * 100 : null;
+    }
+    case 'result':
+      return isShare(c.metric) ? ctx.base[c.metric] * 100 : ctx.base[c.metric];
+    default:
+      return null;
+  }
+}
+
+/**
+ * A quote that is near the plan's number but not it: "74%" when the plan says 75%, "$6.45M" for $6.4M. The quote
+ * must round to the plan's number at the precision it was written in, with a little room for rounding twice.
+ */
+function nearMiss(text: string, c: Check, ctx: BoardContext, say: Say): string | null {
+  const hit = quoteOf(text, c, ctx);
+  if (!hit || hit.q.either || hit.q.rough) return null;
+  const { q } = hit;
+  const actual = planValue(c, ctx, q);
+  if (actual === null) return null;
+  const unit = unitOfCheck(c as Exclude<Check, { type: 'none' } | { type: 'driver' }>);
+  const room = unit === 'money' ? q.halfStep + 0.005 * Math.abs(actual) : unit === 'pct' ? Math.max(q.halfStep, 0.5) + 1e-9 : q.halfStep + 0.5;
+  if (Math.abs(Math.abs(q.value) - actual) <= room) return null;
+  const plain = unit === 'money' ? say.money(actual) : unit === 'pct' ? `${Math.round(actual)}%` : unit === 'days' ? `${Math.round(actual)} days` : String(Math.round(actual));
+  return `The line gives ${q.raw}, close to the plan's ${plain} but not it, so the check cannot vouch for it.`;
+}
+
 const SUBJECT: Record<Metric, string[]> = {
-  pHit: ['chance'],
+  pHit: ['chance', 'target'],
   p10: ['p10'],
   p50: ['p50'],
   p90: ['p90'],
@@ -250,12 +332,23 @@ const INPUT_SUBJECT: Record<string, string[]> = { leads: ['leads'], leadToOpp: [
 function bindsTo(text: string, c: Check, ctx: BoardContext): string | null {
   const t = topics(text, ctx.plan);
   if ('channel' in c && c.channel !== 'team' && !t.has(`ch:${c.channel}`)) return 'The check passed, but the line does not name the channel it checked.';
-  const need = c.type === 'result' ? SUBJECT[c.metric] : c.type === 'scenario' ? ['chance'] : 'input' in c ? INPUT_SUBJECT[c.input] ?? [] : [];
+  const need = c.type === 'result' ? SUBJECT[c.metric] : c.type === 'scenario' ? ['chance', ...scenarioWords(c.scenario, ctx)] : 'input' in c ? INPUT_SUBJECT[c.input] ?? [] : [];
   if (need.length && !need.some((k) => t.has(k))) return 'The check passed, but the line talks about something else.';
   if (c.type === 'driver' || c.type === 'none') return null;
-  const own: Fact = { value: c.value, unit: unitOfCheck(c), label: 'the checked number' };
-  if (!quotedNumbers(text).some((q) => matchFact(q, [own]))) return 'The check passed, but the line does not quote the number it checked.';
+  if (!quoteOf(text, c, ctx)) {
+    const other = unitOfCheck(c) === 'pct' ? otherSide(quotedNumbers(text), c.value) : undefined;
+    if (other) return `The line gives ${other.raw}, the other side of the ${c.value}% that was checked.`;
+    return 'The check passed, but the line does not quote the number it checked.';
+  }
   return null;
+}
+
+/** A what-if line may name the what-if instead of the chance: "A 20% budget cut takes you to 62%". */
+function scenarioWords(id: string, ctx: BoardContext): string[] {
+  const s = ctx.scenarios.find((x) => x.scenario.id === id);
+  if (!s) return [];
+  const skip = new Set(['chance', 'target', 'bookings', 'period', 'change', 'gap', 'history']);
+  return [...topics(s.scenario.label, ctx.plan)].filter((k) => !skip.has(k) && !k.startsWith('ch:'));
 }
 
 function checkOne(o: Objection, ctx: BoardContext, say: Say, opinion: (why: string) => Verified): Verified {

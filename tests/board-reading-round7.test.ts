@@ -46,6 +46,7 @@ function checkOf(l: string): Check {
   return { type: 'none' };
 }
 const CAUGHT = `The odds of hitting the target are 75% against.
+Paid search's win rate tops out at 22%.
 The chance of hitting the target is 75% too high.
 You have a 75% chance of hitting the target in every single quarter.
 The chance of hitting the target is 75% for Events alone.
@@ -111,7 +112,6 @@ Your file shows Events winning 20% of deals, exactly what you planned.
 Your file shows Partners won deals took 115 days, quicker than you planned.
 Your file shows Partners won deals took 115 days, 35 days faster than the plan.
 The 22% win rate in Paid search is the low end of your range.
-Paid search's win rate tops out at 22%.
 Paid search's win rate of 22% beats Partners.
 Paid search won 22% of deals in your file, well above the plan.
 Paid search wins 22% of deals, and Outbound wins more.

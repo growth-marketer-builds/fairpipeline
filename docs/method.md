@@ -162,23 +162,40 @@ and counts of one to three are allowed without a source ("two reps", "three chan
 and for nothing else in the sentence. A line whose numbers all pass becomes an "Opinion" only when the
 checked number is quoted as a different kind of figure, or the line leans on something no number can check:
 
-- a word right before the number denies it: "not 75%", "nowhere near 75%", "anything but 75%";
+- the figure is not the plan's: a minus sign ("-75%"), another currency ("£6.4M" in a dollar plan),
+  points for a level ("climbs 75 points"), money that is a count ("6.4M leads"), a near miss ("74%" when the
+  plan says 75%, "$6.45M" for $6.4M: the quote must round to the plan's number at the precision it was
+  written in), or the other side of a share in digits ("25%, so three years in four you miss");
+- a word right before the number denies it: "not 75%", "nowhere near 75%", "never won 20%";
 - a word right before the number makes it a bound: "more than", "under", "at least", "up to", "higher
-  than", "north of";
-- the number is written as a change, a share of something else, a gap or a limit when the check is of a
-  level: "falls by 75%", "down 22%", "22% lower", "57% of what it was", "$6.4M adrift of the target",
-  "75% at best" ("$8.2M or more" is how a P50 is read, so it passes);
-- the number is given for another period, or per person: "75% per quarter", "$18,000 a month", "320 leads a
-  fortnight" (the plan's leads are per month), "$6.4M a rep";
-- a number for the whole plan is pinned on one channel in its own clause: "$6.4M from Events", "You spend
-  $1.37M on Events";
+  than", "north of", "capped at", "tops out at";
+- the number is written as a change or a gap when the check is of a level: "falls by 75%", "down 22%",
+  "22% lower", "57% of what it was", "75% of last year", "$6.4M adrift of the target", "75% at best"
+  ("$8.2M or more" is how a P50 is read, so it passes). "75% of the time", "22% of its pipeline" and "115
+  days against the 80 in the plan" are levels and keep the tick;
+- a win rate given as a share of leads: "Paid search wins 22% of its leads" (the plan's win rate is of
+  opportunities);
+- the number is given for another period, or per person: "75% per quarter", "Every month there is a 75%
+  chance", "Your monthly spend is $1.37M", "$18,000 a month", "320 leads a fortnight" (the plan's leads are
+  per month), "$6.4M a rep", "Each rep has a 75% chance". A period said of another number in the clause
+  does not count: "75% on spend of $114K per month" keeps the tick;
+- a number for the whole plan is pinned on one channel: the channel is named up to four words before the
+  number in its clause ("Events alone has a 75% chance"), or right after it behind "from", "on", "if",
+  "when" and the like ("$6.4M from Events", "75% if Partners stops"). A channel named elsewhere in the
+  sentence does not count: "Your 75% chance leans hardest on Events leads" keeps the tick;
 - a count of one to three is about customers, clients, accounts, deals or partners and is not in the plan
   ("you lost 3 of your top 3 customers");
 - it leans on an amount with no number: "hundreds", "thousands", "most firms", "the majority", "nearly all",
   "several", "many", "a few".
 
-The mark goes on the checked number written in digits where the line has one, and never on the far side of
-a phrase like "one run in four" (which is read as 25% and as 75%).
+The mark goes on the checked number written in digits where the line has one, at the place it was read,
+and never on the far side of a phrase like "one run in four" (which is read as 25% and as 75%). When the same
+figure appears twice ("A 20% budget cut matters less than this: Events wins 20% of deals"), it goes on the
+copy in the clause that names the checked channel.
+
+A what-if line binds to its check when it names the chance or the what-if itself, so "A 20% budget cut
+takes you to 62%" keeps the tick. A line about the chance binds when it names the chance or the target, so
+"You hit the target 75% of the time" does too.
 
 Up to the seventh review the check also read the rest of the sentence: directions, conditions, ranks,
 comparisons and certainty words. An eighth reviewer showed those rules greyed three in ten honest lines and

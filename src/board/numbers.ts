@@ -22,6 +22,10 @@ export interface Quoted {
   either?: boolean;
   /** Said as a rough figure: "about $1M". Money said this way may sit a little further from the fact. */
   rough?: boolean;
+  /** Where the quote starts in the line, so the page marks this quote and not an earlier copy of its digits. */
+  at: number;
+  /** The currency written with it: "$", "£" or "€". */
+  cur?: string;
 }
 
 const WORDS: Record<string, number> = {
@@ -31,7 +35,7 @@ const WORDS: Record<string, number> = {
 const WORD_RE = Object.keys(WORDS).join('|');
 /** Shares and multiples said in words: "half of", "a third", "double", "twice". Read as a percent. */
 const SHARE_WORDS: [RegExp, number][] = [
-  [/\b(?:by\s+)?half\b(?=\s+(?:of|the|as|more|less|fewer|again)\b)|\bby\s+half\b|\bhalve[sd]?\b/gi, 50],
+  [/\b(?:by\s+)?half\b(?=\s+(?:of|the(?!\s+time\b)|as|more|less|fewer|again)\b)|\bby\s+half\b|\bhalve[sd]?\b/gi, 50],
   [/\btwo[- ]thirds\b/gi, 67],
   [/\b(?:a|one)[- ]third\b/gi, 33],
   [/\bthree[- ]quarters\b/gi, 75],
@@ -43,6 +47,8 @@ const SHARE_WORDS: [RegExp, number][] = [
   [/\b(?:triple[sd]?|tripling)\b/gi, 200],
   [/\b(?:quadruple[sd]?|quadrupling)\b/gi, 300],
 ];
+
+const CUR: Record<string, string> = { $: '$', '£': '£', '€': '€', USD: '$', GBP: '£', EUR: '€' };
 
 /** Labels that contain digits but are names, not quoted numbers. */
 const NAMES = /\b(?:P10|P20|P50|P80|P90|Q[1-4]|H[12]|FY\s?\d{2,4})\b/gi;
@@ -56,16 +62,18 @@ function halfStepOf(digits: string, mult: number): number {
 
 /** Finds every number in a line and what it seems to measure. */
 export function quotedNumbers(text: string): Quoted[] {
-  let s = text.replace(NAMES, ' ').replace(/[−]/g, '-');
+  // Every replacement keeps the length, so a position in `s` is the same position in the line.
+  const blank = (m: string) => ' '.repeat(m.length);
+  let s = text.replace(NAMES, blank).replace(/[−]/g, '-');
   const out: Quoted[] = [];
   // "One in four", "three runs in four", "1 in 10": a share, read as a percent. Its other side counts too, since
   // "one run in four misses" says the same as "three in four hit".
-  s = s.replace(new RegExp(`\\b(${WORD_RE}|\\d+)\\s+(?:(?:runs?|times?|deals?|plans?|years?|cases?|buyers?|trials?|leads?|opportunities|opps)\\s+)?(?:in|out\\s+of)\\s+(${WORD_RE}|\\d+)\\b(?!\\s*(?:%|per\\s?cent|percent|points?|days?|weeks?|months?|years?|quarters?|k\\b|m\\b|million|thousand|hundred|[-.,]\\d))`, 'gi'), (m, a: string, b: string) => {
+  s = s.replace(new RegExp(`\\b(${WORD_RE}|\\d+)[\\s-]+(?:(?:[a-z]+\\s+)?(?:runs?|times?|deals?|plans?|years?|cases?|buyers?|trials?|leads?|opportunities|opps)\\s+)?(?:in|out\\s+of)[\\s-]+(${WORD_RE}|\\d+)\\b(?!\\s*(?:%|per\\s?cent|percent|points?|days?|weeks?|months?|years?|quarters?|k\\b|m\\b|million|thousand|hundred|[-.,]\\d))`, 'gi'), (m: string, a: string, b: string, at: number) => {
     const n = WORDS[a.toLowerCase()] ?? Number(a);
     const d = WORDS[b.toLowerCase()] ?? Number(b);
     if (!(n > 0 && d > n && d <= 100)) return m;
-    out.push({ raw: m.trim(), value: (100 * n) / d, unit: 'pct', halfStep: 0.5, either: true });
-    return ' ';
+    out.push({ raw: m.trim(), value: (100 * n) / d, unit: 'pct', halfStep: 0.5, either: true, at });
+    return blank(m);
   });
 
   const re = new RegExp(
@@ -78,6 +86,11 @@ export function quotedNumbers(text: string): Quoted[] {
   while ((m = re.exec(s))) {
     const digits = m[2]!.replace(/,/g, '').replace(/^-/, '');
     if (!digits || digits === '-') continue;
+    // A minus sign counts only when it is not a dash between two figures: "-75%" is negative, "60-75%" is a range.
+    const at = m.index;
+    const minusAt = at + m[0].indexOf(m[2]!);
+    const negative = m[2]!.startsWith('-') && !/[\w%]/.test(s[minusAt - 1] ?? '') && !m[1];
+    const signBefore = m[1] && /-\s*$/.test(s.slice(Math.max(0, at - 2), at)) && !/[\w%]/.test(s[at - 2] ?? '');
     const tail = (m[3] ?? '').trim().toLowerCase();
     let value = Number(digits);
     let mult = 1;
@@ -93,22 +106,23 @@ export function quotedNumbers(text: string): Quoted[] {
     else if (/^(x|times)$/.test(tail)) unit = 'times';
     // A year on its own is a date, not a figure.
     if (unit === 'plain' && /^(19|20)\d{2}$/.test(digits)) continue;
-    value *= mult;
+    value *= mult * (negative || signBefore ? -1 : 1);
     const rough = unit === 'money' && /\b(?:about|around|roughly|approximately|some|close\s+to)\s+$/i.test(s.slice(0, m.index));
-    out.push({ raw: m[0].trim(), value, unit, halfStep: halfStepOf(digits, mult), ...(rough ? { rough } : {}) });
+    const cur = m[1] ? CUR[m[1].trim().toUpperCase()] : undefined;
+    out.push({ raw: text.slice(at, at + m[0].trimEnd().length), value, unit, halfStep: halfStepOf(digits, mult), at, ...(cur ? { cur } : {}), ...(rough ? { rough } : {}) });
   }
   // Numbers in words: "two reps", "sixty-five percent", "ninety days".
   let rest = s;
   for (const [re, v] of SHARE_WORDS) {
-    rest = rest.replace(re, (m) => {
-      out.push({ raw: m.trim(), value: v, unit: 'pct', halfStep: 0.5 });
-      return ' ';
+    rest = rest.replace(re, (m: string, at: number) => {
+      out.push({ raw: m.trim(), value: v, unit: 'pct', halfStep: 0.5, at });
+      return blank(m);
     });
   }
   // "A dozen" and "dozens" are counts of twelve.
-  rest = rest.replace(/\b(?:a|one)\s+dozen\b|\bdozens?\b/gi, (m) => {
-    out.push({ raw: m.trim(), value: 12, unit: 'plain', halfStep: 0.5 });
-    return ' ';
+  rest = rest.replace(/\b(?:a|one)\s+dozen\b|\bdozens?\b/gi, (m: string, at: number) => {
+    out.push({ raw: m.trim(), value: 12, unit: 'plain', halfStep: 0.5, at });
+    return blank(m);
   });
   const wordRe = new RegExp(
     `\\b(${WORD_RE})(?:[- ](${WORD_RE}))?\\b(\\s+(?:per\\s?cent|percent|days?|months?|weeks?|points?|percentage points|million|billion|thousand|times))?`,
@@ -128,15 +142,17 @@ export function quotedNumbers(text: string): Quoted[] {
       : tail.startsWith('month') ? 'months'
       : tail.startsWith('point') ? 'points'
       : 'plain';
-    out.push({ raw: w[0], value: (tail.startsWith('week') ? value * 7 : value) * mult, unit, halfStep: 0.5 * mult });
+    out.push({ raw: w[0], value: (tail.startsWith('week') ? value * 7 : value) * mult, unit, halfStep: 0.5 * mult, at: w.index! });
   }
-  return out;
+  return out.sort((a, b) => a.at - b.at);
 }
 
 /** Counts this small are fine without a source: "one channel", "two reps", "three questions". */
 const FREE_COUNTS = new Set([1, 2, 3]);
 
 function close(q: Quoted, f: Fact): boolean {
+  // A negative figure is a change or a gap, never a level: "-75%" is not the 75% chance.
+  if (q.value < 0 && !(f.unit === 'points' || /\b(?:gap|change)\b/.test(f.label))) return false;
   const a = Math.abs(f.value);
   const d = Math.abs(Math.abs(q.value) - a);
   switch (f.unit) {

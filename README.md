@@ -96,7 +96,8 @@ deals" cannot borrow the 60% chance of hitting the target, and a number about so
 ("competitors grow 87% a year") gets the line dropped. The check reads numbers, not meaning, so the tick
 vouches for the number it marks and nothing else: the words around it are the AI's. It takes the tick away
 when the number is quoted as a different kind of figure ("not 75%", "more than 75%", "falls by 75%", "75%
-per quarter", "$6.4M a rep", "$6.4M from Events" for a whole-plan number), for customers the plan does not
+per quarter", "$6.4M a rep", "$6.4M from Events" for a whole-plan number), when the figure is not the plan's
+own ("-75%", "£6.4M" in a dollar plan, "75 points" for a level, "74%" for 75%), for customers the plan does not
 hold, and for amounts with no number ("several", "most plans"). Dropped lines are listed under "Lines we
 dropped". The checks are in [docs/method.md](docs/method.md#the-board-room).
 
@@ -170,8 +171,9 @@ npm run check:demo     # the demo in a real browser (needs Playwright with Chrom
   checks the file's reading has no lean either way.
 - **The number check and the board room.** Every built-in challenge passes, a stand-in AI reply with a
   made-up number has that line dropped, a true number borrowed for a different claim is never marked
-  checked, 99 lines two reviewers wrote to fool the check lose the tick while 24 honest ones keep it,
-  numbers in words are read, and every fix runs. The number-check and CSV cases are the cases the rules
+  checked, lines four reviewers wrote by hand are tests (a false line loses the tick when its number is
+  quoted as another kind of figure and otherwise keeps it on the number alone, honest lines keep it, and
+  the counts are in [docs/results.md](docs/results.md)), numbers in words are read, and every fix runs. The number-check and CSV cases are the cases the rules
   were written against, so they show the rules do what they say, not how often a new AI line slips past.
 - **The demo.** `npm run check:demo` walks every step at desktop, laptop and phone sizes in light and dark,
   imports the example file and a messy export, tries the fixes and the AI board room against a stand-in

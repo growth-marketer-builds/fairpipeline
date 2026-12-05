@@ -58,7 +58,7 @@ export function chanceShift(from: Outcome, to: Outcome, m: (v: number) => string
   const a = Math.round(from.pHit * 100);
   const b = Math.round(to.pHit * 100);
   if (a === b && (a === 0 || a === 100)) return `${a ? 'every run still hits the target' : 'still no run hits the target'} (a ${a}% chance), and the middle (P50) goes from ${m(from.p50)} to ${m(to.p50)}`;
-  return `your chance goes from ${a}% to ${b}%`;
+  return a === b ? `your chance stays at ${a}%` : `your chance goes from ${a}% to ${b}%`;
 }
 
 /** Whether a change is big enough to raise with the board: 3 points of chance, or 3% of the middle (P50). */
