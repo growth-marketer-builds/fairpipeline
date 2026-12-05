@@ -299,7 +299,7 @@
         </ul>
         <details class="panel ai" id="ai-panel">
           <summary>Use AI for sharper challenges (optional)</summary>
-          <p class="hint">With your own Anthropic key, an AI plays the board. Your plan's numbers go from this browser straight to Anthropic, nothing else. Your key stays in this tab's memory unless you tick remember. Every number the AI quotes is checked against your plan, and a line quoting a number not in the plan is dropped.</p>
+          <p class="hint">With your own Anthropic key, an AI plays the board. Your plan's numbers go from this browser straight to Anthropic, nothing else. Your key stays in this tab's memory unless you tick remember. Every number the AI quotes, in digits or in common words, must match a number in your plan about the same thing, or the line is dropped and listed under "Lines we dropped". A number written some other way can slip past the check, so the tag vouches only for the numbers it read.</p>
           <div class="ai-grid">
             <div class="field"><label for="ai-key">Anthropic API key</label><input id="ai-key" type="password" autocomplete="off" spellcheck="false" aria-describedby="ai-key-hint" /><p class="hint" id="ai-key-hint">Starts with sk-ant-. Each run costs a few cents on your Anthropic account.</p></div>
             <div class="field"><label for="ai-model">Model</label><select id="ai-model"></select></div>

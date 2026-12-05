@@ -66,6 +66,12 @@ export function planProblems(plan: Plan): string[] {
     if (!c.name.trim()) out.push('Every channel needs a name.');
     if (c.leadToOpp.high > 1 || c.oppToWin.high > 1) out.push(`${c.name}: rates cannot be above 100%.`);
     if (!(c.dealSize.likely > 0)) out.push(`${c.name}: the deal size needs to be above zero.`);
+    const RANGE_NAMES: [keyof Channel, string][] = [['spend', 'spend'], ['leads', 'leads'], ['leadToOpp', 'lead to opportunity'], ['oppToWin', 'win rate'], ['dealSize', 'deal size'], ['daysToClose', 'days to close']];
+    for (const [k, label] of RANGE_NAMES) {
+      const r = c[k] as Range;
+      if (r.low > r.likely || r.likely > r.high) out.push(`${c.name}: put the ${label} numbers in order, lowest first, then likely, then highest.`);
+    }
+    if (c.growth !== undefined && Math.abs(c.growth) > 0.2) out.push(`${c.name}: monthly growth needs to be between -20% and 20%.`);
   }
   if (plan.team.reps <= 0 && plan.team.oppsPerRep > 0) out.push('Add at least one sales rep, or set opportunities per rep to 0 for no limit.');
   return out;
@@ -95,6 +101,7 @@ export function readPlan(json: unknown): Plan {
       oppToWin: tidyRange(c.oppToWin, t.oppToWin, 0, 1),
       dealSize: tidyRange(c.dealSize, t.dealSize),
       daysToClose: tidyRange(c.daysToClose, t.daysToClose, 0, 1000),
+      ...(c.growth !== undefined && num(c.growth, 0) !== 0 ? { growth: Math.min(0.2, Math.max(-0.2, num(c.growth, 0))) } : {}),
     };
   });
   const ids = new Set<string>();

@@ -1,37 +1,31 @@
 # FairPipeline
 
 See the odds of hitting your new bookings target, find the assumption that matters most, and take a
-one-page plan to the board.
-
-Built in TypeScript with no framework (esbuild, Vitest, Playwright and axe), with an optional board room
-where Claude writes challenges and the code decides which of its numbers can be shown.
+one-page plan to the board. Source-available under the [PolyForm Shield License](LICENSE): free to use
+and change, as long as you do not build a competing product with it.
 
 **[Try the live demo](https://growth-marketer-builds.github.io/fairpipeline/)**. No sign-up, and nothing
 you type leaves your browser unless you choose to use your own Anthropic key for the board room.
 
-![The odds step for Orrinvale, a made-up software company: a 68% chance of hitting a $7.2M new bookings target, a bad year of $6.17M, a middle of $7.86M and a good year of $9.89M, then a table of what each channel returns: new bookings, spend, won deals, spend per won deal and bookings per $1 spent](docs/images/screenshot-desktop.png)
+![The odds step for Orrinvale, a made-up software company: the chance of hitting a $7.2M new bookings target, a bad year, a middle and a good year, then a table of what each channel returns: new bookings, spend, won deals, spend per won deal and bookings per $1 spent](docs/images/screenshot-desktop.png)
 
-- **Ranges, not one number.** Every channel gets a low, a likely and a high value for spend, leads, lead
-  to opportunity, win rate, deal size and days to close. FairPipeline runs the plan 4,000 times and shows
-  the chance of hitting the target, a bad year (P10), the middle (P50) and a good year (P90).
-- **A bad year hits every channel.** One shared market draw per run moves win rates, deal sizes and cycle
-  lengths in every channel together, so five channels do not quietly cancel each other out.
-- **When the money lands.** Days to close push deals into later months, so a plan that only "hits" with
-  deals signed next year shows it.
-- **What each channel returns.** New bookings, spend per won deal (CAC before sales salaries) and new
-  bookings per $1 of spend, per channel.
-- **What moves the odds most.** Each input is held at the P10 of its range, then its P90, and the plan runs
-  again. The longest bars are the assumptions worth checking before anyone else does.
-- **What-ifs that stack.** Budget cut 20%, best channel dries up for a quarter, two more reps, a sales cycle
-  30 days longer, deal size down 15%, price up 10% (with a price loss you set), or your own.
+- **The odds, not one number.** Give each channel a low, likely and high value. FairPipeline runs the plan
+  4,000 times, with one shared market mood per run so a bad year hits every channel at once, and shows
+  the chance of hitting the target, a bad year (P10), the middle (P50), a good year (P90) and when the
+  money lands.
+- **The assumption that matters most.** Each input is held at the low end of its range, then the high end,
+  and the longest bars are the ones to check before anyone else does. What-ifs stack: budget cut, best
+  channel dries up, two more reps, slower deals, smaller deals, a price rise, or your own.
 - **A board room that has to show its working.** The CFO, the CEO, the Head of Sales, a sceptical investor
-  and a buyer challenge the plan, and every challenge carries the change it implies, such as "Use your
-  history: 115 days", with the chance before and after.
-- **Your own history.** Read a deals export from HubSpot, Salesforce, Pipedrive, Close or a spreadsheet.
-  A confirm screen shows how each column and date was read before anything changes.
+  and a buyer challenge the plan from your own numbers and your deals file, and every challenge carries
+  the change it implies, such as "Use your history: 115 days", with the chance before and after.
 - **One page for the meeting.** A commit number (80% of runs reach it), the target and a stretch, the
-  decision you need, what could knock it off course, and the questions to expect. Print it or save it as a
-  PDF.
+  decision you need, and the questions to expect. Print it or save it as a PDF.
+
+![The board room for Orrinvale. The CFO's first challenge, marked From your numbers, reads: You plan 80 days to close Partners deals. Your won deals took 115 days in the middle. Below it, the check against the file and the button Use your history: 115 days, which runs the plan again and shows the chance before and after](docs/images/board-room.png)
+
+Built in TypeScript with no framework (esbuild, Vitest, Playwright and axe). The board room can use Claude
+for sharper challenges, and the code decides which of its numbers can be shown.
 
 FairPipeline shows what your own assumptions add up to. It is not a forecast of what will happen, and its
 odds are only as good as the ranges you give it. It plans new business: renewals and expansion are not
@@ -63,13 +57,11 @@ contacts, send anything or connect to your CRM; you export a file and it reads t
 
 Save the plan as a JSON file at any point and open it again later. Nothing is kept on a server.
 
-![The same odds on a phone: 68% chance of hitting $7.2M, with a bad year, the middle and a good year stacked underneath](docs/images/screenshot-phone.png)
+![The same odds on a phone: the chance of hitting $7.2M, with a bad year, the middle and a good year stacked underneath](docs/images/screenshot-phone.png)
 
 ## The board room
 
 AI personas tend to flatter, and they make numbers up. Here each line is held to what the code can check:
-
-![The board room for Orrinvale. The CFO's first challenge, marked From your numbers, reads: You plan 80 days to close Partners deals. Your won deals took 115 days in the middle. Below it, checked against the file across 18 won Partners deals, and the button Use your history: 115 days, which moves the chance from 68% to 63%](docs/images/board-room.png)
 
 | Label | What it means |
 | --- | --- |
@@ -122,7 +114,7 @@ npm run check:demo     # the demo in a real browser (needs Playwright with Chrom
   opportunities), each what-if on that plan, and targets that are always or never hit.
 - **A second implementation.** A second simulator in plain JavaScript, written from the method page
   without importing the engine, with different ways of drawing random numbers, and an exact average for
-  plans with no team limit. It covers 29 plans and what-ifs, including the market and price loss, and the
+  plans with no team limit. It covers 33 plans and what-ifs, including the market and price loss, and the
   tests require the two to agree within 2.5 points on the chance and within 3% on P10, P50 and P90. The same
   author wrote both, so it catches coding and sampling mistakes, not a rule written down wrongly in the
   method; the exact averages and hand-worked cases cover that.

@@ -12,15 +12,16 @@ import { parseCsv, parseMoney, type DateOrder } from '../../src/csv/read.js';
 import { applyHistory, attachHistory, defaultTargets, FIELD_LABEL, guessColumns, readDeals, summarise, type ChannelHistory, type Field, type Mapping } from '../../src/csv/history.js';
 import type { BoardContext } from '../../src/board/context.js';
 import { PERSONAS, checkKey, fixIsValid, tryFix, verify, type Objection, type PersonaId, type Verified } from '../../src/board/evidence.js';
-import { cfoRead, fixedChallenges, sayFor } from '../../src/board/fixed.js';
+import { cfoRead, fixedChallenges, onOwnHistory, sayFor } from '../../src/board/fixed.js';
 import { DEFAULT_MODEL, MODELS } from '../../src/board/ai.js';
 import { $, download, h, icon, store, stored, tick, TICK } from './dom.js';
 import { NARROW, landingChart, movesList, spreadChart } from './charts.js';
 
 const TRIALS = 4000;
-/** The 95% sampling margin on the chance, in whole points: under 2 points at 4,000 runs. */
+/** The 95% sampling margin on the chance, in whole points, rounded up: at most 2 points at 4,000 runs. */
 const margin = (b: SimResult) => {
-  const n = Math.max(1, Math.round(196 * Math.sqrt((b.pHit * (1 - b.pHit)) / b.trials)));
+  // Rounded up, so the margin shown is never smaller than the real one.
+  const n = Math.max(1, Math.ceil(196 * Math.sqrt((b.pHit * (1 - b.pHit)) / b.trials)));
   return n === 1 ? '1 point' : `${n} points`;
 };
 /** The sales team's cost across the period, or 0 when no cost per rep is given. */
@@ -234,7 +235,14 @@ function renderImport() {
   const read = readDeals(p.rows, p.mapping, p.dateOrder);
   const unsure = new Set(p.mapping.unsure);
   const need: Field[] = ['source', 'created', 'closed', 'amount', 'stage', 'outcome', 'name'];
-  $('import-summary').textContent = `${p.name}: ${read.deals.length} deals read${read.skipped.length ? `, ${read.skipped.length} rows skipped` : ''}. ${unsure.size ? 'Please check the columns marked "Please check".' : 'Every column matched a known export, but have a look.'}`;
+  // Blank rows are left out quietly; rows with something in them but no usable date are counted apart.
+  const blank = read.skipped.filter((x) => x.why === 'nothing to read in this row').length;
+  const other = read.skipped.length - blank;
+  const askDates = !read.dateOrderSure || !!p.dateOrder;
+  const rowsNote = `${blank ? `, ${blank.toLocaleString('en-US')} blank ${blank === 1 ? 'row' : 'rows'} left out` : ''}${other ? `, ${other.toLocaleString('en-US')} ${other === 1 ? 'row' : 'rows'} skipped with no date created` : ''}`;
+  $('import-summary').textContent = `${p.name}: ${read.deals.length.toLocaleString('en-US')} deals read${rowsNote}. ${
+    unsure.size || askDates ? 'Look at the items marked "Please check" below before you go on.' : 'Every column matched a known export. Have a look before you go on.'
+  }`;
   $('import-columns').replaceChildren(
     h(
       'div',
@@ -446,7 +454,7 @@ function renderChannels() {
             h(
               'p',
               { class: 'from-file' },
-              `Your file: ${shownV} in the middle (${row.input === 'oppToWin' ? `${hist.won + hist.lost} closed deals` : `${hist.won} won deals`}).`,
+              `Your file: ${shownV} ${row.input === 'dealSize' ? 'on average' : row.input === 'oppToWin' ? 'overall' : 'in the middle'} (${row.input === 'oppToWin' ? `${hist.won + hist.lost} closed deals` : `${hist.won} won deals`}).`,
               h(
                 'button',
                 {
@@ -480,6 +488,21 @@ function renderChannels() {
       });
       const paid = h('input', { type: 'checkbox', id: id('paid'), checked: c.paid });
       paid.addEventListener('change', () => ((c.paid = paid.checked), changed()));
+      // Optional: a channel that is still growing brings a little more each month.
+      const growth = h('input', { id: id('growth'), type: 'number', inputmode: 'decimal', min: '-20', max: '20', step: '0.5', value: String(+((c.growth ?? 0) * 100).toFixed(2)), 'aria-describedby': id('growth-h') });
+      growth.addEventListener('change', () => {
+        const v = Number(growth.value);
+        if (!Number.isFinite(v) || v < -20 || v > 20) {
+          growth.setAttribute('aria-invalid', 'true');
+          $('plan-problems').textContent = `${c.name}: lead growth needs a number from -20 to 20.`;
+          return;
+        }
+        growth.removeAttribute('aria-invalid');
+        if (v) c.growth = v / 100;
+        else delete c.growth;
+        showProblems();
+        changed();
+      });
       const details = h(
         'details',
         { class: `channel${c.on ? '' : ' off'}`, 'data-id': c.id, open: first ? ci === 0 : open.has(c.id) },
@@ -493,6 +516,7 @@ function renderChannels() {
             h('div', { class: 'field' }, h('label', { for: id('name') }, 'Channel name'), nameInput),
             h('label', { class: 'switch' }, on, h('span', {}, 'In the plan')),
             h('label', { class: 'switch' }, paid, h('span', {}, 'Leads rise and fall with spend')),
+            h('div', { class: 'field growth' }, h('label', { for: id('growth') }, 'Lead growth each month, %'), growth, h('span', { class: 'hint', id: id('growth-h') }, '0 for steady. 2 means 2% more leads than the month before.')),
           ),
           grid,
           h(
@@ -591,7 +615,7 @@ function renderOdds() {
   $('spread').replaceChildren(spreadChart(b.totals, p.target, money));
   if (state.swings) {
     const value = (sw: Swing, v: number) => (sw.input === 'reps' ? `${v} reps` : say().value(sw.input as Lever, v));
-    $('moves').replaceChildren(movesList(state.swings, b.pHit * 100, value));
+    $('moves').replaceChildren(movesList(state.swings, b.pHit * 100, value, 8, money));
   } else $('moves').replaceChildren(h('p', { class: 'status' }, 'Working out what moves the odds…'));
 }
 
@@ -696,25 +720,32 @@ function addCustom() {
     return v === '' ? undefined : Number(v);
   };
   const levers: Levers = {};
-  const pctOf = (id: string) => {
-    const v = num(id);
-    return v === undefined || !Number.isFinite(v) ? undefined : Math.max(-100, Math.min(500, v)) / 100;
+  // Out-of-range entries are pulled into range, and the status line says which ones were, so nothing changes silently.
+  const kept: string[] = [];
+  const within = (v: number, lo: number, hi: number, what: string, unit = '') => {
+    const c = Math.max(lo, Math.min(hi, v));
+    if (c !== v) kept.push(`${what} to ${c}${unit}`);
+    return c;
   };
-  const spend = pctOf('w-spend');
-  const leads = pctOf('w-leads');
-  const deal = pctOf('w-deal');
-  const win = pctOf('w-win');
+  const pctOf = (id: string, what: string) => {
+    const v = num(id);
+    return v === undefined || !Number.isFinite(v) ? undefined : within(v, -100, 500, what, '%') / 100;
+  };
+  const spend = pctOf('w-spend', 'spend change');
+  const leads = pctOf('w-leads', 'leads change');
+  const deal = pctOf('w-deal', 'deal size change');
+  const win = pctOf('w-win', 'win rate change');
   if (spend) levers.spendPct = spend;
   if (leads) levers.leadsPct = leads;
   if (deal) levers.dealSizePct = deal;
   if (win) levers.winRatePct = win;
   const days = num('w-days');
-  if (days && Number.isFinite(days)) levers.cycleDays = Math.max(-365, Math.min(365, Math.round(days)));
+  if (days && Number.isFinite(days)) levers.cycleDays = within(Math.round(days), -365, 365, 'extra days', ' days');
   const reps = num('w-reps');
-  if (reps && Number.isFinite(reps)) levers.extraReps = Math.round(reps);
+  if (reps && Number.isFinite(reps)) levers.extraReps = within(Math.round(reps), -plan().team.reps, 200, 'reps added or lost');
   const pause = $<HTMLSelectElement>('w-pause').value;
   const months = num('w-pause-m') ?? 0;
-  if (pause && months > 0) levers.pause = [{ channel: pause, fromMonth: 0, months: Math.round(months) }];
+  if (pause && months > 0) levers.pause = [{ channel: pause, fromMonth: 0, months: within(Math.round(months), 1, plan().months, 'months with no leads') }];
   if (!Object.keys(levers).length) {
     $('w-status').textContent = 'Change at least one number first.';
     return;
@@ -723,10 +754,10 @@ function addCustom() {
   const sc = customScenario(name, levers);
   sc.id = `${sc.id}-${state.custom.length + 1}`;
   state.custom.push(sc);
-  state.selected.add(sc.id);
+  // Added on its own: it joins the stack only when the visitor ticks it, so the stacked result never changes by surprise.
   state.scenarios = [...(state.scenarios ?? []), ...runEach(plan(), [sc], state.base!)];
   state.ai = null;
-  $('w-status').textContent = `Added "${sc.label}".`;
+  $('w-status').textContent = `Added "${sc.label}".${kept.length ? ` Kept in range: ${kept.join(', ')}.` : ''} Pick it to stack it with others.`;
   renderWhatIfs();
 }
 
@@ -890,9 +921,8 @@ function keepAsWhatIf(v: Verified) {
   const sc = customScenario(v.fixLabel?.replace(/^Run it:\s*/i, '') || 'From the board', v.fix.levers);
   sc.id = `${sc.id}-${state.custom.length + 1}`;
   state.custom.push(sc);
-  state.selected.add(sc.id);
   if (state.scenarios && state.base) state.scenarios = [...state.scenarios, ...runEach(plan(), [sc], state.base)];
-  announce(`Added "${sc.label}" to your what-ifs.`);
+  announce(`Added "${sc.label}" to your what-ifs. Pick it there to stack it with others.`);
 }
 
 function renderCfo(ctx: BoardContext, ai: State['ai'], shown = new Set<string>()) {
@@ -997,6 +1027,8 @@ function renderSheet() {
     );
   const ctx = boardCtx();
   const read = ctx ? cfoRead(ctx) : null;
+  // The same plan with every number that is more hopeful than the visitor's own file set to the file.
+  const own = ctx ? onOwnHistory(ctx) : null;
   const qs = read?.questions ?? [];
   const moves = (state.swings ?? []).slice(0, 3);
   const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -1022,7 +1054,7 @@ function renderSheet() {
   // Commit, target and stretch in order of size, so a target below the commit or above the stretch sits where it falls.
   const headline = [
     { k: 'Commit', v: commit, w: '80% of runs reach it' },
-    { k: 'Target', v: p.target, w: reach(b.pHit) },
+    { k: 'Target', v: p.target, w: own ? `${reach(b.pHit)}; ${pct(own.result.pHit)} on your own history` : reach(b.pHit) },
     { k: 'Stretch', v: stretch, w: '20% of runs reach it' },
   ]
     .sort((x, y) => x.v - y.v)
@@ -1039,7 +1071,12 @@ function renderSheet() {
     h(
       'div',
       { class: 'sheet-cols top' },
-      h('div', { class: 'compare' }, col('Our plan', b, 'base')),
+      h(
+        'div',
+        { class: 'compare' },
+        col('Our plan', b, 'base'),
+        own ? col('On your own history', own.result, 'history', `chance of the target with ${['', 'one number', 'two numbers', 'three numbers', 'four numbers'][own.changed] ?? `${own.changed} numbers`} set to your file`) : null,
+      ),
       worst.length
         ? h(
             'div',
@@ -1062,7 +1099,7 @@ function renderSheet() {
         'div',
         {},
         h('h3', {}, 'What moves the odds most'),
-        moves.length ? h('ul', {}, moves.map((m) => h('li', {}, `${m.label}: ${pct(m.pWorse)} to ${pct(m.pBetter)}`))) : h('p', { class: 'hint' }, 'Still working this out.'),
+        moves.length ? h('ul', {}, moves.map((m) => h('li', {}, pct(m.pWorse) === pct(m.pBetter) ? `${m.label}: the middle result goes from ${money(m.p50Worse)} to ${money(m.p50Better)}` : `${m.label}: ${pct(m.pWorse)} to ${pct(m.pBetter)}`))) : h('p', { class: 'hint' }, 'Still working this out.'),
         h('h3', {}, 'Questions to expect'),
         h('ul', {}, qs.map((q) => h('li', {}, h('b', {}, q.q), ' ', q.a.text))),
       ),

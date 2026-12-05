@@ -228,16 +228,19 @@ export function summarise(deals: Deal[]): ChannelHistory[] {
   const first = Math.min(...allMonths);
   const last = Math.max(...allMonths);
   const span = allMonths.length ? last - first + 1 : 0;
-  // Recent deals have had less time to close, so the quick wins show and the slow ones do not. The win
-  // rate and cycle length only use deals created long enough before the file ends for most deals to close:
-  // the 80th percentile of all won cycles in the file, or 90 days when there are too few.
+  // Recent deals have had less time to close, and lost deals tend to go quiet sooner than won ones close,
+  // so in recent months the losses show and the slow wins do not. The win rate and cycle length only use
+  // deals created long enough before the file ends for nearly all of them to close: the 95th percentile of
+  // that source's own won cycles, so slow channels such as partners wait longer. A source with fewer than
+  // five won deals uses the 95th percentile of every won cycle in the file, or 90 days when there are too few.
   const fileEnd = Math.max(...deals.flatMap((d) => [d.created, d.closed].filter((x): x is Date => !!x).map((x) => x.getTime())));
-  const allCycles = deals.filter((d) => d.outcome === 'won' && d.closed && d.created && d.closed >= d.created).map((d) => (d.closed!.getTime() - d.created!.getTime()) / DAY);
-  const settle = allCycles.length >= 5 ? quantile([...allCycles].sort((a, b) => a - b), 0.8) : 90;
-  const oldEnough = (d: Deal) => !!d.created && fileEnd - d.created.getTime() >= settle * DAY;
+  const cyclesOf = (ds: Deal[]) => ds.filter((d) => d.outcome === 'won' && d.closed && d.created && d.closed >= d.created).map((d) => (d.closed!.getTime() - d.created!.getTime()) / DAY);
+  const settleOf = (cycles: number[], fallback: number) => (cycles.length >= 5 ? quantile([...cycles].sort((a, b) => a - b), 0.95) : fallback);
+  const pooled = settleOf(cyclesOf(deals), 90);
   return [...bySource.entries()]
     .map(([source, list]): ChannelHistory => {
-      const cohort = list.filter(oldEnough);
+      const settle = settleOf(cyclesOf(list), pooled);
+      const cohort = list.filter((d) => !!d.created && fileEnd - d.created.getTime() >= settle * DAY);
       const won = cohort.filter((d) => d.outcome === 'won');
       const lost = cohort.filter((d) => d.outcome === 'lost');
       const closedN = won.length + lost.length;

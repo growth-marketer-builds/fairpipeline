@@ -20,7 +20,11 @@ channel has a low, a likely and a high value for:
 | Deal size | money, first-year value of a won deal |
 | Days to close | days from new lead to signed deal |
 
-A channel can be marked "paid", which means its leads rise and fall with its spend. The sales team has a
+A channel can be marked "paid", which means its leads rise and fall with its spend. They follow spend
+with diminishing returns: leads scale with spend to the power 0.7, so 20% less spend keeps about 86% of the
+leads and double the spend brings about 1.6 times as many, since the cheapest clicks and the best events
+are bought first. A channel can also grow: a monthly growth of 2% means each month of the period brings 2%
+more leads than the month before, starting from the plan's own numbers in the first month. The sales team has a
 number of reps, the new opportunities one rep can work in a month, and the months before a new rep works
 a full load. Setting opportunities per rep to 0 leaves the team out.
 
@@ -62,7 +66,9 @@ count from their ramp month on; reps who leave (a negative number) are gone from
 
 **Deals in progress.** When the plan says the channels were already running, leads from months before the
 start count too, as long as their deals would land inside the period. They use the plan's own values and
-are always worked; only a longer cycle (or a slower channel) moves them.
+are always worked; only a change to the cycle (or a slower channel) moves them. A shorter cycle cannot
+close them before the period starts, so a deal in progress that it would close earlier closes in the
+first month.
 
 **Large counts.** When a month's expected wins are above 30, the Poisson count is read from the normal
 curve and rounded, which is close enough at that size.
@@ -95,12 +101,12 @@ the page shows the 95% sampling margin under it, 1.96 x the square root of p(1 -
 
 | What-if | What changes |
 | --- | --- |
-| Budget cut 20% | Spend falls 20% on every channel; leads from paid channels fall with it |
+| Budget cut 20% | Spend falls 20% on every channel; leads from paid channels fall with it, to about 86% (0.8 to the power 0.7) |
 | Best channel dries up for a quarter | The channel with the highest average leads x lead-to-opp x win rate x deal size brings no leads and spends nothing for the first three months |
 | Hire two more sales reps | Two reps join at the start and work a full load after the ramp months |
 | Sales cycle 30 days longer | Every deal takes 30 more days, including deals in progress |
 | Deal size down 15% | Deal size x 0.85 |
-| Price up 10% | Deal size x 1.1, and win rate x (1 - loss x 0.1), where the loss is drawn per run from the plan's price loss range (by default 50% / 100% / 150%, so break-even on average) |
+| Price up 10% | Deal size x 1.1, and win rate x (1 - loss x 0.1), where the loss is drawn per run from the plan's price loss range (by default 50% / 100% / 150%, so on average 10% dearer means about 10% fewer wins and bookings about 1% lower) |
 | Your own | Any mix of spend, leads, deal size, win rate, days, reps and pausing a channel |
 
 What-ifs stack: shares multiply, days and reps add up. Every what-if uses the same random numbers as the
@@ -156,9 +162,12 @@ created date are skipped and listed; an amount that is not a number is left out 
 Per source, the file gives:
 
 - **Which deals count for win rate and cycle length:** only deals created long enough before the file ends
-  for most deals to have closed: the 80th percentile of every won cycle in the file, or 90 days with fewer
-  than five won deals. Newer deals are left out and counted as "too recent", because the quick wins among
-  them show and the slow ones do not yet.
+  for nearly all of them to have closed: the 95th percentile of that source's own won cycles, so a slow
+  source such as partners waits longer than a quick one. A source with fewer than five won deals uses the
+  95th percentile of every won cycle in the file, or 90 days when the file has fewer than five. Newer deals
+  are left out and counted as "too recent", because lost deals tend to go quiet sooner than won ones
+  close, so in recent months the losses show and the slow wins do not yet. On made-up files where the true
+  rates are known, this reads each source's win rate back without a lean either way.
 - **Win rate:** won deals over closed deals, with an 80% Wilson interval as the range, which stays sensible
   with few deals (3 won of 3 gives about 65% to 100%, not 100% to 100%).
 - **Deal size:** the average of every won deal, with a range of plus or minus 1.28 standard errors of that
@@ -182,7 +191,7 @@ leaves your numbers as they are and shows the file's number beside each one.
 (sfc32), triangular values by rejection sampling, Poisson counts by Knuth's method, and, for the market,
 normal draws by Box-Muller, the normal curve from a series and triangular values by bisection. For plans
 with no team limit and the market at 0 it also works out the exact average with no random numbers at all.
-`npm run independent` compares the two on 29 plans and what-ifs; the tests require the chance to agree
+`npm run independent` compares the two on 33 plans and what-ifs; the tests require the chance to agree
 within 2.5 points and P10, P50 and P90 within 3% of the middle result.
 
 It shares no code with the engine, but one author wrote both from this page, so it would not catch a rule

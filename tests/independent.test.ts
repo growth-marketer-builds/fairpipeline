@@ -5,12 +5,17 @@ import { describe, expect, it } from 'vitest';
 import { simulate, stack } from '../src/engine/simulate.js';
 import { exactMean, independentSimulate } from '../scripts/independent-model/model.mjs';
 import { CASES, ORRINVALE } from '../scripts/independent-model/scenarios.mjs';
+import { readFileSync } from 'node:fs';
 import { ORRINVALE_PLAN } from '../src/samples/orrinvale.js';
 
 const TRIALS = 12000;
 
 describe('engine against the independent model', () => {
   it('covers at least ten cases', () => expect(CASES.length).toBeGreaterThanOrEqual(10));
+
+  it('says how many cases it covers, correctly, in the README and the method', () => {
+    for (const f of ['README.md', 'docs/method.md']) expect(readFileSync(f, 'utf8')).toContain(`${CASES.length} plans and what-ifs`);
+  });
 
   it('uses the same example plan as the site', () => expect({ ...ORRINVALE, name: '' }).toEqual({ ...ORRINVALE_PLAN, name: '' }));
 

@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { checkLine, quotedNumbers, type Fact } from '../src/board/numbers.js';
 import { facts, factSheet, type BoardContext } from '../src/board/context.js';
 import { applyFix, fixIsValid, tryFix, verify, type Objection } from '../src/board/evidence.js';
-import { cfoRead, fixedChallenges, historyGaps, sayFor } from '../src/board/fixed.js';
+import { cfoRead, fixedChallenges, historyGaps, onOwnHistory, sayFor } from '../src/board/fixed.js';
 import { aiBoard, aiReply, BOARD_SCHEMA, boardPrompt, parseBoard, parseReply, toObjection } from '../src/board/ai.js';
 import { guessColumns, readDeals, summarise, defaultTargets } from '../src/csv/history.js';
 import { parseCsv } from '../src/csv/read.js';
@@ -383,5 +383,54 @@ describe('the call to Anthropic', () => {
     await expect(aiBoard('k', 'claude-opus-5-5', ctx)).rejects.toThrow(/declined/);
     await expect(aiBoard('k', 'claude-haiku-5-5', ctx)).rejects.toThrow(/cut off/);
     vi.doUnmock('@anthropic-ai/sdk');
+  });
+});
+
+describe('third review: the board reads history fairly', () => {
+  it('reads the example file back close to the rates it was made from', async () => {
+    const { ORRINVALE_HISTORY } = await import('../src/samples/orrinvale.js');
+    const rows = parseCsv(orrinvaleDealsCsv());
+    const hs = summarise(readDeals(rows, guessColumns(rows[0]!)).deals);
+    for (const c of ORRINVALE_HISTORY.channels) {
+      const h = hs.find((x) => x.source === c.source)!;
+      expect(Math.abs(h.winRate! - c.winRate)).toBeLessThan(0.03);
+    }
+  });
+
+  it('reads win rates back without a lean across many made-up files', () => {
+    const sums = new Map<string, number[]>();
+    for (let seed = 300; seed < 330; seed++) {
+      const rows = parseCsv(orrinvaleDealsCsv(seed));
+      for (const h of summarise(readDeals(rows, guessColumns(rows[0]!)).deals)) sums.set(h.source, [...(sums.get(h.source) ?? []), h.winRate ?? 0]);
+    }
+    const partners = sums.get('Partner referral')!;
+    expect(partners.reduce((a, b) => a + b, 0) / partners.length).toBeGreaterThan(0.28);
+  });
+});
+
+describe('third review: board lines that earn their place', () => {
+  it('only calls a win rate or deal size a gap when the plan sits above the file’s band', () => {
+    for (const g of historyGaps(ctx)) {
+      const h = ctx.history[g.channel]!;
+      if (g.input === 'oppToWin') expect(g.plan).toBeGreaterThan(h.win!.high);
+      if (g.input === 'dealSize') expect(g.plan).toBeGreaterThan(h.deal!.high);
+    }
+  });
+
+  it('runs the plan on the visitor’s own history, and shows nothing without a file', () => {
+    const own = onOwnHistory(ctx);
+    expect(own).not.toBeNull();
+    expect(own!.changed).toBe(historyGaps(ctx).length);
+    expect(own!.result.pHit).toBeLessThan(ctx.base.pHit);
+    expect(onOwnHistory(bare)).toBeNull();
+  });
+
+  it('offers fewer reps, not two more, when the team is not what limits the plan', () => {
+    const roomy = { ...ORRINVALE_PLAN, team: { ...ORRINVALE_PLAN.team, reps: 30 } };
+    const base = simulate(roomy, {}, { trials: 800 });
+    const c = { ...bare, plan: roomy, base, scenarios: runEach(roomy, PRESETS, base) };
+    const line = fixedChallenges(c).find((o) => o.persona === 'sales' && o.check.type === 'result')!;
+    expect(line.text).toMatch(/not what limits it/);
+    expect(line.fixLabel).toMatch(/fewer/);
   });
 });

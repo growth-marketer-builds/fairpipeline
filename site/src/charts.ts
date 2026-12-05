@@ -132,7 +132,9 @@ export function spreadChart(sorted: Float64Array, target: number, money: (v: num
   svg.append(s('line', { class: 'target-line', x1: tx, x2: tx, y1: 10, y2: y(0) }));
   const anchor = tx > W * 0.8 ? 'end' : tx < W * 0.2 ? 'start' : 'middle';
   svg.append(s('text', { class: 'target-label', x: tx, y: 14, 'text-anchor': anchor }, `Target ${money(target)}`));
-  for (const v of [minX, (minX + maxX) / 2, maxX]) svg.append(s('text', { x: x(v), y: H - 8, 'text-anchor': v === minX ? 'start' : v === maxX ? 'end' : 'middle' }, money(v)));
+  // The end bars also hold the few runs past the edges, so their labels say so.
+  const edge = (v: number) => (v === minX && (sorted[0] ?? v) < minX ? `${money(v)} and below` : v === maxX && (sorted[n - 1] ?? v) > maxX ? `${money(v)} and above` : money(v));
+  for (const v of [minX, (minX + maxX) / 2, maxX]) svg.append(s('text', { x: x(v), y: H - 8, 'text-anchor': v === minX ? 'start' : v === maxX ? 'end' : 'middle' }, edge(v)));
   const key = h('ul', { class: 'chart-key' }, h('li', {}, h('i', { class: 'key-worse' }), 'Runs that miss the target'), h('li', {}, h('i', { class: 'key-plan' }), 'Runs that hit it'), h('li', {}, h('i', { class: 'key-target' }), 'Your target'));
   return h('div', {}, svg, key);
 }
@@ -145,7 +147,7 @@ function at(el: HTMLElement, left: number, width: number | null): HTMLElement {
 }
 
 /** What moves the odds: each input held at its worse end (orange, left of the plan's odds) and its better end (indigo, right). */
-export function movesList(swings: Swing[], basePct: number, value: (sw: Swing, v: number) => string, limit = 8): HTMLElement {
+export function movesList(swings: Swing[], basePct: number, value: (sw: Swing, v: number) => string, limit = 8, money?: (v: number) => string): HTMLElement {
   const list = h('ol', { class: 'moves' });
   for (const sw of swings.slice(0, limit)) {
     const w = sw.pWorse * 100;
@@ -156,7 +158,19 @@ export function movesList(swings: Swing[], basePct: number, value: (sw: Swing, v
       h(
         'li',
         {},
-        h('div', { class: 'move-label' }, h('span', {}, sw.label), h('span', { class: 'move-values' }, `${Math.round(w)}% at ${value(sw, sw.worseValue)}, ${Math.round(b)}% at ${value(sw, sw.betterValue)}`)),
+        h(
+          'div',
+          { class: 'move-label' },
+          h('span', {}, sw.label),
+          h(
+            'span',
+            { class: 'move-values' },
+            // With a target nearly every run hits, or nearly none does, the chance does not move; the middle result does.
+            Math.round(w) === Math.round(b) && money
+              ? `middle result ${money(sw.p50Worse)} at ${value(sw, sw.worseValue)}, ${money(sw.p50Better)} at ${value(sw, sw.betterValue)}`
+              : `${Math.round(w)}% at ${value(sw, sw.worseValue)}, ${Math.round(b)}% at ${value(sw, sw.betterValue)}`,
+          ),
+        ),
         h(
           'div',
           { class: 'move-track', 'aria-hidden': 'true' },

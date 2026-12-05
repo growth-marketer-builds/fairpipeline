@@ -26,6 +26,11 @@ import { mulberry32, normalCdf, normalInv, poissonInv, quantile, triangular, tri
 import type { Channel, ChannelResult, Lever, Levers, MonthBand, Plan, SimResult } from './types.js';
 
 /** Average days in a month. */
+/**
+ * How leads on a paid channel follow spend: leads scale with spend to this power. 1 would be straight in step;
+ * 0.7 is a common middle reading of ad and event returns, where each extra dollar buys a little less.
+ */
+export const SPEND_RETURN = 0.7;
 export const MONTH_DAYS = 30.4375;
 
 /** Months from a lead to its deal closing, for a cycle of this many days. */
@@ -106,6 +111,11 @@ export function simulate(plan: Plan, levers: Levers = {}, opts: SimOptions = {})
   });
 
   const spendMul = 1 + (levers.spendPct ?? 0);
+  // Leads on a paid channel follow spend with diminishing returns: the cheapest clicks and the best events
+  // are bought first, so double the budget brings about 1.6 times the leads, and half brings about 0.6.
+  const paidMul = spendMul > 0 ? spendMul ** SPEND_RETURN : 0;
+  // A channel that is growing brings a little more each month: growth 0.02 is 2% more leads than the month before.
+  const grow = channels.map((c) => Array.from({ length: N }, (_, m) => (1 + (c.growth ?? 0)) ** m));
   const leadsMul = 1 + (levers.leadsPct ?? 0);
   const dealMul = 1 + (levers.dealSizePct ?? 0);
   const winMul = 1 + (levers.winRatePct ?? 0);
@@ -173,7 +183,7 @@ export function simulate(plan: Plan, levers: Levers = {}, opts: SimOptions = {})
         for (let i = 0; i < C; i++) {
           const c = channels[i]!;
           if (paused[i]![m]) continue;
-          opps += leads[i]! * (c.paid ? spendMul : 1) * leadsMul * l2o[i]!;
+          opps += leads[i]! * grow[i]![m]! * (c.paid ? paidMul : 1) * leadsMul * l2o[i]!;
         }
         const cap = capacity(m);
         if (opps > cap) {
@@ -193,12 +203,14 @@ export function simulate(plan: Plan, levers: Levers = {}, opts: SimOptions = {})
           size = deal[i]!;
         } else {
           if (paused[i]![m]) continue;
-          const monthLeads = leads[i]! * (c.paid ? spendMul : 1) * leadsMul;
+          const monthLeads = leads[i]! * grow[i]![m]! * (c.paid ? paidMul : 1) * leadsMul;
           expected = monthLeads * l2o[i]! * worked * clamp01(o2w[i]! * winMul * priceWin);
           size = deal[i]! * dealMul * (1 + priceRise);
         }
-        const land = m + lagNow[i]!;
-        if (land < 0 || land >= N) continue;
+        // A deal already in progress that closes sooner under a shorter cycle still closes: in the first month,
+        // not before the period starts.
+        const land = m < 0 ? Math.max(0, m + lagNow[i]!) : m + lagNow[i]!;
+        if (land >= N) continue;
         const wins = noise ? poissonInv(u, expected) : expected;
         if (!wins) continue;
         const rev = wins * size;

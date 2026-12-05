@@ -4,10 +4,10 @@
 import { money, monthName } from '../engine/format.js';
 import { quantile } from '../engine/random.js';
 import { LEVER_LABEL } from '../engine/sensitivity.js';
-import { bestChannel } from '../engine/simulate.js';
-import type { Lever, Plan, Swing } from '../engine/types.js';
+import { bestChannel, simulate, stack } from '../engine/simulate.js';
+import type { Lever, Levers, Plan, SimResult, Swing } from '../engine/types.js';
 import { buyerLoss, type BoardContext } from './context.js';
-import { cautious, presetLevers, tryFix, verify, type Fix, type Objection, type PersonaId, type Say, type Verified } from './evidence.js';
+import { applyFix, cautious, presetLevers, tryFix, verify, type Fix, type Objection, type PersonaId, type Say, type Verified } from './evidence.js';
 
 export function sayFor(plan: Plan): Say {
   const m = (v: number) => money(v, plan.currency);
@@ -37,8 +37,10 @@ export function historyGaps(ctx: BoardContext): Gap[] {
   for (const c of ctx.plan.channels.filter((x) => x.on)) {
     const h = ctx.history[c.id];
     if (!h) continue;
-    if (h.winRate !== null && h.won + h.lost >= 10) out.push({ channel: c.id, name: c.name, input: 'oppToWin', plan: c.oppToWin.likely, file: h.winRate, hope: (c.oppToWin.likely - h.winRate) / Math.max(h.winRate, 0.01), closed: h.won + h.lost });
-    if (h.deal && h.won >= 5) out.push({ channel: c.id, name: c.name, input: 'dealSize', plan: c.dealSize.likely, file: h.deal.likely, hope: (c.dealSize.likely - h.deal.likely) / h.deal.likely, closed: h.won });
+    // A win rate or deal size is only a gap when the plan sits above the file's 80% band: inside it, the
+    // difference could be chance. Days to close compares the middles, since its band is the spread of single deals.
+    if (h.winRate !== null && h.win && h.won + h.lost >= 10 && c.oppToWin.likely > h.win.high) out.push({ channel: c.id, name: c.name, input: 'oppToWin', plan: c.oppToWin.likely, file: h.winRate, hope: (c.oppToWin.likely - h.winRate) / Math.max(h.winRate, 0.01), closed: h.won + h.lost });
+    if (h.deal && h.won >= 5 && c.dealSize.likely > h.deal.high) out.push({ channel: c.id, name: c.name, input: 'dealSize', plan: c.dealSize.likely, file: h.deal.likely, hope: (c.dealSize.likely - h.deal.likely) / h.deal.likely, closed: h.won });
     if (h.days && h.won >= 5) out.push({ channel: c.id, name: c.name, input: 'daysToClose', plan: c.daysToClose.likely, file: h.days.likely, hope: (h.days.likely - c.daysToClose.likely) / c.daysToClose.likely, closed: h.won });
   }
   return out.filter((g) => g.hope > 0.08).sort((a, b) => b.hope - a.hope);
@@ -54,14 +56,31 @@ function historyFix(ctx: BoardContext, g: Gap): { fix: Fix; fixLabel: string } {
   return { fix: { kind: 'range', channel: g.channel, input: g.input, to }, fixLabel: label };
 }
 
+/**
+ * The plan run again with every history gap closed: each win rate, deal size and cycle that is more hopeful
+ * than the visitor's own file is set to the file. Null when there is no file or the plan sits inside it.
+ */
+export function onOwnHistory(ctx: BoardContext): { result: SimResult; changed: number } | null {
+  const gaps = historyGaps(ctx);
+  if (!gaps.length) return null;
+  let plan = ctx.plan;
+  const levers: Levers[] = [];
+  for (const g of gaps) {
+    const next = applyFix(plan, historyFix(ctx, g).fix);
+    plan = next.plan;
+    levers.push(next.levers);
+  }
+  return { result: simulate(plan, stack(levers), { trials: ctx.base.trials, seed: ctx.base.seed }), changed: gaps.length };
+}
+
 function gapObjection(ctx: BoardContext, g: Gap, persona: PersonaId): Objection {
   const say = sayFor(ctx.plan);
   const text =
     g.input === 'oppToWin'
       ? `You plan a ${say.value(g.input, g.plan)} win rate for ${g.name}, but your own file shows ${say.value(g.input, g.file)} across ${g.closed} closed deals. Why will next year be better?`
       : g.input === 'dealSize'
-        ? `You plan ${say.value(g.input, g.plan)} deals in ${g.name}. Your won deals there were ${say.value(g.input, g.file)} in the middle. What changes?`
-        : `You plan ${say.value(g.input, g.plan)} to close ${g.name} deals. Your won deals took ${say.value(g.input, g.file)} in the middle. Some of that money lands later than you think.`;
+        ? `You plan ${say.value(g.input, g.plan)} deals in ${g.name}. Your won deals there were ${say.value(g.input, g.file)} on average. What changes?`
+        : `You plan ${say.value(g.input, g.plan)} to close ${g.name} deals. Your won deals took ${say.value(g.input, g.file)} in the middle. At that pace, some of the money lands later than you think, deals already in progress included.`;
   return { persona, text, check: { type: 'history', channel: g.channel, input: g.input, value: g.input === 'oppToWin' ? Math.round(g.file * 100) : g.file }, ...historyFix(ctx, g) };
 }
 
@@ -154,15 +173,22 @@ export function fixedChallenges(ctx: BoardContext): Objection[] {
   const cap = plan.team.reps * plan.team.oppsPerRep;
   if (plan.team.oppsPerRep > 0) {
     const reps = sc('two-reps');
+    const over = base.overCapacity > 0.05;
+    // Two more reps only earn the line when they move the odds by a point or more. Otherwise capacity is not
+    // what limits the plan, and the useful question is how far the team could shrink before it is.
+    const helps = over && (!reps || reps.deltaPoints >= 1);
+    const fewer = Math.min(3, Math.max(1, plan.team.reps - 1));
     out.push({
       persona: 'sales',
-      text:
-        base.overCapacity > 0.05
-          ? `My ${plan.team.reps} reps can work about ${cap} opportunities a month, and the plan is over that in ${p(base.overCapacity)} of months. Deals we cannot work are deals we lose.`
-          : `My ${plan.team.reps} reps can work about ${cap} opportunities a month, and the plan stays under that. Good, but say so to the board.`,
+      text: helps
+        ? `My ${plan.team.reps} reps can work about ${cap} opportunities a month, and the plan is over that in ${p(base.overCapacity)} of months. Deals we cannot work are deals we lose.`
+        : over
+          ? `My ${plan.team.reps} reps can work about ${cap} opportunities a month, and the plan is over that in ${p(base.overCapacity)} of months, but only by a little: two more reps barely move the odds. Leads, not people, are what limit this plan.`
+          : `My ${plan.team.reps} reps can work about ${cap} opportunities a month, and the plan stays under that, so the team is not what limits it. The question for the board is how many reps we could lose before it does.`,
       check: { type: 'result', metric: 'overCapacity', value: Math.round(base.overCapacity * 100) },
-      fix: { kind: 'levers', levers: presetLevers('two-reps')! },
-      fixLabel: reps ? 'Try two more reps' : 'Try two more reps',
+      ...(helps
+        ? { fix: { kind: 'levers' as const, levers: presetLevers('two-reps')! }, fixLabel: 'Try two more reps' }
+        : { fix: { kind: 'reps' as const, reps: plan.team.reps - fewer }, fixLabel: `Try it with ${fewer === 1 ? 'one rep' : `${fewer === 2 ? 'two' : 'three'} reps`} fewer` }),
     });
   }
   const slowGap = gaps.find((g) => g.input === 'daysToClose');

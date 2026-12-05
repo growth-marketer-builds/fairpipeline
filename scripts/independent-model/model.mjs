@@ -13,7 +13,9 @@
 //                           with extra reps counted from the ramp month on; no limit when opps per rep is 0
 //   deals in progress     = when already running, leads from month m < 0 count if m + base lag >= 0;
 //                           they use plan values with no what-if except the longer cycle, and are always worked
-//   paid channels         = leads move with spend
+//   paid channels         = leads x (1 + spend change)^0.7, so spend has diminishing returns
+//   growth                = a channel's leads in month m (from 0) are x (1 + growth)^m
+//   in progress, sooner   = a deal in progress that a shorter cycle would close before month 0 closes in month 0
 //   a slower channel      = its extra days add to the cycle of its deals, in progress or new
 //   "best" channel        = highest leads x lead-to-opp x win rate x deal size, using the averages of the ranges
 //   P10, P50, P90         = sorted results read between neighbours at (n - 1) x q
@@ -25,6 +27,14 @@
 //   reps who leave        = negative extra reps cut capacity from the first month
 
 const MONTH = 30.4375;
+// Written as exp(0.7 x log), not a power, so it is worked out a different way from the engine.
+const paidFactor = (spendPct) => (1 + spendPct > 0 ? Math.exp(0.7 * Math.log(1 + spendPct)) : 0);
+/** Growth in month m, by multiplying month on month. */
+const growthAt = (c, m) => {
+  let g = 1;
+  for (let k = 0; k < m; k++) g *= 1 + (c.growth || 0);
+  return g;
+};
 
 /** Two standard normal draws by Box-Muller. */
 function normalPair(rand) {
@@ -180,7 +190,7 @@ function oneRun(plan, levers, values, paused, count) {
       for (const c of on) {
         if (paused.get(c.id).has(m)) continue;
         const v = values.get(c.id);
-        opps += v.leads * (c.paid ? 1 + levers.spendPct : 1) * (1 + levers.leadsPct) * v.leadToOpp;
+        opps += v.leads * growthAt(c, m) * (c.paid ? paidFactor(levers.spendPct) : 1) * (1 + levers.leadsPct) * v.leadToOpp;
       }
       const extra = levers.extraReps < 0 || m >= plan.team.rampMonths ? levers.extraReps : 0;
       const cap = Math.max(0, reps + extra) * plan.team.oppsPerRep;
@@ -198,11 +208,12 @@ function oneRun(plan, levers, values, paused, count) {
         size = v.deal;
       } else {
         if (paused.get(c.id).has(m)) continue;
-        const leads = v.leads * (c.paid ? 1 + levers.spendPct : 1) * (1 + levers.leadsPct);
+        const leads = v.leads * growthAt(c, m) * (c.paid ? paidFactor(levers.spendPct) : 1) * (1 + levers.leadsPct);
         mean = leads * v.leadToOpp * worked * Math.min(1, Math.max(0, v.oppToWin * (1 + levers.winRatePct) * priceWin));
         size = v.deal * (1 + levers.dealSizePct) * (1 + levers.priceRise);
       }
-      const land = m + nowLag;
+      let land = m + nowLag;
+      if (m < 0 && land < 0) land = 0;
       if (land < 0 || land >= N) continue;
       out[land] += count(mean) * size;
     }
@@ -294,7 +305,7 @@ export function exactMean(plan, leverList = []) {
       return triMean(c.oppToWin) * f * (1 - triMean(loss) * levers.priceRise);
     })();
     const flowAfter =
-      triMean(c.leads) * (c.paid ? 1 + levers.spendPct : 1) * (1 + levers.leadsPct) * triMean(c.leadToOpp) * winMean * triMean(c.dealSize) * (1 + levers.dealSizePct) * (1 + levers.priceRise);
+      triMean(c.leads) * (c.paid ? paidFactor(levers.spendPct) : 1) * (1 + levers.leadsPct) * triMean(c.leadToOpp) * winMean * triMean(c.dealSize) * (1 + levers.dealSizePct) * (1 + levers.priceRise);
     // Each possible base lag L has a chance; deals then land at m + lag(days + extra).
     const maxLag = lag(c.daysToClose.high) + 1;
     for (let L = 0; L <= maxLag; L++) {
@@ -310,14 +321,15 @@ export function exactMean(plan, leverList = []) {
         if (!p) continue;
         const nowLag = lag((x0 + x1) / 2 + levers.cycleDays + slowerDays(levers, c.id));
         for (let m = -K; m < N; m++) {
-          const land = m + nowLag;
+          let land = m + nowLag;
+          if (m < 0 && land < 0) land = 0;
           if (land < 0 || land >= N) continue;
           if (m < 0) {
             if (m + L < 0) continue;
             total += p * flowBefore;
           } else {
             if (paused.get(c.id).has(m)) continue;
-            total += p * flowAfter;
+            total += p * flowAfter * growthAt(c, m);
           }
         }
       }

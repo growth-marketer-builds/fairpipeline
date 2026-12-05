@@ -6,8 +6,14 @@
   "months": 12,
   "target": 7200000,
   "alreadyRunning": true,
+  "market": 0.5,
+  "priceLoss": {
+    "low": 0.5,
+    "likely": 1,
+    "high": 1.5
+  },
   "team": {
-    "reps": 9,
+    "reps": 11,
     "oppsPerRep": 11,
     "rampMonths": 3
   },
@@ -121,7 +127,8 @@
         "low": 50,
         "likely": 80,
         "high": 120
-      }
+      },
+      "growth": 0.03
     },
     {
       "id": "outbound",
@@ -195,7 +202,8 @@
         "low": 40,
         "likely": 60,
         "high": 90
-      }
+      },
+      "growth": 0.04
     }
   ]
 }

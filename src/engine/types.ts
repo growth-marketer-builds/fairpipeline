@@ -29,6 +29,8 @@ export interface Channel {
   dealSize: Range;
   /** Days from a new lead to a signed deal. */
   daysToClose: Range;
+  /** Monthly growth in leads during the period: 0.02 is 2% more each month than the month before. Missing means 0. */
+  growth?: number;
 }
 
 export interface Team {
@@ -74,7 +76,7 @@ export interface Plan {
 
 /** A what-if is a set of changes to the plan. Several can be stacked. */
 export interface Levers {
-  /** Change to spend, as a share: -0.2 is 20% less. Leads on paid channels move in step. */
+  /** Change to spend, as a share: -0.2 is 20% less. Leads on paid channels follow, with diminishing returns. */
   spendPct?: number;
   /** Change to leads on every channel, as a share. */
   leadsPct?: number;

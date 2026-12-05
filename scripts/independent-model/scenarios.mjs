@@ -30,9 +30,9 @@ export const ORRINVALE = {
   channels: [
     { id: 'paid', name: 'Paid search', kind: 'paid-search', on: true, paid: true, spend: r(38000, 45000, 55000), leads: r(260, 320, 380), leadToOpp: r(0.1, 0.13, 0.16), oppToWin: r(0.18, 0.22, 0.27), dealSize: r(14000, 18000, 23000), daysToClose: r(45, 70, 100) },
     { id: 'events', name: 'Events', kind: 'events', on: true, paid: true, spend: r(20000, 30000, 45000), leads: r(60, 90, 130), leadToOpp: r(0.2, 0.25, 0.32), oppToWin: r(0.22, 0.28, 0.34), dealSize: r(25000, 32000, 42000), daysToClose: r(60, 95, 140) },
-    { id: 'partners', name: 'Partners', kind: 'partners', on: true, paid: false, spend: r(6000, 8000, 10000), leads: r(25, 35, 50), leadToOpp: r(0.3, 0.38, 0.45), oppToWin: r(0.25, 0.32, 0.4), dealSize: r(28000, 35000, 48000), daysToClose: r(50, 80, 120) },
+    { id: 'partners', name: 'Partners', kind: 'partners', on: true, paid: false, spend: r(6000, 8000, 10000), leads: r(25, 35, 50), leadToOpp: r(0.3, 0.38, 0.45), oppToWin: r(0.25, 0.32, 0.4), dealSize: r(28000, 35000, 48000), daysToClose: r(50, 80, 120), growth: 0.03 },
     { id: 'outbound', name: 'Outbound', kind: 'outbound', on: true, paid: false, spend: r(15000, 18000, 22000), leads: r(120, 160, 210), leadToOpp: r(0.06, 0.09, 0.12), oppToWin: r(0.12, 0.16, 0.2), dealSize: r(16000, 22000, 30000), daysToClose: r(60, 90, 130) },
-    { id: 'content', name: 'Content', kind: 'content', on: true, paid: false, spend: r(8000, 10000, 12000), leads: r(140, 180, 230), leadToOpp: r(0.05, 0.07, 0.09), oppToWin: r(0.2, 0.25, 0.3), dealSize: r(12000, 15000, 19000), daysToClose: r(40, 60, 90) },
+    { id: 'content', name: 'Content', kind: 'content', on: true, paid: false, spend: r(8000, 10000, 12000), leads: r(140, 180, 230), leadToOpp: r(0.05, 0.07, 0.09), oppToWin: r(0.2, 0.25, 0.3), dealSize: r(12000, 15000, 19000), daysToClose: r(40, 60, 90), growth: 0.04 },
   ],
 };
 
@@ -71,7 +71,9 @@ export const CASES = [
   { id: 'one-cold', plan: one, levers: [], hand: 550000, why: '5 wins x $10,000 a month; a 30-day cycle lands one month later, so 11 of 12 months count' },
   { id: 'one-warm', plan: { ...one, alreadyRunning: true }, levers: [], hand: 600000, why: 'already running, so deals from December land in January: 12 months count' },
   { id: 'one-warm-longer', plan: { ...one, alreadyRunning: true }, levers: [LONG], hand: 550000, why: 'cycle grows to two months; December deals slip to February, so January is empty' },
-  { id: 'one-cut', plan: one, levers: [B], hand: 440000, why: 'paid channel, so leads fall 20% with spend: 550,000 x 0.8' },
+  { id: 'one-cut', plan: one, levers: [B], hand: 550000 * 0.8 ** 0.7, why: 'paid channel, so leads follow spend with diminishing returns: 550,000 x 0.8^0.7' },
+  { id: 'one-sooner', plan: { ...one, alreadyRunning: true }, levers: [{ cycleDays: -30 }], hand: 650000, why: 'deals now close in the month they start, and the deals in progress from December still close, in January: 13 months of deals' },
+  { id: 'one-growing', plan: { ...one, channels: [{ ...one.channels[0], growth: 0.02 }] }, levers: [], hand: Array.from({ length: 11 }, (_, m) => 50000 * 1.02 ** m).reduce((a, b) => a + b, 0), why: 'leads grow 2% a month; the first 11 months of deals land' },
   { id: 'one-dry', plan: { ...one, alreadyRunning: true }, levers: [DRY], hand: 450000, why: 'no leads in January to March; deals already in progress still land in January' },
   { id: 'one-price', plan: one, levers: [PRICE], hand: 550000 * 1.1 * 0.95, why: 'deals worth 10% more, 5% fewer won' },
   { id: 'one-price-loss', plan: { ...one, priceLoss: { low: 1, likely: 1, high: 1 } }, levers: [PRICE_RISE], hand: 550000 * 1.1 * 0.9, why: 'price up 10% with a break-even loss: 10% fewer won' },
@@ -90,6 +92,8 @@ export const CASES = [
   { id: 'quarter', plan: quarter, levers: [], exact: true },
   { id: 'quarter-longer', plan: quarter, levers: [LONG], exact: true },
   { id: 'no-limit-slower', plan: noLimit, levers: [{ slower: [{ channel: 'partners', days: 29 }] }], exact: true },
+  { id: 'orrinvale-sooner', plan: ORRINVALE, levers: [{ cycleDays: -30 }], why: 'deals in progress that would now close before January close in January' },
+  { id: 'no-limit-growing', plan: { ...noLimit, channels: noLimit.channels.map((c) => ({ ...c, growth: 0.02 })) }, levers: [B], exact: true },
   { id: 'orrinvale-slower', plan: ORRINVALE, levers: [{ slower: [{ channel: 'events', days: 30 }] }] },
   { id: 'tight-team', plan: tight, levers: [] },
   { id: 'tight-team-reps', plan: tight, levers: [REPS] },

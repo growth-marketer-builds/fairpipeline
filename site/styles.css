@@ -792,11 +792,19 @@ input[aria-invalid='true'] {
   color: var(--worse);
 }
 .table-wrap {
+  --wrap-bg: var(--surface);
   position: relative;
   overflow-x: auto;
   margin: 12px 0;
   border: 1px solid var(--rule);
   border-radius: var(--radius-sm);
+  /* A shadow shows at an edge only while there is more table past it, so a cut-off table reads as one to scroll. */
+  background:
+    linear-gradient(to right, var(--wrap-bg) 30%, transparent) left center / 32px 100% no-repeat local,
+    linear-gradient(to left, var(--wrap-bg) 30%, transparent) right center / 32px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, rgb(30 30 60 / 22%), transparent) left center / 12px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, rgb(30 30 60 / 22%), transparent) right center / 12px 100% no-repeat scroll,
+    var(--wrap-bg);
 }
 table {
   border-collapse: collapse;
@@ -864,6 +872,13 @@ th.num {
   gap: 12px 20px;
   align-items: end;
   margin-bottom: 12px;
+}
+.ch-top .growth {
+  grid-column: 1 / -1;
+  max-width: 28rem;
+}
+.ch-top .growth input {
+  max-width: 8rem;
 }
 @media (max-width: 640px) {
   .channel-body {
@@ -1442,7 +1457,7 @@ th.num {
 }
 .compare {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
   gap: 12px;
 }
 @media (max-width: 760px) {
@@ -1567,7 +1582,7 @@ th.num {
     font-size: 11pt;
   }
   .compare {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
   }
   .sheet-cols {
     grid-template-columns: 1fr 1fr;
@@ -1715,4 +1730,7 @@ th.num {
   margin: 0;
   color: var(--ink-2);
   flex: 1 1 260px;
+}
+.sheet .table-wrap {
+  --wrap-bg: var(--paper);
 }

@@ -12,7 +12,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
 const iso = (d: Date) => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
 const us = (d: Date) => `${pad(d.getUTCMonth() + 1)}/${pad(d.getUTCDate())}/${d.getUTCFullYear()}`;
 
-export function orrinvaleDealsCsv(seed = 2026): string {
+export function orrinvaleDealsCsv(seed = 2007): string {
   const rng = mulberry32(seed);
   const pick = <T,>(xs: readonly T[]) => xs[Math.floor(rng() * xs.length)]!;
   const end = Date.UTC(ORRINVALE_HISTORY.year, 11, 31);

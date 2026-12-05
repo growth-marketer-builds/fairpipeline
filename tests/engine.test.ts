@@ -112,7 +112,8 @@ describe('the flow of one channel, worked by hand', () => {
   });
 
   it('a budget cut cuts leads on a paid channel but not on an unpaid one', () => {
-    expect(simulate(one(), { spendPct: -0.2 }, flat).mean).toBeCloseTo(440000, 6);
+    // Leads follow spend with diminishing returns: 20% less spend keeps 0.8^0.7, about 86% of the leads.
+    expect(simulate(one(), { spendPct: -0.2 }, flat).mean).toBeCloseTo(550000 * 0.8 ** 0.7, 6);
     const unpaid = one();
     unpaid.channels[0]!.paid = false;
     const r = simulate(unpaid, { spendPct: -0.2 }, flat);
