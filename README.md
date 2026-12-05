@@ -1,7 +1,11 @@
 # FairPipeline
 
+[![Tests](https://github.com/growth-marketer-builds/fairpipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/growth-marketer-builds/fairpipeline/actions/workflows/ci.yml) [![Licence: PolyForm Shield 1.0.0](https://img.shields.io/badge/licence-PolyForm%20Shield%201.0.0-1f3a8a)](LICENSE)
+
 See the odds of hitting your new bookings target, find the assumption that matters most, and take a
 one-page plan to the board.
+
+**Contents:** [Who it is for](#who-it-is-for) · [Try it](#try-it) · [The board room](#the-board-room) · [CSV import](#csv-import) · [How it works](#how-it-works) · [What I decided, and why](#what-i-decided-and-why) · [Tests](#tests) · [Accessibility and reading settings](#accessibility-and-reading-settings) · [Run it locally](#run-it-locally) · [Project files](#project-files) · [How it was built](#how-it-was-built) · [Privacy](#privacy) · [Disclaimer](#disclaimer) · [Roadmap](#roadmap) · [Licence](#licence)
 
 **In 30 seconds, with a made-up software company:**
 
