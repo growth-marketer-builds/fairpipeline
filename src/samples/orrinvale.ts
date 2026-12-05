@@ -12,7 +12,9 @@ export const ORRINVALE_PLAN: Plan = {
   months: 12,
   target: 7200000,
   alreadyRunning: true,
-  team: { reps: 9, oppsPerRep: 11, rampMonths: 3 },
+  market: 0.5,
+  priceLoss: r(0.5, 1, 1.5),
+  team: { reps: 11, oppsPerRep: 11, rampMonths: 3 },
   channels: [
     { id: 'paid', name: 'Paid search', kind: 'paid-search', on: true, paid: true, spend: r(38000, 45000, 55000), leads: r(260, 320, 380), leadToOpp: r(0.1, 0.13, 0.16), oppToWin: r(0.18, 0.22, 0.27), dealSize: r(14000, 18000, 23000), daysToClose: r(45, 70, 100) },
     { id: 'events', name: 'Events', kind: 'events', on: true, paid: true, spend: r(20000, 30000, 45000), leads: r(60, 90, 130), leadToOpp: r(0.2, 0.25, 0.32), oppToWin: r(0.22, 0.28, 0.34), dealSize: r(25000, 32000, 42000), daysToClose: r(60, 95, 140) },

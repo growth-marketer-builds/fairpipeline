@@ -120,9 +120,10 @@ describe('the flow of one channel, worked by hand', () => {
     expect(r.spend).toBeCloseTo(96000, 6);
   });
 
-  it('price up 10% with 5% fewer wins: 550,000 x 1.1 x 0.95', () => {
+  it('price up 10% with your price loss: break-even loses 10% of wins, half that loses 5%', () => {
     const p = PRESETS.find((s) => s.id === 'price-up')!;
-    expect(simulate(one(), p.levers, flat).mean).toBeCloseTo(574750, 6);
+    expect(simulate({ ...one(), priceLoss: { low: 1, likely: 1, high: 1 } }, p.levers, flat).mean).toBeCloseTo(550000 * 1.1 * 0.9, 6);
+    expect(simulate({ ...one(), priceLoss: { low: 0.5, likely: 0.5, high: 0.5 } }, p.levers, flat).mean).toBeCloseTo(550000 * 1.1 * 0.95, 6);
   });
 
   it('deal size down 15%: $467,500', () => {
@@ -204,8 +205,29 @@ describe('what-ifs', () => {
     expect(d['best-dries-up']).toBeLessThan(0);
     expect(d['longer-cycle']).toBeLessThan(0);
     expect(d['smaller-deals']).toBeLessThan(0);
-    expect(d['two-reps']).toBeGreaterThan(0);
-    expect(d['price-up']).toBeGreaterThan(0);
+    // The example team can work what it gets, so more reps add little; a team over capacity gains.
+    expect(d['two-reps']).toBeGreaterThanOrEqual(0);
+    const small = { ...ORRINVALE_PLAN, team: { ...ORRINVALE_PLAN.team, reps: 9 } };
+    expect(simulate(small, { extraReps: 2 }, { trials: 3000 }).pHit).toBeGreaterThan(simulate(small, {}, { trials: 3000 }).pHit);
+    // A price rise breaks even on average by default, so it barely moves the odds; a lower loss helps.
+    expect(Math.abs(d['price-up']!)).toBeLessThan(5);
+    const cheap = { ...ORRINVALE_PLAN, priceLoss: { low: 0.3, likely: 0.5, high: 0.7 } };
+    const b2 = simulate(cheap, {}, { trials: 3000 });
+    expect(simulate(cheap, { priceRise: 0.1 }, { trials: 3000 }).pHit).toBeGreaterThan(b2.pHit);
+  });
+
+  it('a market that moves every channel together widens the spread', () => {
+    const on = (m: number) => simulate({ ...ORRINVALE_PLAN, market: m }, {}, { trials: 4000 });
+    const apart = on(0);
+    const together = on(0.8);
+    expect(together.p90 - together.p10).toBeGreaterThan(1.3 * (apart.p90 - apart.p10));
+    expect(Math.abs(together.mean - apart.mean) / apart.mean).toBeLessThan(0.03);
+  });
+
+  it('reps who leave cut capacity from the first month', () => {
+    const tight = { ...ORRINVALE_PLAN, team: { reps: 5, oppsPerRep: 12, rampMonths: 3 } };
+    const base2 = simulate(tight, {}, { trials: 2000 });
+    expect(simulate(tight, { extraReps: -2 }, { trials: 2000 }).pHit).toBeLessThan(base2.pHit);
   });
 
   it('the best channel is the one with the most revenue on average', () => {
@@ -261,7 +283,7 @@ describe('what moves the odds most', () => {
 describe('plans', () => {
   it('a blank plan can run, and problems are named in plain words', () => {
     expect(planProblems(blankPlan())).toEqual([]);
-    expect(planProblems({ ...blankPlan(), target: 0 })).toContain('Add a revenue target above zero.');
+    expect(planProblems({ ...blankPlan(), target: 0 })).toContain('Add a new bookings target above zero.');
     const off = blankPlan();
     for (const c of off.channels) c.on = false;
     expect(planProblems(off)).toContain('Switch on at least one channel.');
@@ -294,7 +316,10 @@ describe('formatting', () => {
     expect(money(4213400)).toBe('$4.21M');
     expect(money(12500000)).toBe('$12.5M');
     expect(money(850000, 'GBP')).toBe('£850K');
-    expect(money(9400, 'EUR')).toBe('€9,400');
+    expect(money(9400, 'EUR')).toBe('€9.4K');
+    expect(money(8000)).toBe('$8K');
+    expect(money(950)).toBe('$950');
+    expect(money(999_999)).toBe('$1M');
     expect(money(4000000)).toBe('$4M');
     expect(pct(0.642)).toBe('64%');
     expect(rate(0.065)).toBe('6.5%');

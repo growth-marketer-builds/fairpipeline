@@ -43,7 +43,7 @@ export function facts(ctx: BoardContext): Fact[] {
   add(base.spend / plan.months, 'money', 'spend per month');
   add(base.wins, 'count', 'won deals in the period');
   add(base.overCapacity * 100, 'pct', 'months with more opportunities than the team can work');
-  if (base.spend > 0) add(base.mean / base.spend, 'count', 'revenue per unit of spend');
+  if (base.spend > 0) add(base.mean / base.spend, 'count', 'new bookings per unit of spend');
   let opps = 0;
   for (const c of plan.channels.filter((x) => x.on)) {
     for (const input of ['leads', 'leadToOpp', 'oppToWin', 'dealSize', 'daysToClose'] as Lever[]) {
@@ -56,16 +56,16 @@ export function facts(ctx: BoardContext): Fact[] {
     add(c.leads.likely * c.leadToOpp.likely, 'count', `likely opportunities a month from ${c.name}`);
     const r = base.channels.find((x) => x.id === c.id);
     if (r) {
-      add(r.mean, 'money', `revenue from ${c.name}`);
-      add(base.mean > 0 ? (r.mean / base.mean) * 100 : 0, 'pct', `share of revenue from ${c.name}`);
+      add(r.mean, 'money', `new bookings from ${c.name}`);
+      add(base.mean > 0 ? (r.mean / base.mean) * 100 : 0, 'pct', `share of new bookings from ${c.name}`);
       add(r.wins, 'count', `won deals from ${c.name}`);
       add(r.spend, 'money', `spend on ${c.name} in the period`);
     }
   }
   add(opps, 'count', 'opportunities a month in total');
   for (const m of base.monthly) {
-    add(m.mean, 'money', `average revenue landing in ${m.month}`);
-    add(m.p50, 'money', `P50 revenue landing in ${m.month}`);
+    add(m.mean, 'money', `average bookings landing in ${m.month}`);
+    add(m.p50, 'money', `P50 bookings landing in ${m.month}`);
   }
   for (const s of ctx.scenarios) {
     add(s.result.pHit * 100, 'pct', `chance after "${s.scenario.label}"`);
@@ -115,7 +115,7 @@ export function factSheet(ctx: BoardContext, money: (v: number) => string): stri
   const { plan, base } = ctx;
   const pctS = (v: number) => `${Math.round(v * 100)}%`;
   const lines: string[] = [];
-  lines.push(`Plan: ${plan.name}. Target ${money(plan.target)} of new revenue in ${plan.months} months from ${plan.startMonth}. Channels already running before the period: ${plan.alreadyRunning ? 'yes' : 'no'}.`);
+  lines.push(`Plan: ${plan.name}. Target ${money(plan.target)} of new bookings (first-year value of new deals) in ${plan.months} months from ${plan.startMonth}. Channels already running before the period: ${plan.alreadyRunning ? 'yes' : 'no'}.`);
   lines.push(`Team: ${plan.team.reps} reps, each can work ${plan.team.oppsPerRep} new opportunities a month; new reps take ${plan.team.rampMonths} months to ramp.`);
   lines.push(`Result: ${pctS(base.pHit)} chance of hitting the target. P10 ${money(base.p10)}, P50 ${money(base.p50)}, P90 ${money(base.p90)}, average ${money(base.mean)}. Spend ${money(base.spend)}. Months over team capacity: ${pctS(base.overCapacity)}.`);
   lines.push('Channels (id: values as low / likely / high per month):');
@@ -127,7 +127,7 @@ export function factSheet(ctx: BoardContext, money: (v: number) => string): stri
     };
     const tri = (input: Lever) => `${f(input, 'low')} / ${f(input, 'likely')} / ${f(input, 'high')}`;
     lines.push(
-      `- ${c.id} "${c.name}": leads ${tri('leads')}; lead to opportunity ${tri('leadToOpp')}; win rate ${tri('oppToWin')}; deal size ${tri('dealSize')}; days to close ${tri('daysToClose')}; spend ${money(c.spend.likely)} a month; revenue in period ${money(r?.mean ?? 0)} (${pctS(base.mean > 0 ? (r?.mean ?? 0) / base.mean : 0)} of total).`,
+      `- ${c.id} "${c.name}": leads ${tri('leads')}; lead to opportunity ${tri('leadToOpp')}; win rate ${tri('oppToWin')}; deal size ${tri('dealSize')}; days to close ${tri('daysToClose')}; spend ${money(c.spend.likely)} a month; new bookings in period ${money(r?.mean ?? 0)} (${pctS(base.mean > 0 ? (r?.mean ?? 0) / base.mean : 0)} of total).`,
     );
   }
   lines.push('What-ifs (id: chance after, change):');
@@ -143,6 +143,6 @@ export function factSheet(ctx: BoardContext, money: (v: number) => string): stri
       );
     }
   } else lines.push('No CRM history was added.');
-  lines.push(`The best channel (most revenue) is ${bestChannel(plan) ?? 'none'}. Preset what-if ids: ${PRESETS.map((p) => p.id).join(', ')}.`);
+  lines.push(`The best channel (most new bookings) is ${bestChannel(plan) ?? 'none'}. Preset what-if ids: ${PRESETS.map((p) => p.id).join(', ')}.`);
   return lines.join('\n');
 }

@@ -80,7 +80,7 @@ const RULES = [
 export function boardPrompt(ctx: BoardContext): { system: string; user: string } {
   const m = (v: number) => money(v, ctx.plan.currency);
   const system = [
-    'You play a board reviewing a revenue plan. The visitor wants hard, fair challenges before the real meeting.',
+    'You play a board reviewing a new business plan. The visitor wants hard, fair challenges before the real meeting.',
     'Personas: cfo (cash, risk, history), ceo (commitment, reliance on one channel), sales (Head of Sales: team capacity and cycle length), investor (sceptical investor: the bad year, one shock), buyer (a customer: price and how long signing really takes).',
     'You are sceptical, never flattering. If the plan is sound on a point, do not invent a problem; pick another point.',
     ...RULES,
@@ -99,7 +99,7 @@ export function boardPrompt(ctx: BoardContext): { system: string; user: string }
 export function replyPrompt(ctx: BoardContext, persona: PersonaId, challenge: string, answer: string): { system: string; user: string } {
   const m = (v: number) => money(v, ctx.plan.currency);
   const system = [
-    `You are the ${persona} on a board reviewing a revenue plan. The visitor has answered your challenge. Reply in one or two short sentences: accept a good answer plainly, or press on the weak part.`,
+    `You are the ${persona} on a board reviewing a new business plan. The visitor has answered your challenge. Reply in one or two short sentences: accept a good answer plainly, or press on the weak part.`,
     ...RULES,
   ].join('\n');
   const user = `The fact sheet:\n${factSheet(ctx, m)}\n\nYour challenge: ${challenge}\n\nThe visitor's answer: <<<${answer.slice(0, 1500)}>>>\n\nReturn one item, persona "${persona}".`;

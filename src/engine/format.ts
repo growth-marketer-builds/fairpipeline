@@ -5,13 +5,14 @@ const SYMBOL: Record<Plan['currency'], string> = { USD: '$', GBP: 'Â£', EUR: 'â‚
 
 export const currencySymbol = (c: Plan['currency']) => SYMBOL[c];
 
-/** Short money: $4.2M, $850K, $12,400. */
+/** Short money, one style throughout: $4.2M, $850K, $8.5K, $950. */
 export function money(v: number, currency: Plan['currency'] = 'USD'): string {
   const s = SYMBOL[currency];
   const a = Math.abs(v);
   const sign = v < 0 ? '-' : '';
-  if (a >= 1e6) return `${sign}${s}${trim((a / 1e6).toFixed(a >= 1e7 ? 1 : 2))}M`;
-  if (a >= 1e4) return `${sign}${s}${Math.round(a / 1e3)}K`;
+  if (a >= 999_500) return `${sign}${s}${trim((a / 1e6).toFixed(a >= 1e7 ? 1 : 2))}M`;
+  if (a >= 9_950) return `${sign}${s}${Math.round(a / 1e3)}K`;
+  if (a >= 1e3) return `${sign}${s}${trim((a / 1e3).toFixed(1))}K`;
   return `${sign}${s}${Math.round(a).toLocaleString('en-US')}`;
 }
 

@@ -55,6 +55,17 @@ export interface Plan {
    * progress close in the first months. False plans from a standing start.
    */
   alreadyRunning: boolean;
+  /**
+   * How much one market mood moves every channel together, from 0 (channels move on their own) to 0.9.
+   * In a bad run, win rates, lead to opportunity and deal sizes are low and cycles long in every channel
+   * at once. Missing means 0.5.
+   */
+  market?: number;
+  /**
+   * For a price rise: the share of the rise that comes back as fewer wins. 1 is break-even (10% dearer,
+   * about 9% fewer wins); 0.5 loses half that. Drawn per run from low, likely and high. Missing means 0.5 / 1 / 1.5.
+   */
+  priceLoss?: Range;
   team: Team;
   channels: Channel[];
 }
@@ -73,8 +84,10 @@ export interface Levers {
   cycleDays?: number;
   /** Extra days on one channel's sales cycle, including its deals already in progress. */
   slower?: { channel: string; days: number }[];
-  /** Sales reps added at the start of the period. They work a full load after the ramp. */
+  /** Sales reps added at the start of the period, who work a full load after the ramp. Negative reps leave at the start. */
   extraReps?: number;
+  /** A price rise, as a share: 0.1 is 10% dearer. Wins fall by the plan's price loss. */
+  priceRise?: number;
   /** A channel that brings no leads for a while. 'best' means the channel that brings the most revenue. */
   pause?: { channel: string; fromMonth: number; months: number }[];
 }

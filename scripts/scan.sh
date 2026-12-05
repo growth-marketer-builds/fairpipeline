@@ -21,8 +21,11 @@ check "API keys or tokens" '(sk-ant-[A-Za-z0-9_-]{10,}|sk-[A-Za-z0-9]{32,}|ghp_[
 check "UK phone numbers" '(\+44 ?7[0-9]{3}|\b07[0-9]{3}) ?[0-9]{3} ?[0-9]{3}\b'
 check "US phone numbers" '\+1[ -]?\(?[2-9][0-9]{2}\)?[ -]?[0-9]{3}[ -]?[0-9]{4}\b'
 
-authors=$(git log --format='%an <%ae>%n%cn <%ce>' 2>/dev/null | sort -u | grep -v -E '^(growth-marketer-builds <363728141\+growth-marketer-builds@users\.noreply\.github\.com>|GitHub <noreply@github\.com>)$' || true)
-if [ -n "$authors" ]; then echo "FAIL: commit identities other than growth-marketer-builds"; echo "$authors"; fail=1; fi
+# The owner's own pushes must carry only the owner's identity. Pull requests from others skip this (SCAN_AUTHORS=0).
+if [ "${SCAN_AUTHORS:-1}" = "1" ]; then
+  authors=$(git log --format='%an <%ae>%n%cn <%ce>' 2>/dev/null | sort -u | grep -v -E '^(growth-marketer-builds <363728141\+growth-marketer-builds@users\.noreply\.github\.com>|GitHub <noreply@github\.com>)$' || true)
+  if [ -n "$authors" ]; then echo "FAIL: commit identities other than growth-marketer-builds"; echo "$authors"; fail=1; fi
+fi
 
 if [ -f .private-terms ]; then
   while IFS= read -r term; do

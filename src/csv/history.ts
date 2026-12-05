@@ -165,10 +165,37 @@ export interface ChannelHistory {
   days: Range | null;
   oppsPerMonth: Range | null;
   months: number;
+  /** Deals created too recently to have closed yet, left out of the win rate and cycle length. */
+  recent: number;
 }
 
 const DAY = 86400000;
 const monthKey = (d: Date) => d.getUTCFullYear() * 12 + d.getUTCMonth();
+
+/**
+ * A band for the year's average, from single values: the mean, plus and minus 1.28 standard errors (an
+ * 80% band). The simulation draws one value for the whole year, so it needs the uncertainty of the
+ * average, not the spread of single deals. With one value the band is that value.
+ */
+export function meanBand(values: number[]): Range | null {
+  const n = values.length;
+  if (!n) return null;
+  const mean = values.reduce((a, b) => a + b, 0) / n;
+  if (n === 1) return { low: mean, likely: mean, high: mean };
+  const sd = Math.sqrt(values.reduce((a, b) => a + (b - mean) ** 2, 0) / (n - 1));
+  const half = 1.2816 * (sd / Math.sqrt(n));
+  return { low: Math.max(0, mean - half), likely: mean, high: mean + half };
+}
+
+/** An 80% Wilson band for a win rate: sensible with few deals, and never 0 to 0 or 100 to 100. */
+export function wilson(won: number, n: number): Range {
+  const z = 1.2816;
+  const p = won / n;
+  const d = 1 + (z * z) / n;
+  const centre = (p + (z * z) / (2 * n)) / d;
+  const half = (z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n))) / d;
+  return { low: Math.max(0, centre - half), likely: p, high: Math.min(1, centre + half) };
+}
 
 /** A range from a list: 20th, 50th and 80th percentile with five or more values; lowest, middle and highest with fewer. */
 export function rangeOf(values: number[]): Range | null {
@@ -186,30 +213,42 @@ export function summarise(deals: Deal[]): ChannelHistory[] {
   const first = Math.min(...allMonths);
   const last = Math.max(...allMonths);
   const span = allMonths.length ? last - first + 1 : 0;
+  // Recent deals have had less time to close, so the quick wins show and the slow ones do not. The win
+  // rate and cycle length only use deals created long enough before the file ends for most deals to close:
+  // the 80th percentile of all won cycles in the file, or 90 days when there are too few.
+  const fileEnd = Math.max(...deals.flatMap((d) => [d.created, d.closed].filter((x): x is Date => !!x).map((x) => x.getTime())));
+  const allCycles = deals.filter((d) => d.outcome === 'won' && d.closed && d.created && d.closed >= d.created).map((d) => (d.closed!.getTime() - d.created!.getTime()) / DAY);
+  const settle = allCycles.length >= 5 ? quantile([...allCycles].sort((a, b) => a - b), 0.8) : 90;
+  const oldEnough = (d: Deal) => !!d.created && fileEnd - d.created.getTime() >= settle * DAY;
   return [...bySource.entries()]
     .map(([source, list]): ChannelHistory => {
-      const won = list.filter((d) => d.outcome === 'won');
-      const lost = list.filter((d) => d.outcome === 'lost');
+      const cohort = list.filter(oldEnough);
+      const won = cohort.filter((d) => d.outcome === 'won');
+      const lost = cohort.filter((d) => d.outcome === 'lost');
       const closedN = won.length + lost.length;
       const p = closedN >= 3 ? won.length / closedN : null;
-      // Roughly an 80% band around the win rate, wider when there are few closed deals.
-      const se = p === null ? 0 : 1.2816 * Math.sqrt((p * (1 - p)) / closedN);
       const counts = new Array<number>(span).fill(0);
       for (const d of list) if (d.created) counts[monthKey(d.created) - first]!++;
       const days = won.filter((d) => d.closed && d.created && d.closed >= d.created).map((d) => (d.closed!.getTime() - d.created!.getTime()) / DAY);
+      const allWon = list.filter((d) => d.outcome === 'won');
       return {
         source,
         kind: channelKindFor(source),
         deals: list.length,
         won: won.length,
         lost: lost.length,
-        open: list.length - closedN,
+        open: cohort.length - closedN,
         winRate: p,
-        win: p === null ? null : { low: Math.max(0, p - se), likely: p, high: Math.min(1, p + se) },
-        deal: rangeOf(won.flatMap((d) => (d.amount !== null && d.amount > 0 ? [d.amount] : []))),
+        win: p === null ? null : wilson(won.length, closedN),
+        // Deal size uses every won deal: its value does not depend on how long the deal took.
+        deal: meanBand(allWon.flatMap((d) => (d.amount !== null && d.amount > 0 ? [d.amount] : []))),
+        // Days to close keeps the spread of single deals: the simulation gives a channel one cycle per run,
+        // so the spread stands in for deals landing in different months.
         days: rangeOf(days),
-        oppsPerMonth: span >= 2 ? rangeOf(counts) : null,
+        // Months with no deals count as zero, but the last month may be cut short, so it is left out.
+        oppsPerMonth: span >= 3 ? meanBand(counts.slice(0, -1)) : span >= 2 ? meanBand(counts) : null,
         months: span,
+        recent: list.length - cohort.length,
       };
     })
     .sort((a, b) => b.deals - a.deals);
@@ -279,7 +318,6 @@ function merge(hs: ChannelHistory[]): ChannelHistory {
   const lost = hs.reduce((a, h) => a + h.lost, 0);
   const n = won + lost;
   const p = n >= 3 ? won / n : null;
-  const se = p === null ? 0 : 1.2816 * Math.sqrt((p * (1 - p)) / n);
   const sumRange = (key: 'oppsPerMonth') => {
     const rs = hs.map((h) => h[key]).filter((r): r is Range => !!r);
     return rs.length ? { low: rs.reduce((a, r) => a + r.low, 0), likely: rs.reduce((a, r) => a + r.likely, 0), high: rs.reduce((a, r) => a + r.high, 0) } : null;
@@ -299,11 +337,12 @@ function merge(hs: ChannelHistory[]): ChannelHistory {
     lost,
     open: hs.reduce((a, h) => a + h.open, 0),
     winRate: p,
-    win: p === null ? null : { low: Math.max(0, p - se), likely: p, high: Math.min(1, p + se) },
+    win: p === null ? null : wilson(won, n),
     deal: weighted('deal'),
     days: weighted('days'),
     oppsPerMonth: sumRange('oppsPerMonth'),
     months: Math.max(...hs.map((h) => h.months)),
+    recent: hs.reduce((a, h) => a + h.recent, 0),
   };
 }
 

@@ -17,8 +17,62 @@
 //   a slower channel      = its extra days add to the cycle of its deals, in progress or new
 //   "best" channel        = highest leads x lead-to-opp x win rate x deal size, using the averages of the ranges
 //   P10, P50, P90         = sorted results read between neighbours at (n - 1) x q
+//   the market            = one shared normal draw per run, mixed into each channel's win rate, lead to opp
+//                           and deal size (and the mirror of it into days) with weight r and sqrt(1 - r^2);
+//                           here the normal draws come from Box-Muller, the normal curve from an erf series,
+//                           and the triangular value from bisection on its cumulative curve
+//   a price rise          = deals worth (1 + rise) more; wins x max(0, 1 - loss x rise), loss drawn per run
+//   reps who leave        = negative extra reps cut capacity from the first month
 
 const MONTH = 30.4375;
+
+/** Two standard normal draws by Box-Muller. */
+function normalPair(rand) {
+  let u = rand();
+  while (u <= 0) u = rand();
+  const v = rand();
+  const r = Math.sqrt(-2 * Math.log(u));
+  return [r * Math.cos(2 * Math.PI * v), r * Math.sin(2 * Math.PI * v)];
+}
+
+/** The normal curve from the Taylor series of erf, with the tail fraction past 5. */
+function phi(z) {
+  if (z < -8) return 0;
+  if (z > 8) return 1;
+  const x = Math.abs(z) / Math.SQRT2;
+  let erf;
+  if (x < 3) {
+    let term = x;
+    let sum = x;
+    for (let n = 1; n < 200; n++) {
+      term *= (-x * x) / n;
+      const add = term / (2 * n + 1);
+      sum += add;
+      if (Math.abs(add) < 1e-16) break;
+    }
+    erf = (2 / Math.sqrt(Math.PI)) * sum;
+  } else {
+    // Continued fraction for erfc.
+    let f = 0;
+    for (let n = 60; n >= 1; n--) f = (n / 2) / (x + f);
+    erf = 1 - Math.exp(-x * x) / Math.sqrt(Math.PI) / (x + f);
+  }
+  return z >= 0 ? 0.5 * (1 + erf) : 0.5 * (1 - erf);
+}
+
+/** The triangular value at share p, by bisection on its cumulative curve. */
+function triAt(r, p) {
+  if (r.high <= r.low) return r.likely;
+  const F = (x) => triProb(r, -Infinity, x);
+  let lo = r.low;
+  let hi = r.high;
+  for (let i = 0; i < 60; i++) {
+    const mid = (lo + hi) / 2;
+    if (F(mid) < p) lo = mid;
+    else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
 const lag = (days) => Math.max(0, Math.floor(0.5 + days / MONTH));
 const triMean = (r) => (r.high <= r.low ? r.likely : (r.low + r.likely + r.high) / 3);
 
@@ -78,7 +132,7 @@ function quantileSorted(s, q) {
 }
 
 function combine(list) {
-  const out = { spendPct: 0, leadsPct: 0, dealSizePct: 0, winRatePct: 0, cycleDays: 0, extraReps: 0, pause: [], slower: [] };
+  const out = { spendPct: 0, leadsPct: 0, dealSizePct: 0, winRatePct: 0, cycleDays: 0, extraReps: 0, priceRise: 0, pause: [], slower: [] };
   for (const l of list) {
     out.spendPct = (1 + out.spendPct) * (1 + (l.spendPct || 0)) - 1;
     out.leadsPct = (1 + out.leadsPct) * (1 + (l.leadsPct || 0)) - 1;
@@ -86,6 +140,7 @@ function combine(list) {
     out.winRatePct = (1 + out.winRatePct) * (1 + (l.winRatePct || 0)) - 1;
     out.cycleDays += l.cycleDays || 0;
     out.extraReps += l.extraReps || 0;
+    out.priceRise = (1 + out.priceRise) * (1 + (l.priceRise || 0)) - 1;
     out.pause.push(...(l.pause || []));
     out.slower.push(...(l.slower || []));
   }
@@ -117,6 +172,7 @@ function oneRun(plan, levers, values, paused, count) {
   const on = plan.channels.filter((c) => c.on !== false);
   const K = plan.alreadyRunning ? Math.max(0, ...on.map((c) => lag(Math.max(c.daysToClose.high, c.daysToClose.likely)))) : 0;
   const reps = plan.team.reps;
+  const priceWin = values.priceWin ?? 1;
   for (let m = -K; m < N; m++) {
     let worked = 1;
     if (m >= 0 && plan.team.oppsPerRep > 0) {
@@ -126,7 +182,8 @@ function oneRun(plan, levers, values, paused, count) {
         const v = values.get(c.id);
         opps += v.leads * (c.paid ? 1 + levers.spendPct : 1) * (1 + levers.leadsPct) * v.leadToOpp;
       }
-      const cap = (reps + (m >= plan.team.rampMonths ? levers.extraReps : 0)) * plan.team.oppsPerRep;
+      const extra = levers.extraReps < 0 || m >= plan.team.rampMonths ? levers.extraReps : 0;
+      const cap = Math.max(0, reps + extra) * plan.team.oppsPerRep;
       if (opps > cap) worked = cap / opps;
     }
     for (const c of on) {
@@ -142,8 +199,8 @@ function oneRun(plan, levers, values, paused, count) {
       } else {
         if (paused.get(c.id).has(m)) continue;
         const leads = v.leads * (c.paid ? 1 + levers.spendPct : 1) * (1 + levers.leadsPct);
-        mean = leads * v.leadToOpp * worked * Math.min(1, Math.max(0, v.oppToWin * (1 + levers.winRatePct)));
-        size = v.deal * (1 + levers.dealSizePct);
+        mean = leads * v.leadToOpp * worked * Math.min(1, Math.max(0, v.oppToWin * (1 + levers.winRatePct) * priceWin));
+        size = v.deal * (1 + levers.dealSizePct) * (1 + levers.priceRise);
       }
       const land = m + nowLag;
       if (land < 0 || land >= N) continue;
@@ -161,19 +218,29 @@ export function independentSimulate(plan, leverList = [], { trials = 20000, seed
   const totals = [];
   let hits = 0;
   const on = plan.channels.filter((c) => c.on !== false);
+  const rho = Math.min(0.9, Math.max(0, plan.market ?? 0.5));
+  const loss = plan.priceLoss ?? { low: 0.5, likely: 1, high: 1.5 };
   for (let t = 0; t < trials; t++) {
+    const mood = rho > 0 ? normalPair(rand)[0] : 0;
+    // With a market, an input is read at phi(sign x r x mood + sqrt(1 - r^2) x its own normal draw).
+    const moved = (r, sign) => {
+      if (rho === 0) return triRejection(rand, r);
+      const [own] = normalPair(rand);
+      return triAt(r, phi(sign * rho * mood + Math.sqrt(1 - rho * rho) * own));
+    };
     const values = new Map(
       on.map((c) => [
         c.id,
         {
           leads: triRejection(rand, c.leads),
-          leadToOpp: Math.min(1, triRejection(rand, c.leadToOpp)),
-          oppToWin: Math.min(1, triRejection(rand, c.oppToWin)),
-          deal: triRejection(rand, c.dealSize),
-          days: triRejection(rand, c.daysToClose),
+          leadToOpp: Math.min(1, moved(c.leadToOpp, 1)),
+          oppToWin: Math.min(1, moved(c.oppToWin, 1)),
+          deal: moved(c.dealSize, 1),
+          days: moved(c.daysToClose, -1),
         },
       ]),
     );
+    values.priceWin = levers.priceRise ? Math.max(0, 1 - triRejection(rand, loss) * levers.priceRise) : 1;
     const months = oneRun(plan, levers, values, paused, noise ? (m) => poissonKnuth(rand, m) : (m) => m);
     const total = months.reduce((a, b) => a + b, 0);
     totals.push(total);
@@ -209,6 +276,7 @@ function triProb(r, x0, x1) {
  */
 export function exactMean(plan, leverList = []) {
   if (plan.team.oppsPerRep > 0) throw new Error('exactMean only works with no team limit.');
+  if ((plan.market ?? 0.5) > 0) throw new Error('exactMean needs inputs that move on their own (market 0).');
   const levers = combine(leverList);
   const paused = pausedMonths(plan, levers);
   const N = plan.months;
@@ -221,10 +289,12 @@ export function exactMean(plan, leverList = []) {
       // Average of min(1, win x change): exact when the change keeps every value at or below 1.
       const f = 1 + levers.winRatePct;
       if (c.oppToWin.high * f > 1) throw new Error('exactMean needs win rates that stay below 100%.');
-      return triMean(c.oppToWin) * f;
+      const loss = plan.priceLoss ?? { low: 0.5, likely: 1, high: 1.5 };
+      if (levers.priceRise && loss.high * levers.priceRise > 1) throw new Error('exactMean needs a price loss that leaves some wins.');
+      return triMean(c.oppToWin) * f * (1 - triMean(loss) * levers.priceRise);
     })();
     const flowAfter =
-      triMean(c.leads) * (c.paid ? 1 + levers.spendPct : 1) * (1 + levers.leadsPct) * triMean(c.leadToOpp) * winMean * triMean(c.dealSize) * (1 + levers.dealSizePct);
+      triMean(c.leads) * (c.paid ? 1 + levers.spendPct : 1) * (1 + levers.leadsPct) * triMean(c.leadToOpp) * winMean * triMean(c.dealSize) * (1 + levers.dealSizePct) * (1 + levers.priceRise);
     // Each possible base lag L has a chance; deals then land at m + lag(days + extra).
     const maxLag = lag(c.daysToClose.high) + 1;
     for (let L = 0; L <= maxLag; L++) {

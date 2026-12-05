@@ -83,7 +83,7 @@ function driverObjection(ctx: BoardContext, s: Swing, persona: PersonaId, lead: 
     text: `${lead} ${s.label} moves your chance more than almost anything: ${p(s.pWorse)} at ${say.value(input, s.worseValue)}, ${p(s.pBetter)} at ${say.value(input, s.betterValue)}. What makes you sure of ${say.value(input, c[input].likely)}?`,
     check: { type: 'driver', channel: s.channel, input },
     fix: { kind: 'range', channel: s.channel, input, to },
-    fixLabel: `Plan more cautiously: ${say.value(input, to.likely)}`,
+    fixLabel: `Plan more cautiously: ${say.value(input, to.likely)}, halfway to your ${input === 'daysToClose' ? 'high' : 'low'}`,
   };
 }
 
@@ -121,7 +121,7 @@ export function fixedChallenges(ctx: BoardContext): Objection[] {
   if (best && bestRev && dry) {
     out.push({
       persona: 'ceo',
-      text: `${best.name} brings ${p(bestRev.mean / Math.max(base.mean, 1))} of the revenue. If it dries up for a quarter, your chance goes from ${p(base.pHit)} to ${p(dry.result.pHit)}. What is the backup?`,
+      text: `${best.name} brings ${p(bestRev.mean / Math.max(base.mean, 1))} of the new bookings. If it dries up for a quarter, your chance goes from ${p(base.pHit)} to ${p(dry.result.pHit)}. What is the backup?`,
       check: { type: 'scenario', scenario: 'best-dries-up', value: Math.round(dry.result.pHit * 100) },
       fix: { kind: 'levers', levers: presetLevers('best-dries-up')! },
       fixLabel: 'Run it: best channel off for a quarter',
@@ -263,11 +263,16 @@ export function cfoRead(ctx: BoardContext): CfoRead {
   if (fixFirst) {
     const name = fixFirst.check.type !== 'none' && 'channel' in fixFirst.check ? (plan.channels.find((c) => 'channel' in fixFirst!.check && c.id === fixFirst!.check.channel)?.name ?? 'the team') : 'the team';
     const input = 'input' in fixFirst.check ? fixFirst.check.input : null;
+    const what = input && input !== 'reps' ? LEVER_LABEL[input as Lever].toLowerCase() : 'hiring';
+    const c = fixFirst.check;
+    const quoted = c.type === 'history' ? (c.input === 'oppToWin' ? `${Math.round(c.value)}%` : say.value(c.input, c.value)) : null;
     questions.push({
       q: 'What are you doing about it?',
       a: v({
         persona: 'cfo',
-        text: `We check ${input && input !== 'reps' ? LEVER_LABEL[input as Lever].toLowerCase() : 'hiring'} in ${name} first, because putting it right moves the chance more than any other fix we tried, and we report it monthly against the plan.`,
+        text: quoted
+          ? `We plan ${what} in ${name} on our own file, ${quoted}, because putting it right moves the chance more than any other fix we tried, and we report it monthly against the plan.`
+          : `We check ${what} in ${name} first, because putting it right moves the chance more than any other fix we tried, and we report it monthly against the plan.`,
         check: fixFirst.check,
         fix: fixFirst.fix,
         fixLabel: fixFirst.fixLabel,

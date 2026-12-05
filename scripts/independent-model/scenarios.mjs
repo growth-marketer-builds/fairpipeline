@@ -24,7 +24,9 @@ export const ORRINVALE = {
   months: 12,
   target: 7200000,
   alreadyRunning: true,
-  team: { reps: 9, oppsPerRep: 11, rampMonths: 3 },
+  market: 0.5,
+  priceLoss: r(0.5, 1, 1.5),
+  team: { reps: 11, oppsPerRep: 11, rampMonths: 3 },
   channels: [
     { id: 'paid', name: 'Paid search', kind: 'paid-search', on: true, paid: true, spend: r(38000, 45000, 55000), leads: r(260, 320, 380), leadToOpp: r(0.1, 0.13, 0.16), oppToWin: r(0.18, 0.22, 0.27), dealSize: r(14000, 18000, 23000), daysToClose: r(45, 70, 100) },
     { id: 'events', name: 'Events', kind: 'events', on: true, paid: true, spend: r(20000, 30000, 45000), leads: r(60, 90, 130), leadToOpp: r(0.2, 0.25, 0.32), oppToWin: r(0.22, 0.28, 0.34), dealSize: r(25000, 32000, 42000), daysToClose: r(60, 95, 140) },
@@ -34,7 +36,8 @@ export const ORRINVALE = {
   ],
 };
 
-const noLimit = { ...ORRINVALE, name: 'Orrinvale with no team limit', team: { reps: 9, oppsPerRep: 0, rampMonths: 3 } };
+// The exact average assumes inputs move on their own, so it is checked with the market setting at 0.
+const noLimit = { ...ORRINVALE, name: 'Orrinvale with no team limit', market: 0, team: { reps: 9, oppsPerRep: 0, rampMonths: 3 } };
 
 const quarter = {
   version: 1,
@@ -44,6 +47,7 @@ const quarter = {
   months: 3,
   target: 300000,
   alreadyRunning: false,
+  market: 0,
   team: { reps: 2, oppsPerRep: 0, rampMonths: 2 },
   channels: [
     { id: 'ev', name: 'Events', kind: 'events', on: true, paid: true, spend: r(10000, 15000, 20000), leads: r(20, 30, 45), leadToOpp: r(0.2, 0.3, 0.4), oppToWin: r(0.2, 0.3, 0.4), dealSize: r(40000, 60000, 90000), daysToClose: r(10, 25, 45) },
@@ -59,6 +63,8 @@ const REPS = { extraReps: 2 };
 const LONG = { cycleDays: 30 };
 const SMALL = { dealSizePct: -0.15 };
 const PRICE = { dealSizePct: 0.1, winRatePct: -0.05 };
+const PRICE_RISE = { priceRise: 0.1 };
+const LOSE = { extraReps: -2 };
 
 /** Each case: a plan, what-ifs to stack, and, where it can be worked out by hand, the exact answer. */
 export const CASES = [
@@ -68,6 +74,7 @@ export const CASES = [
   { id: 'one-cut', plan: one, levers: [B], hand: 440000, why: 'paid channel, so leads fall 20% with spend: 550,000 x 0.8' },
   { id: 'one-dry', plan: { ...one, alreadyRunning: true }, levers: [DRY], hand: 450000, why: 'no leads in January to March; deals already in progress still land in January' },
   { id: 'one-price', plan: one, levers: [PRICE], hand: 550000 * 1.1 * 0.95, why: 'deals worth 10% more, 5% fewer won' },
+  { id: 'one-price-loss', plan: { ...one, priceLoss: { low: 1, likely: 1, high: 1 } }, levers: [PRICE_RISE], hand: 550000 * 1.1 * 0.9, why: 'price up 10% with a break-even loss: 10% fewer won' },
   { id: 'one-slower', plan: { ...one, alreadyRunning: true }, levers: [{ slower: [{ channel: 'a', days: 30 }] }], hand: 550000, why: 'one channel 30 days slower acts like a longer cycle for that channel' },
   { id: 'orrinvale', plan: ORRINVALE, levers: [] },
   { id: 'orrinvale-cut', plan: ORRINVALE, levers: [B] },
@@ -86,4 +93,8 @@ export const CASES = [
   { id: 'orrinvale-slower', plan: ORRINVALE, levers: [{ slower: [{ channel: 'events', days: 30 }] }] },
   { id: 'tight-team', plan: tight, levers: [] },
   { id: 'tight-team-reps', plan: tight, levers: [REPS] },
+  { id: 'tight-team-lose-reps', plan: tight, levers: [LOSE], why: 'two reps leave at the start' },
+  { id: 'orrinvale-price-rise', plan: ORRINVALE, levers: [PRICE_RISE], why: 'the price loss is drawn per run' },
+  { id: 'orrinvale-no-market', plan: { ...ORRINVALE, market: 0 }, levers: [], why: 'channels move on their own' },
+  { id: 'orrinvale-strong-market', plan: { ...ORRINVALE, market: 0.8 }, levers: [], why: 'one market moves every channel together' },
 ];

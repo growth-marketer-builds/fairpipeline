@@ -34,6 +34,8 @@ export function blankPlan(): Plan {
     months: 12,
     target: 2000000,
     alreadyRunning: true,
+    market: 0.5,
+    priceLoss: { low: 0.5, likely: 1, high: 1.5 },
     team: { reps: 4, oppsPerRep: 15, rampMonths: 3 },
     channels: (['paid-search', 'events', 'partners', 'outbound', 'content'] as ChannelKind[]).map((k, i) => channelTemplate(k, `c${i + 1}`)),
   };
@@ -56,7 +58,7 @@ export function tidyRange(x: unknown, fallback: Range, min = 0, max = Infinity):
 /** Problems with a plan that would make the answer meaningless, in plain words. Empty when the plan can run. */
 export function planProblems(plan: Plan): string[] {
   const out: string[] = [];
-  if (!(plan.target > 0)) out.push('Add a revenue target above zero.');
+  if (!(plan.target > 0)) out.push('Add a new bookings target above zero.');
   if (!(plan.months >= 1 && plan.months <= 36)) out.push('The period needs to be between 1 and 36 months.');
   if (!/^\d{4}-\d{2}$/.test(plan.startMonth)) out.push('Pick the month the period starts.');
   if (!plan.channels.some((c) => c.on)) out.push('Switch on at least one channel.');
@@ -108,6 +110,8 @@ export function readPlan(json: unknown): Plan {
     months: Math.round(Math.min(36, Math.max(1, num(o.months, b.months)))),
     target: Math.max(0, num(o.target, b.target)),
     alreadyRunning: o.alreadyRunning !== false,
+    market: Math.min(0.9, Math.max(0, num(o.market, 0.5))),
+    priceLoss: tidyRange(o.priceLoss, { low: 0.5, likely: 1, high: 1.5 }, 0, 5),
     team: {
       reps: Math.round(Math.max(0, num(team.reps, b.team.reps))),
       oppsPerRep: Math.max(0, num(team.oppsPerRep, b.team.oppsPerRep)),

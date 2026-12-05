@@ -777,6 +777,11 @@ input[aria-invalid='true'] {
   background: var(--go-bg);
   color: var(--go);
 }
+.tag-built {
+  background: var(--surface-2);
+  color: var(--ink);
+  border: 1px solid var(--rule-strong);
+}
 .tag-opinion {
   background: var(--surface-2);
   color: var(--ink-2);
@@ -1591,4 +1596,123 @@ th.num {
     size: A4;
     margin: 14mm;
   }
+}
+
+/* Team over capacity, said up front */
+.odds-warn {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 10px 14px;
+  border-left: 4px solid var(--worse);
+  background: var(--worse-bg);
+  color: var(--ink);
+  border-radius: var(--radius-sm);
+}
+
+/* What each channel returns */
+.returns {
+  margin-top: 20px;
+}
+.returns h2 {
+  font-size: 1.125rem;
+  margin: 0 0 4px;
+}
+
+/* Price loss inputs */
+.loss {
+  border: 0;
+  padding: 0;
+  margin: 12px 0 0;
+}
+.loss legend {
+  font-weight: 600;
+  padding: 0;
+  margin-bottom: 6px;
+}
+.loss-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 120px));
+  gap: 12px;
+}
+
+/* Board page: commit, target and stretch first, then the ask */
+.headline {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 12px 0;
+}
+@media (max-width: 760px) {
+  .headline {
+    grid-template-columns: 1fr;
+  }
+}
+.headline .commit {
+  margin: 0;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  display: grid;
+  gap: 2px;
+}
+.headline .commit:first-child {
+  border: 2px solid var(--primary);
+}
+.headline .k {
+  font-weight: 700;
+}
+.headline .v {
+  font-family: var(--display);
+  font-size: 1.9rem;
+  font-weight: 600;
+  line-height: 1.1;
+}
+.headline .w {
+  color: var(--ink-2);
+  font-size: 0.875rem;
+}
+.ask {
+  margin: 0 0 16px;
+  font-size: 1.0625rem;
+}
+.compare:has(> section:only-child) {
+  grid-template-columns: minmax(0, 420px);
+}
+.sheet-cols.top {
+  margin-top: 0;
+  align-items: start;
+}
+.sheet-cols.top .compare:has(> section:only-child) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.sheet-cols.top h3 {
+  margin-top: 0;
+}
+
+/* The example's odds on the start screen */
+.preview {
+  margin: 8px 0 24px;
+}
+.preview-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+}
+.preview-odds {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-weight: 600;
+}
+.preview-odds .odds-big {
+  font-size: 2.6rem;
+  line-height: 1;
+}
+.preview-bands {
+  margin: 0;
+  color: var(--ink-2);
+  flex: 1 1 260px;
 }

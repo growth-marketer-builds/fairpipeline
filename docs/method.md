@@ -1,11 +1,14 @@
 # How FairPipeline works
 
-This page sets out the rules the engine follows, so anyone can check them by hand. The independent
-second model in `scripts/independent-model/` was written from these rules without importing the engine.
+This page sets out the rules the engine follows, so anyone can check them by hand. A second
+implementation in `scripts/independent-model/` follows these rules without importing the engine, with
+different ways of drawing random numbers. It is written by the same author, so it catches sampling and
+coding mistakes, not a misreading of these rules that both share.
 
 ## The plan
 
-A plan has a revenue target, a start month, a length of up to 36 months and a list of channels. Each
+A plan has a new bookings target (the first-year value of new deals won in the period; renewals and
+expansion are not counted), a start month, a length of up to 36 months and a list of channels. Each
 channel has a low, a likely and a high value for:
 
 | Input | Unit |
@@ -27,6 +30,15 @@ Each run picks one value for every input of every channel from its range, using 
 likely value is the most common, and nothing falls outside low and high. Those values hold for the whole
 run, the way a real year has one win rate, not a new one each month.
 
+**The market.** A bad year rarely hits one channel alone. Each run also draws one shared market value m
+from the normal curve. With the plan's market setting r (0, 0.5 by default, or 0.8), each channel's win
+rate, lead to opportunity and deal size are read at the share `Phi(r x m + sqrt(1 - r^2) x z)` of their
+range, where z is that input's own normal draw, and days to close at `Phi(-r x m + sqrt(1 - r^2) x z)`,
+so a bad market means lower rates, smaller deals and longer cycles everywhere at once. Each input keeps
+its own range; only how the inputs move together changes. Leads and spend are not tied to the market.
+The market draw comes from its own random stream, so a plan with the setting at 0 gives the same runs as
+before it existed.
+
 For each month the channel brings leads, the month's expected wins are:
 
 ```
@@ -44,13 +56,18 @@ Revenue that lands after the last month of the period does not count towards the
 
 **Team limit.** In a month where the expected opportunities across all channels are more than reps x
 opportunities per rep, every channel's opportunities are worked at the same share (capacity divided by
-opportunities), and the rest are lost. Extra reps from a what-if count from their ramp month on.
+opportunities), and the rest are lost. This is cautious: some teams would work them a month later. When
+more than a quarter of months are over the limit, the odds step says so first. Extra reps from a what-if
+count from their ramp month on; reps who leave (a negative number) are gone from the first month.
 
 **Deals in progress.** When the plan says the channels were already running, leads from months before the
 start count too, as long as their deals would land inside the period. They use the plan's own values and
 are always worked; only a longer cycle (or a slower channel) moves them.
 
-**Totals.** A run's total is the sum of every month's landed revenue. The engine does 4,000 runs with a
+**Large counts.** When a month's expected wins are above 30, the Poisson count is read from the normal
+curve and rounded, which is close enough at that size.
+
+**Totals.** A run's total is the sum of every month's landed new bookings. The engine does 4,000 runs with a
 fixed seed, so the same plan always shows the same answer.
 
 ## What the page shows
@@ -60,10 +77,16 @@ fixed seed, so the same plan always shows the same answer.
   at (n - 1) x q in the sorted list.
 - **When the money lands:** P10, P50 and P90 for each month on its own. Monthly middles do not add up to
   exactly the middle of the totals, because a bad month and a good month rarely come in the same run.
-- **What moves the odds most:** each input is held at its worse end, then its better end, with everything
-  else still ranging and the same random numbers, and the chance of hitting the target is read each time.
-  For days to close, the high end is the worse one. The team is tried with one rep fewer and one more. The
-  list is sorted by how far the chance moves.
+- **What each channel returns:** average new bookings, spend, won deals, spend per won deal (the
+  marketing cost to win a customer, before sales salaries) and new bookings per 1 of spend.
+- **What moves the odds most:** each input is held at the P10 of its range, then its P90 (not at low and
+  high, which the triangular spread almost never picks), with everything else still ranging and the same
+  random numbers, and the chance of hitting the target is read each time. For days to close, the P90 is
+  the worse one. The team is tried with one rep fewer and one more. This list uses 1,500 runs per setting,
+  not 4,000, so the page stays quick; it ranks inputs and does not replace the main odds. The list is
+  sorted by how far the chance moves.
+- **The board page:** commit is the amount 80% of runs reach (P20 of the totals), stretch the amount 20%
+  of runs reach (P80). The decision line names the assumption whose fix moves the odds most.
 
 ## What-ifs
 
@@ -74,7 +97,7 @@ fixed seed, so the same plan always shows the same answer.
 | Hire two more sales reps | Two reps join at the start and work a full load after the ramp months |
 | Sales cycle 30 days longer | Every deal takes 30 more days, including deals in progress |
 | Deal size down 15% | Deal size x 0.85 |
-| Price up 10% | Deal size x 1.1, and win rate x 0.95 (half the price rise is assumed to come back as lost deals) |
+| Price up 10% | Deal size x 1.1, and win rate x (1 - loss x 0.1), where the loss is drawn per run from the plan's price loss range (by default 50% / 100% / 150%, so break-even on average) |
 | Your own | Any mix of spend, leads, deal size, win rate, days, reps and pausing a channel |
 
 What-ifs stack: shares multiply, days and reps add up. Every what-if uses the same random numbers as the
@@ -93,19 +116,29 @@ checks it before showing it:
 | A result | The plan's chance, P10, P50, P90, average, spend, wins or share of months over team capacity matches |
 | A driver | The input is in the top three of what moves the odds |
 
-A challenge that passes is shown with "Checked" and the check beside it. A challenge with no number to
-check is greyed out and labelled "Opinion". A challenge that quotes a number that is not in the plan, or
-fails its check, is dropped and listed under "Lines we dropped".
+Lines the page writes itself are labelled "From your numbers": their numbers come from the plan by
+construction, so a badge would add nothing. Lines an AI writes are labelled "Number checked" only when
+three things hold: the check passes, the line names what was checked (the channel and the input, or the
+result, such as the chance or P10), and the line quotes the number that was checked. Otherwise the line is
+an "Opinion". A line that quotes a number the plan does not have for what the line talks about is dropped
+and listed under "Lines we dropped". Each challenge is shown once: a second line with the same check is
+left out. "Number checked" vouches for the number, not for the rest of the sentence.
 
-**The number check.** Every number in an AI line is read with its unit (money, percent, points, days,
-months or a plain count) and compared with a list of every number the page knows about the plan. Money
-may be off by rounding (up to 2.5%), percents and points by 1. Labels such as P10, Q3, FY27 and years are
-not counted as quoted numbers. A line with any number that does not match is dropped.
+**The number check.** Every number in a line is read with its unit (money, percent, points, days, months
+or a plain count), including numbers in words ("sixty-five percent", "ninety days") and shares and
+multiples ("half of", "a third", "double", "twice"). Each must match a number the page knows about the
+plan, and that number must be about the same thing the line talks about: both are read into topics (the
+chance, P10, win rate, deal size, days, leads, spend, reps and so on, plus channel names), and they must
+share one. A fact about one channel only counts when the line names that channel. So "Paid search wins
+60% of deals" cannot borrow the 60% chance of hitting the target. Money may be off by rounding (up to
+2.5%), percents and points by 1. Labels such as P10, Q3, FY27 and years are not counted as quoted numbers,
+and counts of one to three are allowed without a source.
 
-**Try the fix.** Each challenge carries the change it implies: a new range for one input (for example the
-win rate your own file shows), a new number of reps, a new target, or a what-if to run. Pressing "Try the
-fix" runs the plan again with that change and the same random numbers, and shows the chance before and
-after. You can keep the change in your plan or add it to your what-ifs.
+**The button under a challenge.** Each challenge carries the change it implies, and the button says what
+that is, such as "Use your history: 19%" or "Run it: 30 days longer": a new range for one input, a new
+number of reps, a new target, or a what-if to run. Pressing it runs the plan again with that change and
+the same random numbers, and shows the chance before and after. You can keep the change in your plan or
+add it to your what-ifs.
 
 ## CSV history
 
@@ -117,17 +150,34 @@ created date are skipped and listed; an amount that is not a number is left out 
 
 Per source, the file gives:
 
-- **Win rate:** won deals over closed deals, with a range of plus or minus 1.28 standard errors.
-- **Deal size and days to close:** from won deals, the 20th, 50th and 80th percentiles when there are at
-  least five, otherwise the smallest, middle and largest.
+- **Which deals count for win rate and cycle length:** only deals created long enough before the file ends
+  for most deals to have closed: the 80th percentile of every won cycle in the file, or 90 days with fewer
+  than five won deals. Newer deals are left out and counted as "too recent", because the quick wins among
+  them show and the slow ones do not yet.
+- **Win rate:** won deals over closed deals, with an 80% Wilson interval as the range, which stays sensible
+  with few deals (3 won of 3 gives about 65% to 100%, not 100% to 100%).
+- **Deal size:** the average of every won deal, with a range of plus or minus 1.28 standard errors of that
+  average. The simulation draws one deal size for the whole year, so it needs the uncertainty of the
+  year's average, not the spread of single deals.
+- **Days to close:** from won deals, the 20th, 50th and 80th percentiles when there are at least five,
+  otherwise the smallest, middle and largest. This keeps the spread of single deals on purpose: the
+  simulation gives a channel one cycle per run, so the spread stands in for deals landing in different
+  months.
+- **Opportunities per month:** the average monthly count, with plus or minus 1.28 standard errors, leaving
+  out the last month in the file because it may be cut short.
 
 "Fill my plan from this history" puts those ranges into the matching channels. "Only compare with my plan"
 leaves your numbers as they are and shows the file's number beside each one.
 
-## The independent model
+## The second implementation
 
 `scripts/independent-model/model.mjs` follows the same rules with its own random number generator
-(sfc32), triangular values by rejection sampling and Poisson counts by Knuth's method. For plans with no
-team limit it also works out the exact average with no random numbers at all. `npm run independent`
-compares the two on 24 plans and what-ifs; the tests require the chance to agree within 2.5 points and
-P10, P50 and P90 within 3% of the middle result.
+(sfc32), triangular values by rejection sampling, Poisson counts by Knuth's method, and, for the market,
+normal draws by Box-Muller, the normal curve from a series and triangular values by bisection. For plans
+with no team limit and the market at 0 it also works out the exact average with no random numbers at all.
+`npm run independent` compares the two on 29 plans and what-ifs; the tests require the chance to agree
+within 2.5 points and P10, P50 and P90 within 3% of the middle result.
+
+It shares no code with the engine, but one author wrote both from this page, so it would not catch a rule
+written down wrongly here. The exact averages and the hand-worked cases are the checks that do not depend
+on either simulation.

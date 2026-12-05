@@ -10,7 +10,8 @@ import { simulate, stack } from '../engine/simulate.js';
 import { PRESETS } from '../engine/scenarios.js';
 import type { Lever, Levers, Plan, Range, SimResult } from '../engine/types.js';
 import { facts, shown, unitOf, type BoardContext } from './context.js';
-import { checkLine, type Fact } from './numbers.js';
+import { about, topics } from './about.js';
+import { checkLine, matchFact, quotedNumbers, type Fact } from './numbers.js';
 
 export type PersonaId = 'cfo' | 'ceo' | 'sales' | 'investor' | 'buyer';
 
@@ -50,6 +51,24 @@ export interface Objection {
   fix?: Fix;
   /** Short label for the fix button, such as "Use your history: 19%". */
   fixLabel?: string;
+  /** Written by the AI. Lines the page writes from the numbers are not. */
+  ai?: boolean;
+}
+
+/** What a line's check points at, so the same challenge is not shown twice. */
+export function checkKey(c: Check): string {
+  switch (c.type) {
+    case 'input':
+    case 'history':
+    case 'driver':
+      return `${c.channel}:${c.input}`;
+    case 'scenario':
+      return `s:${c.scenario}`;
+    case 'result':
+      return `r:${c.metric}`;
+    default:
+      return '';
+  }
 }
 
 export type Status = 'checked' | 'opinion' | 'dropped';
@@ -90,9 +109,43 @@ export type Say = { money: (v: number) => string; value: (input: Lever, v: numbe
 export function verify(o: Objection, ctx: BoardContext, say: Say, allowed: Fact[] = facts(ctx)): Verified {
   const text = o.text.trim();
   if (!text) return { ...o, status: 'dropped', why: 'Empty line.' };
-  const line = checkLine(text, allowed);
-  if (!line.ok) return { ...o, status: 'dropped', why: `Quotes ${line.unknown.join(', ')}, which is not in your plan.` };
+  const line = checkLine(text, allowed, (f) => about(text, f.label, ctx.plan));
+  if (!line.ok) return { ...o, status: 'dropped', why: `Quotes ${line.unknown.join(', ')}, which is not a number in your plan for what the line talks about.` };
   const opinion = (why: string): Verified => ({ ...o, status: 'opinion', why });
+  const v = checkOne(o, ctx, say, opinion);
+  if (v.status !== 'checked') return v;
+  // A check only vouches for a line that names what it checked and quotes the number it checked.
+  const miss = bindsTo(text, o.check, ctx);
+  return miss ? opinion(miss) : v;
+}
+
+const SUBJECT: Record<Metric, string[]> = {
+  pHit: ['chance'],
+  p10: ['p10'],
+  p50: ['p50'],
+  p90: ['p90'],
+  mean: ['mean'],
+  overCapacity: ['capacity', 'reps', 'opps'],
+  spend: ['spend'],
+  wins: ['win', 'deal'],
+};
+const INPUT_SUBJECT: Record<string, string[]> = { leads: ['leads'], leadToOpp: ['opps', 'leads', 'win'], oppToWin: ['win'], dealSize: ['deal'], daysToClose: ['days'], spend: ['spend'], reps: ['reps'] };
+
+/** Why a passed check does not vouch for this line, or null when it does. */
+function bindsTo(text: string, c: Check, ctx: BoardContext): string | null {
+  const t = topics(text, ctx.plan);
+  if ('channel' in c && c.channel !== 'team' && !t.has(`ch:${c.channel}`)) return 'The check passed, but the line does not name the channel it checked.';
+  const need = c.type === 'result' ? SUBJECT[c.metric] : c.type === 'scenario' ? ['chance'] : 'input' in c ? INPUT_SUBJECT[c.input] ?? [] : [];
+  if (need.length && !need.some((k) => t.has(k))) return 'The check passed, but the line talks about something else.';
+  if (c.type === 'driver' || c.type === 'none') return null;
+  const unit: Fact['unit'] =
+    c.type === 'scenario' ? 'pct' : c.type === 'result' ? (isShare(c.metric) ? 'pct' : c.metric === 'wins' ? 'count' : 'money') : unitOf(c.input as Lever);
+  const own: Fact = { value: c.value, unit, label: 'the checked number' };
+  if (!quotedNumbers(text).some((q) => matchFact(q, [own]))) return 'The check passed, but the line does not quote the number it checked.';
+  return null;
+}
+
+function checkOne(o: Objection, ctx: BoardContext, say: Say, opinion: (why: string) => Verified): Verified {
   const c = o.check;
   const ch = 'channel' in c ? ctx.plan.channels.find((x) => x.id === c.channel && x.on) : undefined;
   switch (c.type) {

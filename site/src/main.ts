@@ -3,14 +3,15 @@ import { bestChannel, simulate } from '../../src/engine/simulate.js';
 import { sensitivitySteps, LEVER_LABEL } from '../../src/engine/sensitivity.js';
 import { PRESETS, customScenario, runEach, runStacked, worstTwo, type ScenarioResult } from '../../src/engine/scenarios.js';
 import { blankPlan, channelTemplate, KIND_LABEL, planProblems, readPlan } from '../../src/engine/plan.js';
-import { money as fmtMoney, monthName, pct, rate } from '../../src/engine/format.js';
+import { currencySymbol, money as fmtMoney, monthName, pct, rate } from '../../src/engine/format.js';
+import { quantile } from '../../src/engine/random.js';
 import type { ChannelKind, Lever, Levers, Plan, Range, Scenario, SimResult, Swing } from '../../src/engine/types.js';
 import { ORRINVALE_PLAN } from '../../src/samples/orrinvale.js';
 import { orrinvaleDealsCsv } from '../../src/samples/deals.js';
 import { parseCsv, parseMoney, type DateOrder } from '../../src/csv/read.js';
 import { applyHistory, attachHistory, defaultTargets, FIELD_LABEL, guessColumns, readDeals, summarise, type ChannelHistory, type Field, type Mapping } from '../../src/csv/history.js';
 import type { BoardContext } from '../../src/board/context.js';
-import { PERSONAS, fixIsValid, tryFix, verify, type Objection, type PersonaId, type Verified } from '../../src/board/evidence.js';
+import { PERSONAS, checkKey, fixIsValid, tryFix, verify, type Objection, type PersonaId, type Verified } from '../../src/board/evidence.js';
 import { cfoRead, fixedChallenges, sayFor } from '../../src/board/fixed.js';
 import { DEFAULT_MODEL, MODELS } from '../../src/board/ai.js';
 import { $, download, h, icon, store, stored, tick, TICK } from './dom.js';
@@ -170,6 +171,22 @@ function renderCurrent() {
 const allScenarios = () => [...PRESETS, ...state.custom];
 
 // ---------- Step 1: start ----------
+/** The example's odds on the start screen, worked out live from the same engine. */
+function renderPreview() {
+  const r = simulate(ORRINVALE_PLAN, {}, { trials: 4000 });
+  const m = (v: number) => fmtMoney(v, ORRINVALE_PLAN.currency);
+  $('preview').replaceChildren(
+    h(
+      'div',
+      { class: 'preview-row' },
+      h('p', { class: 'preview-odds' }, h('span', { class: 'odds-big' }, pct(r.pHit)), h('span', {}, ` chance that Orrinvale hits its ${m(ORRINVALE_PLAN.target)} target`)),
+      h('p', { class: 'preview-bands' }, `A bad year (P10) ${m(r.p10)}, the middle ${m(r.p50)}, a good year (P90) ${m(r.p90)}.`),
+      h('button', { type: 'button', class: 'button secondary', onclick: startExample }, 'See how it gets there'),
+    ),
+  );
+}
+
+
 function startExample() {
   setPlan(JSON.parse(JSON.stringify(ORRINVALE_PLAN)) as Plan);
   const rows = parseCsv(orrinvaleDealsCsv());
@@ -481,6 +498,10 @@ function renderChannels() {
   $<HTMLInputElement>('t-per').value = String(p.team.oppsPerRep);
   $<HTMLInputElement>('t-ramp').value = String(p.team.rampMonths);
   $<HTMLInputElement>('already').checked = p.alreadyRunning;
+  const m = p.market ?? 0.5;
+  $<HTMLSelectElement>('m-market').value = m < 0.25 ? '0' : m < 0.65 ? '0.5' : '0.8';
+  const loss = p.priceLoss ?? { low: 0.5, likely: 1, high: 1.5 };
+  for (const k of ['low', 'likely', 'high'] as const) $<HTMLInputElement>(`m-loss-${k}`).value = String(Math.round(loss[k] * 100));
   showProblems();
 }
 
@@ -533,8 +554,12 @@ function renderOdds() {
         h('li', {}, h('span', { class: 'b-label' }, 'The middle'), h('span', { class: 'b-value' }, money(b.p50)), h('span', { class: 'b-what' }, 'P50: half are lower, half higher')),
         h('li', {}, h('span', { class: 'b-label' }, 'A good year'), h('span', { class: 'b-value' }, money(b.p90)), h('span', { class: 'b-what' }, 'P90: 1 run in 10 is higher')),
       ),
-      h('p', { class: 'odds-note' }, `Spend across the period: ${money(b.spend)}. About ${Math.round(b.wins)} won deals.${b.overCapacity > 0.05 ? ` In ${pct(b.overCapacity)} of months there are more opportunities than your team can work.` : ''}`),
+      b.overCapacity > 0.25
+        ? h('p', { class: 'odds-warn' }, h('b', {}, 'Your team is the limit. '), `In ${pct(b.overCapacity)} of months there are more opportunities than ${p.team.reps} reps can work, and an opportunity nobody works is counted as lost. Add reps on the Channels step, or try "Hire two more sales reps" on the next step.`)
+        : '',
+      h('p', { class: 'odds-note' }, `Spend across the period: ${money(b.spend)}. About ${Math.round(b.wins)} won deals, so ${money(b.spend / Math.max(b.wins, 1))} of spend per won deal and ${perUnit(b.mean / Math.max(b.spend, 1))} of new bookings for every ${currencySymbol(p.currency)}1 of spend.${b.overCapacity > 0.05 && b.overCapacity <= 0.25 ? ` In ${pct(b.overCapacity)} of months there are more opportunities than your team can work.` : ''}`),
     ),
+    returnsTable(b),
   );
   $('landing').replaceChildren(landingChart(b.monthly, money));
   $('spread').replaceChildren(spreadChart(b.totals, p.target, money));
@@ -542,6 +567,45 @@ function renderOdds() {
     const value = (sw: Swing, v: number) => (sw.input === 'reps' ? `${v} reps` : say().value(sw.input as Lever, v));
     $('moves').replaceChildren(movesList(state.swings, b.pHit * 100, value));
   } else $('moves').replaceChildren(h('p', { class: 'status' }, 'Working out what moves the odds…'));
+}
+
+/** Money back per 1 of spend, such as "$5.80". */
+const perUnit = (v: number) => `${currencySymbol(plan().currency)}${v.toFixed(2)}`;
+
+/** What each channel returns for its spend: new bookings, spend, spend per won deal (CAC) and bookings per 1 of spend. */
+function returnsTable(r: SimResult): HTMLElement {
+  const rows = r.channels.filter((c) => c.mean > 0 || c.spend > 0);
+  return h(
+    'section',
+    { class: 'returns' },
+    h('h2', { id: 'returns-h' }, 'What each channel returns'),
+    h('p', { class: 'hint' }, 'Averages across the runs, for the whole period. Spend per won deal is your marketing cost to win a customer (CAC), before sales salaries.'),
+    h(
+      'div',
+      { class: 'table-wrap', tabindex: 0, role: 'region', 'aria-labelledby': 'returns-h' },
+      h(
+        'table',
+        {},
+        h('thead', {}, h('tr', {}, ['Channel', 'New bookings', 'Spend', 'Won deals', 'Spend per won deal', `Bookings per ${currencySymbol(plan().currency)}1 spent`].map((x, i) => h('th', { scope: 'col', class: i ? 'num' : '' }, x)))),
+        h(
+          'tbody',
+          {},
+          rows.map((c) =>
+            h(
+              'tr',
+              {},
+              h('th', { scope: 'row' }, c.name),
+              h('td', { class: 'num' }, money(c.mean)),
+              h('td', { class: 'num' }, money(c.spend)),
+              h('td', { class: 'num' }, String(Math.round(c.wins))),
+              h('td', { class: 'num' }, c.wins >= 0.5 ? money(c.spend / c.wins) : 'No wins'),
+              h('td', { class: 'num' }, c.spend > 0 ? perUnit(c.mean / c.spend) : 'No spend'),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 // ---------- Step 4: what-ifs ----------
@@ -659,8 +723,17 @@ function renderBoard() {
     return;
   }
   const useAi = state.ai && state.aiFor === state.resultsFor;
-  const list = useAi ? state.ai!.challenges : fixedChallenges(ctx);
+  const list = useAi ? state.ai!.challenges.map(markAi) : fixedChallenges(ctx);
   const verified = list.map((o) => verify(o, ctx, say()));
+  // Each challenge once: a second line that checks the same number is left out.
+  const seen = new Set<string>();
+  const once = (v: Verified) => {
+    const k = checkKey(v.check);
+    if (!k) return true;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  };
   const dropped = verified.filter((v) => v.status === 'dropped');
   // When the AI gave a persona nothing that survived the checks, that persona keeps the page's own challenges.
   const own = useAi ? fixedChallenges(ctx).map((o) => verify(o, ctx, say())) : [];
@@ -671,7 +744,7 @@ function renderBoard() {
       { class: 'personas' },
       PERSONAS.map((p) => {
         const fromAi = verified.filter((v) => v.persona === p.id && v.status !== 'dropped');
-        const mine = fromAi.length ? fromAi : own.filter((v) => v.persona === p.id && v.status !== 'dropped');
+        const mine = (fromAi.length ? fromAi : own.filter((v) => v.persona === p.id && v.status !== 'dropped')).filter(once);
         return h(
           'section',
           { class: 'persona', 'aria-labelledby': `p-${p.id}` },
@@ -683,7 +756,15 @@ function renderBoard() {
     ),
     dropped.length ? h('details', { class: 'dropped' }, h('summary', {}, `Lines we dropped (${dropped.length})`), h('ul', {}, dropped.map((d) => h('li', {}, `"${d.text}" ${d.why ?? ''}`)))) : '',
   );
-  renderCfo(ctx, useAi ? state.ai : null);
+  renderCfo(ctx, useAi ? state.ai : null, seen);
+}
+
+const markAi = (o: Objection): Objection => ({ ...o, ai: true });
+
+/** The label on a line: what the code checked, never more. */
+function tagFor(v: Verified): HTMLElement {
+  if (v.status !== 'checked') return h('span', { class: 'tag tag-opinion' }, 'Opinion');
+  return v.ai ? h('span', { class: 'tag tag-checked' }, 'Number checked') : h('span', { class: 'tag tag-built' }, 'From your numbers');
 }
 
 function challengeItem(v: Verified, ctx: BoardContext, key: string, withReply = true): HTMLElement {
@@ -709,8 +790,7 @@ function challengeItem(v: Verified, ctx: BoardContext, key: string, withReply = 
             );
           },
         },
-        'Try the fix',
-        h('span', { class: 'visually-hidden' }, `: ${v.fixLabel ?? ''}`),
+        v.fixLabel ?? 'Try the fix',
       ),
     );
   }
@@ -735,7 +815,7 @@ function challengeItem(v: Verified, ctx: BoardContext, key: string, withReply = 
   return h(
     'li',
     { class: `challenge ${v.status}` },
-    h('span', { class: `tag tag-${v.status}` }, v.status === 'checked' ? 'Checked' : 'Opinion'),
+    tagFor(v),
     h('p', { class: 'c-text' }, v.text),
     h('p', { class: 'c-evidence' }, v.status === 'checked' ? (v.evidence ?? '') : (v.why ?? '')),
     tools,
@@ -757,9 +837,9 @@ async function reply(v: Verified, text: string, box: HTMLElement, ctx: BoardCont
   try {
     const { aiReply } = await import('../../src/board/ai.js');
     const o = await aiReply(aiKey, $<HTMLSelectElement>('ai-model').value, ctx, v.persona as PersonaId, v.text, text);
-    const r = verify(o, ctx, say());
+    const r = verify(markAi(o), ctx, say());
     if (r.status === 'dropped') box.textContent = `The reply was dropped: ${r.why}`;
-    else box.replaceChildren(h('span', { class: `tag tag-${r.status}` }, r.status === 'checked' ? 'Checked' : 'Opinion'), ' ', r.text, r.evidence ? h('span', { class: 'c-evidence' }, ` ${r.evidence}`) : '');
+    else box.replaceChildren(tagFor(r), ' ', r.text, r.evidence ? h('span', { class: 'c-evidence' }, ` ${r.evidence}`) : '');
   } catch (e) {
     box.textContent = (e as Error).message || 'The AI could not be reached.';
   }
@@ -789,22 +869,25 @@ function keepAsWhatIf(v: Verified) {
   announce(`Added "${sc.label}" to your what-ifs.`);
 }
 
-function renderCfo(ctx: BoardContext, ai: State['ai']) {
+function renderCfo(ctx: BoardContext, ai: State['ai'], shown = new Set<string>()) {
   const fixed = cfoRead(ctx);
-  const v = (o: Objection) => verify(o, ctx, say());
+  const v = (o: Objection) => verify(markAi(o), ctx, say());
   const keepGood = (xs: Verified[]) => xs.filter((x) => x.status !== 'dropped');
-  const risky = ai?.risky.length ? keepGood(ai.risky.map(v)) : fixed.risky;
-  const history = ai?.history.length ? keepGood(ai.history.map(v)) : fixed.history;
   const fixFirstAi = ai?.fixFirst ? v(ai.fixFirst) : null;
   const fixFirst = fixFirstAi && fixFirstAi.status !== 'dropped' ? fixFirstAi : fixed.fixFirst;
+  // A line the board already showed, or the channel to fix first, is not listed again.
+  const skip = new Set([...shown, ...(fixFirst ? [checkKey(fixFirst.check)] : [])]);
+  const fresh = (xs: Verified[]) => xs.filter((x) => !checkKey(x.check) || !skip.has(checkKey(x.check)));
+  const risky = fresh(ai?.risky.length ? keepGood(ai.risky.map(v)) : fixed.risky);
+  const history = fresh(ai?.history.length ? keepGood(ai.history.map(v)) : fixed.history);
   const qsAi = ai?.questions.map((q) => ({ q: q.q, a: v(q.a) })).filter((q) => q.a.status !== 'dropped') ?? [];
   const qs = qsAi.length === 3 ? qsAi : fixed.questions;
   const list = (xs: Verified[], key: string) => h('ul', {}, xs.map((x, i) => challengeItem(x, ctx, `${key}-${i}`, false)));
   $('cfo').replaceChildren(
     h('h3', {}, 'The riskiest assumptions'),
-    risky.length ? list(risky, 'risky') : h('p', { class: 'hint' }, 'No single assumption moves the odds much.'),
+    risky.length ? list(risky, 'risky') : h('p', { class: 'hint' }, ctx.swings.some((s) => Math.abs(s.swing) >= 1) ? 'The board challenges above already cover them.' : 'No single assumption moves the odds much.'),
     h('h3', {}, 'Your plan against your own history'),
-    fixed.hasHistory ? (history.length ? list(history, 'hist') : h('p', { class: 'hint' }, 'Your plan is close to your history everywhere we could check.')) : h('p', { class: 'hint' }, 'Add a CRM export on the Start step to compare your plan with what really happened.'),
+    fixed.hasHistory ? (history.length ? list(history, 'hist') : h('p', { class: 'hint' }, fixed.history.length ? 'The gaps with your history are in the board challenges above.' : 'Your plan is close to your history everywhere we could check.')) : h('p', { class: 'hint' }, 'Add a CRM export on the Start step to compare your plan with what really happened.'),
     h('h3', {}, 'The channel to fix first'),
     fixFirst ? list([fixFirst], 'first') : h('p', { class: 'hint' }, 'Nothing stands out.'),
     h('h3', {}, 'Three questions the board will ask'),
@@ -886,17 +969,46 @@ function renderSheet() {
       ),
     );
   const ctx = boardCtx();
-  const qs = ctx ? cfoRead(ctx).questions : [];
+  const read = ctx ? cfoRead(ctx) : null;
+  const qs = read?.questions ?? [];
   const moves = (state.swings ?? []).slice(0, 3);
   const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  // Commit: 80% of runs reach it. Stretch: 20% of runs reach it.
+  const commit = quantile(b.totals, 0.2);
+  const stretch = quantile(b.totals, 0.8);
+  const first = read?.fixFirst;
+  const firstMove = ctx && first?.fix && fixIsValid(ctx.plan, first.fix) ? tryFix(ctx, first.fix).after.pHit : null;
+  // The assumption the odds hang on, in words: "leads per month in Events", and the value its fix tries.
+  const fc = first?.check;
+  const what = fc && 'input' in fc && fc.input !== 'reps' && 'channel' in fc ? `${LEVER_LABEL[fc.input as Lever].toLowerCase()} in ${p.channels.find((c) => c.id === fc.channel)?.name ?? 'one channel'}` : 'hiring';
+  const at = first?.fixLabel?.split(':')[1]?.split(',')[0]?.trim();
+  const ask =
+    b.pHit >= 0.8
+      ? `Agree the ${money(p.target)} target: ${pct(b.pHit)} of runs reach it.`
+      : `Agree a commit of ${money(commit)}, or check ${what} first${at && firstMove !== null ? `: if it comes in at ${at}, the chance of ${money(p.target)} ${firstMove < b.pHit ? 'falls' : 'rises'} from ${pct(b.pHit)} to ${pct(firstMove)}` : ''}.`;
   sheet.replaceChildren(
     h('h2', {}, p.name),
-    h('p', { class: 'sheet-sub' }, `Target ${money(p.target)} of new revenue, ${monthName(p.startMonth)} for ${p.months} months. ${p.channels.filter((c) => c.on).length} channels, ${p.team.reps} sales reps.`),
+    h('p', { class: 'sheet-sub' }, `Target ${money(p.target)} of new bookings, ${monthName(p.startMonth)} for ${p.months} months. ${p.channels.filter((c) => c.on).length} channels, ${p.team.reps} sales reps.`),
     h(
       'div',
-      { class: 'compare' },
-      col('Our plan', b, 'base'),
-      ...worst.map((w) => col(`If: ${w.scenario.label.toLowerCase()}`, w.result, '', `chance, down from ${pct(b.pHit)}`)),
+      { class: 'headline' },
+      h('p', { class: 'commit' }, h('span', { class: 'k' }, 'Commit'), h('span', { class: 'v' }, money(commit)), h('span', { class: 'w' }, '80% of runs reach it')),
+      h('p', { class: 'commit' }, h('span', { class: 'k' }, 'Target'), h('span', { class: 'v' }, money(p.target)), h('span', { class: 'w' }, `${pct(b.pHit)} of runs reach it`)),
+      h('p', { class: 'commit' }, h('span', { class: 'k' }, 'Stretch'), h('span', { class: 'v' }, money(stretch)), h('span', { class: 'w' }, '20% of runs reach it')),
+    ),
+    h('p', { class: 'ask' }, h('b', {}, 'The decision we need: '), ask),
+    h(
+      'div',
+      { class: 'sheet-cols top' },
+      h('div', { class: 'compare' }, col('Our plan', b, 'base')),
+      worst.length
+        ? h(
+            'div',
+            {},
+            h('h3', {}, 'What could knock it off course'),
+            h('ul', {}, worst.map((w) => h('li', {}, `${w.scenario.label}: the chance of ${money(p.target)} goes from ${pct(b.pHit)} to ${pct(w.result.pHit)}, and the middle result to ${money(w.result.p50)}.`))),
+          )
+        : h('div', {}),
     ),
     h(
       'div',
@@ -974,6 +1086,7 @@ function sanitizeLevers(l: Levers): Levers {
   set('winRatePct', n(l.winRatePct, -1, 5));
   set('cycleDays', n(l.cycleDays, -365, 365));
   set('extraReps', n(l.extraReps, -100, 100));
+  set('priceRise', n(l.priceRise, -0.9, 5));
   if (Array.isArray(l.pause)) out.pause = l.pause.slice(0, 5).filter((p) => p && typeof p.channel === 'string').map((p) => ({ channel: p.channel, fromMonth: n(p.fromMonth, 0, 36) ?? 0, months: n(p.months, 0, 36) ?? 0 }));
   if (Array.isArray(l.slower)) out.slower = l.slower.slice(0, 5).filter((p) => p && typeof p.channel === 'string').map((p) => ({ channel: p.channel, days: n(p.days, -365, 365) ?? 0 }));
   return out;
@@ -1074,6 +1187,22 @@ function wire() {
   team('t-per', 'oppsPerRep');
   team('t-ramp', 'rampMonths');
   $('already').addEventListener('change', (e) => ((plan().alreadyRunning = (e.target as HTMLInputElement).checked), changed()));
+  $('m-market').addEventListener('change', (e) => ((plan().market = Number((e.target as HTMLSelectElement).value)), changed()));
+  for (const k of ['low', 'likely', 'high'] as const)
+    $(`m-loss-${k}`).addEventListener('change', (e) => {
+      const el = e.target as HTMLInputElement;
+      const v = Number(el.value);
+      if (!Number.isFinite(v) || v < 0 || v > 500) {
+        el.setAttribute('aria-invalid', 'true');
+        return;
+      }
+      el.removeAttribute('aria-invalid');
+      const cur = plan().priceLoss ?? { low: 0.5, likely: 1, high: 1.5 };
+      const next = { ...cur, [k]: v / 100 };
+      const [low, likely, high] = [next.low, next.likely, next.high].sort((a, b) => a - b) as [number, number, number];
+      plan().priceLoss = { low, likely, high };
+      changed();
+    });
   $('to-3').addEventListener('click', () => {
     if (showProblems()) void go(3);
     else $('plan-problems').focus();
@@ -1146,6 +1275,8 @@ function wire() {
   window.matchMedia(NARROW).addEventListener('change', renderOdds);
   renderStepper();
   void go(1, false);
+  // After the first paint, so the start screen shows straight away.
+  setTimeout(renderPreview, 0);
 }
 
 wire();

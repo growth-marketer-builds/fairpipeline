@@ -1,0 +1,53 @@
+// What a line is about. A number in a line only counts as checked when the line talks about the same
+// thing as the fact it matches: "60%" said of a win rate is not the 60% chance of hitting the target.
+// Lines and fact labels are both read into the same small set of topics, and they must share one.
+import type { Plan } from '../engine/types.js';
+
+const TOPICS: [string, RegExp][] = [
+  ['chance', /\b(?:chances?|odds|likel(?:y|ihood)|probab\w*|runs?)\b|\b(?:hit|hits|hitting|reach|reaches|reaching|make)\s+(?:the\s+|your\s+|our\s+|it|[$£€]|\d)/i],
+  ['target', /\b(?:target|goal|quota|the number|hit|hits|hitting|reach|reaches|reaching)\b/i],
+  ['p10', /\bp10\b|\bbad year\b|\bworst\b|\bdownside\b|\blow end\b|\bcome in under\b/i],
+  ['p50', /\bp50\b|\bmiddle\b|\bmedian\b|\bcommit\w*\b|\btypical\b/i],
+  ['p90', /\bp90\b|\bgood year\b|\bbest case\b|\bupside\b|\bstretch\b/i],
+  ['mean', /\baverage\b|\bmean\b|\bexpected?\b/i],
+  ['win', /\bwin(?:s|ning)?\b|\bwon\b|\bclose rate\b|\bsign(?:s|ed|ing)?\b|\bconver\w*\b/i],
+  ['deal', /\bdeals?\b|\bdeal size\b|\bcontracts?\b|\bACV\b|\bprice\w*\b|\bsmaller\b|\blarger\b/i],
+  ['days', /\bdays?\b|\bcycles?\b|\blonger\b|\bslower\b|\bto close\b|\btakes?\b|\btook\b/i],
+  ['leads', /\bleads?\b/i],
+  ['opps', /\bopportunit\w*\b|\bopps?\b|\bpipeline\b/i],
+  ['spend', /\bspend\w*\b|\bbudget\w*\b|\bcosts?\b|\bCAC\b|\bper \$1\b|\bpayback\b/i],
+  ['reps', /\breps?\b|\bsales ?people\b|\bsellers?\b|\bhir(?:e|es|ed|ing)\b|\bheadcount\b/i],
+  ['capacity', /\bcapacity\b|\bcan work\b|\bcan handle\b|\bover that\b|\bmore than (?:the|your|our) team\b/i],
+  ['ramp', /\bramp\w*\b/i],
+  ['bookings', /\bbookings?\b|\brevenue\b|\bbrings?\b|\bbring in\b|\bsales\b|\blands?\b|\blanding\b/i],
+  ['share', /\bshare\b|\bof (?:the |your |our )?(?:revenue|bookings|total)\b/i],
+  ['history', /\bfile\b|\bhistory\b|\bCRM\b|\blast year\b|\bin the past\b|\breally happened\b/i],
+  ['period', /\bmonths?\b|\bquarters?\b|\bperiod\b|\bthe year\b/i],
+  ['change', /\bpoints?\b|\bmoves?\b|\bfalls?\b|\bdrops?\b|\bgoes from\b|\brises?\b|\bchange\w*\b|\bswing\w*\b|\bfrom\b[^.]{0,40}\bto\b/i],
+  ['gap', /\bgap\b|\bshort\b|\bunder\b|\bbelow\b|\babove\b|\bbehind\b/i],
+];
+
+/** Topics too general to tie a number to a fact on their own. */
+const WEAK = new Set(['period', 'change', 'gap', 'history']);
+
+export function topics(s: string, plan?: Plan): Set<string> {
+  const out = new Set<string>();
+  for (const [k, re] of TOPICS) if (re.test(s)) out.add(k);
+  for (const c of plan?.channels ?? []) {
+    const name = c.name.trim();
+    if (name && new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(s)) out.add(`ch:${c.id}`);
+  }
+  return out;
+}
+
+/** True when the line talks about the same thing as the fact's label. */
+export function about(text: string, label: string, plan?: Plan): boolean {
+  const t = topics(text, plan);
+  const l = topics(label, plan);
+  // A fact about one channel only counts when the line names that channel.
+  for (const k of l) if (k.startsWith('ch:') && !t.has(k)) return false;
+  for (const k of l) if (!k.startsWith('ch:') && !WEAK.has(k) && t.has(k)) return true;
+  // A fact with only general topics, such as "months in the period", counts on any shared topic.
+  if ([...l].every((k) => k.startsWith('ch:') || WEAK.has(k))) return [...l].some((k) => t.has(k));
+  return false;
+}

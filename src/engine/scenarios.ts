@@ -2,9 +2,6 @@
 import { simulate, stack, type SimOptions } from './simulate.js';
 import type { Levers, Plan, Scenario, SimResult } from './types.js';
 
-/** For a price rise, the share of the rise we assume comes back as fewer wins: 10% dearer wins 5% fewer deals. */
-export const PRICE_WIN_LOSS = 0.5;
-
 export const PRESETS: Scenario[] = [
   {
     id: 'budget-cut',
@@ -15,7 +12,7 @@ export const PRESETS: Scenario[] = [
   {
     id: 'best-dries-up',
     label: 'Best channel dries up for a quarter',
-    says: 'The channel that brings the most revenue brings no leads for the first three months, and you stop spending on it.',
+    says: 'The channel that brings the most new bookings brings no leads for the first three months, and you stop spending on it.',
     levers: { pause: [{ channel: 'best', fromMonth: 0, months: 3 }] },
   },
   {
@@ -39,8 +36,8 @@ export const PRESETS: Scenario[] = [
   {
     id: 'price-up',
     label: 'Price up 10%',
-    says: 'Deals are worth 10% more, and we assume you win 5% fewer of them because of the higher price.',
-    levers: { dealSizePct: 0.1, winRatePct: -0.1 * PRICE_WIN_LOSS },
+    says: 'Deals are worth 10% more, and you win fewer of them. How many fewer is your price loss on the Channels step, which by default breaks even on average.',
+    levers: { priceRise: 0.1 },
   },
 ];
 
@@ -81,6 +78,7 @@ export function customScenario(label: string, levers: Levers): Scenario {
   if (levers.winRatePct) bits.push(`win rate ${pct(levers.winRatePct)}`);
   if (levers.cycleDays) bits.push(`sales cycle ${levers.cycleDays > 0 ? 'longer' : 'shorter'} by ${Math.abs(levers.cycleDays)} days`);
   if (levers.extraReps) bits.push(`${levers.extraReps > 0 ? 'add' : 'lose'} ${Math.abs(levers.extraReps)} reps`);
+  if (levers.priceRise) bits.push(`price ${pct(levers.priceRise)}`);
   for (const s of levers.slower ?? []) bits.push(`one channel ${s.days} days slower`);
   for (const p of levers.pause ?? []) bits.push(`${p.channel === 'best' ? 'best channel' : 'one channel'} off for ${p.months} months`);
   const says = bits.length ? `${bits.join(', ')}.` : 'No changes yet.';

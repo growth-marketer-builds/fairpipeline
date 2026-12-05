@@ -54,7 +54,7 @@ export function landingChart(months: MonthBand[], money: (v: number) => string, 
   const svg = s('svg', { class: 'chart', viewBox: `0 0 ${W} ${H}`, role: 'img' });
   const total = months.reduce((a, m) => a + m.p50, 0);
   const peak = months.reduce((a, m) => (m.p50 > a.p50 ? m : a), months[0]!);
-  svg.setAttribute('aria-label', `Revenue landing by month. Middle results add up to ${money(total)}. The biggest month is ${monthName(peak.month)} at ${money(peak.p50)}. The table below has every month.`);
+  svg.setAttribute('aria-label', `New bookings landing by month. Middle results add up to ${money(total)}. The biggest month is ${monthName(peak.month)} at ${money(peak.p50)}. The table below has every month.`);
   for (let v = 0; v <= top + 1e-9; v += step) {
     svg.append(s('line', { class: 'grid', x1: L, x2: W, y1: y(v), y2: y(v) }));
     svg.append(s('text', { x: L - 8, y: y(v) + 4, 'text-anchor': 'end' }, money(v)));
@@ -84,7 +84,7 @@ export function landingChart(months: MonthBand[], money: (v: number) => string, 
     {},
     svg,
     table(
-      'Revenue landing by month',
+      'New bookings landing by month',
       ['Month', 'Bad month (P10)', 'Middle (P50)', 'Good month (P90)'],
       months.map((m) => [monthName(m.month), money(m.p10), money(m.p50), money(m.p90)]),
     ),

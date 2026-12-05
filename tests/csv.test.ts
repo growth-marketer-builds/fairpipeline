@@ -1,6 +1,6 @@
 // CSV import with messy, real-world files from four CRM styles.
 import { describe, expect, it } from 'vitest';
-import { applyHistory, channelKindFor, defaultTargets, guessColumns, rangeOf, readDeals, readOutcome, summarise } from '../src/csv/history.js';
+import { applyHistory, channelKindFor, defaultTargets, guessColumns, rangeOf, readDeals, readOutcome, summarise, wilson } from '../src/csv/history.js';
 import { detectDateOrder, parseCsv, parseDate, parseMoney } from '../src/csv/read.js';
 import { orrinvaleDealsCsv } from '../src/samples/deals.js';
 import { ORRINVALE_PLAN } from '../src/samples/orrinvale.js';
@@ -152,6 +152,7 @@ describe('a messy Salesforce-style file, end to end', () => {
     'Holmere Travel;Webinar;20.02.2026;;Prospecting;"7.000"',
     'Quenford Print;Partner;not a date;01.03.2026;Closed Won;5000',
     'Velcombe Farms;Partner;25.02.2026;30.03.2026;Closed Lost;twelve',
+    'Kellwick Legal;Content;01.09.2026;;Prospecting;',
   ].join('\n');
 
   it('reads day-first dates, European money, and skips what it cannot read with a reason', () => {
@@ -160,7 +161,7 @@ describe('a messy Salesforce-style file, end to end', () => {
     const r = readDeals(rows, m);
     expect(r.dateOrder).toBe('DMY');
     expect(r.dateOrderSure).toBe(true);
-    expect(r.deals).toHaveLength(5);
+    expect(r.deals).toHaveLength(6);
     expect(r.skipped).toEqual([{ row: 7, why: 'no date created' }]);
     expect(r.notes[0]!.why).toMatch(/twelve/);
     expect(r.deals[0]!.amount).toBe(12500);
@@ -173,7 +174,22 @@ describe('a messy Salesforce-style file, end to end', () => {
     expect(web.winRate).toBeCloseTo(2 / 3, 10);
     // 84 days and 81 days: fewer than five, so lowest, middle and highest.
     expect(web.days).toEqual({ low: 81, likely: 82.5, high: 84 });
-    expect(web.deal).toEqual({ low: 9800, likely: 11150, high: 12500 });
+    // The year's average deal: the mean, plus and minus 1.28 standard errors.
+    expect(web.deal!.likely).toBeCloseTo(11150, 6);
+    expect(web.deal!.low).toBeCloseTo(11150 - 1.2816 * (1909.188 / Math.SQRT2), 0);
+    expect(web.recent).toBe(0);
+  });
+
+  it('leaves deals too new to have closed out of the win rate, and keeps the band sensible with few deals', () => {
+    const rows = parseCsv(csv.replace('Kellwick Legal;Content;01.09.2026', 'Kellwick Legal;Content;10.05.2026'), { keepBlank: true });
+    const hs = summarise(readDeals(rows, guessColumns(rows[0]!)).deals);
+    // The file now ends on 10 May, so deals from 10 February on are under 90 days old and wait.
+    expect(hs.find((h) => h.source === 'Webinar')!.recent).toBe(3);
+    expect(hs.find((h) => h.source === 'Webinar')!.winRate).toBeNull();
+    const all = wilson(3, 3);
+    expect(all.likely).toBe(1);
+    expect(all.low).toBeGreaterThan(0.5);
+    expect(all.low).toBeLessThan(0.9);
   });
 });
 

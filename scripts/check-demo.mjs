@@ -164,19 +164,25 @@ for (const [name, viewport] of SIZES) {
     await page.waitForFunction(() => document.querySelector('#board .reply-text:not([hidden])')?.textContent.trim().length > 0);
     if (!(await page.locator('#cfo h3').count())) problems.push(`${where}: no CFO read`);
     if (await wide(page)) problems.push(`${where}: step 5 scrolls sideways`);
-    // Keeping a fix changes the plan and the odds.
+    // Keeping a fix changes the plan and the odds: find a challenge whose fix changes the plan itself.
     const kept = await page.textContent('#odds .odds-big');
-    const keep = page.locator('#board .fix-result:not([hidden]) button');
-    if (await keep.count()) {
+    const keep = page.locator('#board .fix-result:not([hidden]) button:has-text("Keep this change in my plan")');
+    const tries = await page.locator('#board .c-tools > button').count();
+    for (let i = 0; i < tries && !(await keep.count()); i++) await page.click(`#board .c-tools > button >> nth=${i}`);
+    if (!(await keep.count())) problems.push(`${where}: no challenge offered a change to keep in the plan`);
+    else {
       await keep.first().click();
       await nav(page, 3);
       await page.waitForFunction((k) => document.querySelector('#odds .odds-big')?.textContent !== k, kept, { timeout: 15000 }).catch(() => problems.push(`${where}: keeping a fix did not change the odds`));
     }
 
-    // The board page: the plan next to its two worst what-ifs.
+    // The board page: commit, target and stretch first, the decision needed, then the two worst what-ifs.
     await nav(page, 6);
     await page.waitForSelector('#sheet .sheet-cols');
-    if (!(await page.textContent('#sheet')).includes('If:')) problems.push(`${where}: the board page has no what-ifs beside the plan`);
+    const sheetText = await page.textContent('#sheet');
+    if (!/Commit.*Target.*Stretch/s.test(sheetText)) problems.push(`${where}: the board page does not lead with commit, target and stretch`);
+    if (!sheetText.includes('The decision we need')) problems.push(`${where}: the board page has no decision`);
+    if (!sheetText.includes('What could knock it off course')) problems.push(`${where}: the board page has no what-ifs`);
     if (await wide(page)) problems.push(`${where}: step 6 scrolls sideways`);
     const [d] = await Promise.all([page.waitForEvent('download'), page.click('#save-plan-2')]);
     const planPath = await d.path();

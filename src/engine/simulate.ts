@@ -9,7 +9,20 @@
 //
 // Deals already in progress: when the channels were already running, leads from earlier months that
 // had not closed by the start of the period still close in it. A longer sales cycle pushes those back too.
-import { mulberry32, poissonInv, quantile, triangular, triangularMean } from './random.js';
+//
+// The market: one draw per run is shared by every channel. With a market setting of r, each channel's
+// win rate, lead to opportunity and deal size are read at normalCdf(r x m + sqrt(1 - r^2) x own), where m
+// is the shared draw on the normal curve, and days to close at the mirror of it, so a bad market is bad
+// everywhere at once. Each input keeps its own triangular range; only how they move together changes.
+
+/** Inputs the shared market moves, and which way: -1 means a bad market makes the number bigger. */
+const MARKET_SIGN: Partial<Record<Lever, 1 | -1>> = { leadToOpp: 1, oppToWin: 1, dealSize: 1, daysToClose: -1 };
+
+/** The market setting a plan uses: missing means 0.5, and it stays between 0 and 0.9. */
+export const marketOf = (plan: Plan): number => Math.min(0.9, Math.max(0, plan.market ?? 0.5));
+/** The price loss a plan uses: missing means 0.5 / 1 / 1.5, so a price rise breaks even on average. */
+export const priceLossOf = (plan: Plan) => plan.priceLoss ?? { low: 0.5, likely: 1, high: 1.5 };
+import { mulberry32, normalCdf, normalInv, poissonInv, quantile, triangular, triangularMean } from './random.js';
 import type { Channel, ChannelResult, Lever, Levers, MonthBand, Plan, SimResult } from './types.js';
 
 /** Average days in a month. */
@@ -62,6 +75,7 @@ export function stack(list: Levers[]): Levers {
     out.winRatePct = mul(out.winRatePct, l.winRatePct);
     if (l.cycleDays) out.cycleDays = (out.cycleDays ?? 0) + l.cycleDays;
     if (l.extraReps) out.extraReps = (out.extraReps ?? 0) + l.extraReps;
+    if (l.priceRise) out.priceRise = (1 + (out.priceRise ?? 0)) * (1 + l.priceRise) - 1;
     if (l.pause?.length) out.pause = [...(out.pause ?? []), ...l.pause];
     if (l.slower?.length) out.slower = [...(out.slower ?? []), ...l.slower];
   }
@@ -98,11 +112,19 @@ export function simulate(plan: Plan, levers: Levers = {}, opts: SimOptions = {})
   const extraDays = levers.cycleDays ?? 0;
   const slowerBy = channels.map((c) => (levers.slower ?? []).filter((x) => x.channel === c.id).reduce((a, x) => a + x.days, 0));
   const reps = Math.max(0, plan.team.reps + (opts.repsDelta ?? 0));
-  const extraReps = Math.max(0, levers.extraReps ?? 0);
+  // New reps count from the end of their ramp; reps who leave are gone from the first month.
+  const extraReps = levers.extraReps ?? 0;
   const perRep = plan.team.oppsPerRep;
-  const capacity = (m: number) => (reps + (m >= plan.team.rampMonths ? extraReps : 0)) * perRep;
+  const capacity = (m: number) => Math.max(0, reps + (extraReps < 0 || m >= plan.team.rampMonths ? extraReps : 0)) * perRep;
+  const rho = marketOf(plan);
+  const rest = Math.sqrt(1 - rho * rho);
+  const priceRise = levers.priceRise ?? 0;
+  const loss = priceLossOf(plan);
 
   const rng = mulberry32(seed);
+  // The market and the price loss use their own streams, so turning them on leaves every other draw in step.
+  const marketRng = mulberry32((seed ^ 0x5bd1e995) >>> 0);
+  const priceRng = mulberry32((seed ^ 0x27d4eb2f) >>> 0);
   const totals = new Float64Array(trials);
   const monthly: Float64Array[] = Array.from({ length: N }, () => new Float64Array(trials));
   const chRev = new Float64Array(C);
@@ -120,12 +142,17 @@ export function simulate(plan: Plan, levers: Levers = {}, opts: SimOptions = {})
   const lagNow = new Int32Array(C);
 
   for (let t = 0; t < trials; t++) {
+    const mood = rho > 0 ? normalInv(marketRng()) : 0;
+    const pu = priceRng();
+    const priceWin = priceRise ? Math.max(0, 1 - triangular(pu, loss.low, loss.likely, loss.high) * priceRise) : 1;
     // One draw per input per channel, always in the same order, so runs stay in step across what-ifs.
     for (let i = 0; i < C; i++) {
       const c = channels[i]!;
       const draw = (input: Lever | 'spend', r: { low: number; likely: number; high: number }) => {
-        const u = rng();
+        let u = rng();
         if (opts.fix && opts.fix.channel === c.id && opts.fix.input === input) return opts.fix.value;
+        const sign = input === 'spend' ? undefined : MARKET_SIGN[input];
+        if (rho > 0 && sign) u = normalCdf(sign * rho * mood + rest * normalInv(u));
         return triangular(u, r.low, r.likely, r.high);
       };
       spend[i] = draw('spend', c.spend);
@@ -167,8 +194,8 @@ export function simulate(plan: Plan, levers: Levers = {}, opts: SimOptions = {})
         } else {
           if (paused[i]![m]) continue;
           const monthLeads = leads[i]! * (c.paid ? spendMul : 1) * leadsMul;
-          expected = monthLeads * l2o[i]! * worked * clamp01(o2w[i]! * winMul);
-          size = deal[i]! * dealMul;
+          expected = monthLeads * l2o[i]! * worked * clamp01(o2w[i]! * winMul * priceWin);
+          size = deal[i]! * dealMul * (1 + priceRise);
         }
         const land = m + lagNow[i]!;
         if (land < 0 || land >= N) continue;

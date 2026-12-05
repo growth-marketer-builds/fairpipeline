@@ -1,6 +1,7 @@
-// "What moves the odds most": hold one input at its low, then at its high, with everything else still
+// "What moves the odds most": hold one input at its P10, then at its P90, with everything else still
 // ranging, and see how far the chance of hitting the target moves. The same random runs are used each
 // time, so the only difference is the input being held. The biggest swings are the assumptions to check.
+import { triangular } from './random.js';
 import { LEVERS, simulate } from './simulate.js';
 import type { Lever, Plan, SimResult, Swing } from './types.js';
 
@@ -20,8 +21,11 @@ export function* sensitivitySteps(plan: Plan, base: SimResult, trials = 1500): G
     for (const input of LEVERS) {
       const r = c[input];
       if (r.high <= r.low) continue;
+      // Held at the P10 and P90 of the range, not its edges, which the range gives almost no weight.
       // For days to close, the high end is the worse one.
-      const [worseValue, betterValue] = input === 'daysToClose' ? [r.high, r.low] : [r.low, r.high];
+      const p10 = triangular(0.1, r.low, r.likely, r.high);
+      const p90 = triangular(0.9, r.low, r.likely, r.high);
+      const [worseValue, betterValue] = input === 'daysToClose' ? [p90, p10] : [p10, p90];
       const worse = simulate(plan, {}, { ...opts, fix: { channel: c.id, input, value: worseValue } });
       const better = simulate(plan, {}, { ...opts, fix: { channel: c.id, input, value: betterValue } });
       yield;

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>FairPipeline: the odds of hitting your revenue target</title>
+    <title>FairPipeline: the odds of hitting your new bookings target</title>
     <meta
       name="description"
       content="Plan your pipeline channel by channel with low, likely and high numbers. FairPipeline runs your plan thousands of times and shows the chance of hitting your target, when the money lands and which assumption matters most. Runs in your browser."
@@ -12,8 +12,8 @@
     <meta name="referrer" content="no-referrer" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://growth-marketer-builds.github.io/fairpipeline/" />
-    <meta property="og:title" content="FairPipeline: the odds of hitting your revenue target" />
-    <meta property="og:description" content="Ranges, not single numbers. See the chance of hitting your target, when the revenue lands, and what a budget cut or a slower sales cycle does to the odds. Free, and runs in your browser." />
+    <meta property="og:title" content="FairPipeline: the odds of hitting your new bookings target" />
+    <meta property="og:description" content="Ranges, not single numbers. See the chance of hitting your target, when the bookings land, and what a budget cut or a slower sales cycle does to the odds. Free, and runs in your browser." />
     <meta name="color-scheme" content="light" />
     <link rel="icon" href="logo.svg" type="image/svg+xml" />
     <link rel="preload" href="fonts/newsreader-latin.woff2" as="font" type="font/woff2" crossorigin />
@@ -86,9 +86,13 @@
       <!-- Step 1: Start -->
       <section class="step" data-step="1" aria-labelledby="s1-h">
         <div class="hero">
-          <h1 id="s1-h" tabindex="-1">See the odds of hitting your revenue target.</h1>
+          <h1 id="s1-h" tabindex="-1">See the odds of hitting your new bookings target.</h1>
           <p class="lede">Plan each channel with a low, a likely and a high number. FairPipeline runs your plan thousands of times and shows the chance of hitting the target, the month the money lands, and which assumption matters most.</p>
         </div>
+        <section class="panel preview" aria-labelledby="preview-h">
+          <h2 class="small-h" id="preview-h">What you get, for a made-up company</h2>
+          <div id="preview"><p class="status">Running the example…</p></div>
+        </section>
 
         <h2 class="small-h" id="start-h">How do you want to start?</h2>
         <ul class="starts" aria-labelledby="start-h">
@@ -177,6 +181,28 @@
           </div>
           <label class="switch"><input type="checkbox" id="already" /> <span>These channels were already running before the period starts, so deals in progress close in the first months</span></label>
         </section>
+
+        <section class="panel" aria-labelledby="market-h">
+          <h2 id="market-h">The market</h2>
+          <div class="field">
+            <label for="m-market">How much a good or bad year moves every channel together</label>
+            <select id="m-market" aria-describedby="m-market-hint">
+              <option value="0">Not at all: each channel has its own luck</option>
+              <option value="0.5">Some (the default)</option>
+              <option value="0.8">A lot: one market sets every channel</option>
+            </select>
+            <p class="hint" id="m-market-hint">In a bad year, win rates, deal sizes and lead to opportunity fall, and deals take longer, in every channel at once. Without this, channels cancel each other out and the spread looks narrower than it is.</p>
+          </div>
+          <fieldset class="field loss">
+            <legend>If you raise prices, the share of the rise you lose in wins</legend>
+            <div class="loss-grid">
+              <div><label for="m-loss-low">Low %</label><input id="m-loss-low" type="number" inputmode="numeric" min="0" max="500" step="5" /></div>
+              <div><label for="m-loss-likely">Likely %</label><input id="m-loss-likely" type="number" inputmode="numeric" min="0" max="500" step="5" /></div>
+              <div><label for="m-loss-high">High %</label><input id="m-loss-high" type="number" inputmode="numeric" min="0" max="500" step="5" /></div>
+            </div>
+            <p class="hint">100% is about break-even: 10% dearer, 10% fewer wins. 50% loses half as many. Used by the "Price up 10%" what-if.</p>
+          </fieldset>
+        </section>
         <p id="plan-problems" class="error" role="alert"></p>
         <div class="actions">
           <button type="button" class="button primary" id="to-3">See the odds</button>
@@ -188,7 +214,7 @@
         <p class="step-of">Step 3 of 6</p>
         <h1 id="s3-h" tabindex="-1">Target and odds</h1>
         <div class="target-grid panel">
-          <div class="field"><label for="p-target">Revenue target</label><input id="p-target" type="text" inputmode="decimal" autocomplete="off" aria-describedby="p-target-hint" /><p class="hint" id="p-target-hint">New revenue in the period, such as 2.5M or 800000.</p></div>
+          <div class="field"><label for="p-target">New bookings target</label><input id="p-target" type="text" inputmode="decimal" autocomplete="off" aria-describedby="p-target-hint" /><p class="hint" id="p-target-hint">First-year value of new deals won in the period, such as 2.5M or 800000. Renewals and expansion are not counted.</p></div>
           <div class="field"><label for="p-start">Period starts</label><input id="p-start" type="month" /></div>
           <div class="field">
             <label for="p-months">Length</label>
@@ -265,9 +291,10 @@
         <h1 id="s5-h" tabindex="-1">The board room</h1>
         <p class="lede">Hard questions before the real meeting. Every challenge points at a number in your plan, and we check it.</p>
         <ul class="legend-list">
-          <li><span class="tag tag-checked">Checked</span> we recomputed the number, compared it with your file, or ran the what-if again.</li>
+          <li><span class="tag tag-built">From your numbers</span> written by this page from your plan, so its numbers are yours by design.</li>
+          <li><span class="tag tag-checked">Number checked</span> written by the AI. The number it quotes is the one its check names, for the channel and input the line talks about. The rest of the sentence is the AI's view.</li>
           <li><span class="tag tag-opinion">Opinion</span> we could not check it, so weigh it yourself.</li>
-          <li><b>Try the fix</b> changes the assumption it targets and runs your plan again.</li>
+          <li>The button under a challenge says what it changes, such as "Use your history: 19%", and runs your plan again.</li>
         </ul>
         <details class="panel ai" id="ai-panel">
           <summary>Use AI for sharper challenges (optional)</summary>

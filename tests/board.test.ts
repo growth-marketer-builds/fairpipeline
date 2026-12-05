@@ -124,8 +124,9 @@ describe('fixed challenges (no key)', () => {
 
   it('find where the plan is more hopeful than the file, biggest first', () => {
     const g = historyGaps(ctx);
-    expect(g[0]!.name).toBe('Events');
-    expect(g[0]!.input).toBe('oppToWin');
+    // The example file was made with fewer Events wins and slower Partners deals than the plan.
+    expect(g.some((x) => x.name === 'Events' && x.input === 'oppToWin')).toBe(true);
+    expect(g.some((x) => x.name === 'Partners' && x.input === 'daysToClose')).toBe(true);
     for (let i = 1; i < g.length; i++) expect(g[i - 1]!.hope).toBeGreaterThanOrEqual(g[i]!.hope);
     expect(historyGaps(bare)).toEqual([]);
   });
@@ -154,14 +155,16 @@ describe('the evidence check', () => {
   const o = (check: Objection['check'], text = 'A challenge.'): Objection => ({ persona: 'cfo', text, check });
 
   it('checks a plan input, and calls a wrong one an opinion', () => {
-    expect(verify(o({ type: 'input', channel: 'events', input: 'oppToWin', value: 28 }), ctx, say()).status).toBe('checked');
-    expect(verify(o({ type: 'input', channel: 'events', input: 'oppToWin', value: 40 }), ctx, say()).status).toBe('opinion');
-    expect(verify(o({ type: 'input', channel: 'nowhere', input: 'oppToWin', value: 28 }), ctx, say()).status).toBe('opinion');
+    const line = 'A 28% win rate in Events is hopeful.';
+    expect(verify(o({ type: 'input', channel: 'events', input: 'oppToWin', value: 28 }, line), ctx, say()).status).toBe('checked');
+    expect(verify(o({ type: 'input', channel: 'events', input: 'oppToWin', value: 40 }, line), ctx, say()).status).toBe('opinion');
+    expect(verify(o({ type: 'input', channel: 'nowhere', input: 'oppToWin', value: 28 }, line), ctx, say()).status).toBe('opinion');
   });
 
   it('checks history against the file, and is an opinion with no file', () => {
     const h = ctx.history['events']!;
-    const v = verify(o({ type: 'history', channel: 'events', input: 'oppToWin', value: Math.round(h.winRate! * 100) }), ctx, say());
+    const won = Math.round(h.winRate! * 100);
+    const v = verify(o({ type: 'history', channel: 'events', input: 'oppToWin', value: won }, `Your file shows a ${won}% win rate in Events.`), ctx, say());
     expect(v.status).toBe('checked');
     expect(v.evidence).toContain(`${h.won + h.lost} closed`);
     expect(verify(o({ type: 'history', channel: 'events', input: 'oppToWin', value: 50 }), ctx, say()).status).toBe('opinion');
@@ -170,25 +173,41 @@ describe('the evidence check', () => {
 
   it('reruns a what-if to check the odds it quotes', () => {
     const s = ctx.scenarios.find((x) => x.scenario.id === 'longer-cycle')!;
-    expect(verify(o({ type: 'scenario', scenario: 'longer-cycle', value: Math.round(s.result.pHit * 100) }), ctx, say()).status).toBe('checked');
+    const after = Math.round(s.result.pHit * 100);
+    expect(verify(o({ type: 'scenario', scenario: 'longer-cycle', value: after }, `With longer cycles the chance falls to ${after}%.`), ctx, say()).status).toBe('checked');
     expect(verify(o({ type: 'scenario', scenario: 'longer-cycle', value: Math.round(s.result.pHit * 100) + 9 }), ctx, say()).status).toBe('opinion');
     expect(verify(o({ type: 'scenario', scenario: 'made-up', value: 10 }), ctx, say()).status).toBe('opinion');
   });
 
+  it('never vouches for a true number borrowed for a different claim', () => {
+    const chance = Math.round(ctx.base.pHit * 100);
+    const paid = ctx.plan.channels.find((c) => c.on && c.id !== 'events')!;
+    // The chance of hitting the target, quoted as a win rate.
+    const borrowed = verify(o({ type: 'result', metric: 'pHit', value: chance }, `Your ${paid.name} win rate is ${chance}%, which no software company has ever achieved.`), ctx, say());
+    expect(borrowed.status).not.toBe('checked');
+    // A number about something outside the plan.
+    expect(verify(o({ type: 'none' }, `Competitors grow ${chance}% a year.`), ctx, say()).status).toBe('dropped');
+    // Numbers in words are read too.
+    expect(verify(o({ type: 'none' }, 'Sixty-three percent of buyers will walk.'), ctx, say()).status).toBe('dropped');
+    expect(verify(o({ type: 'none' }, 'Double the events budget and see.'), ctx, say()).status).toBe('dropped');
+    // The check passes, but the line names a different channel.
+    expect(verify(o({ type: 'input', channel: 'events', input: 'oppToWin', value: 28 }, `A 28% win rate in ${paid.name} is hopeful.`), ctx, say()).status).not.toBe('checked');
+  });
+
   it('checks results and drivers', () => {
-    expect(verify(o({ type: 'result', metric: 'p10', value: ctx.base.p10 }), ctx, say()).status).toBe('checked');
+    expect(verify(o({ type: 'result', metric: 'p10', value: ctx.base.p10 }, `In a bad year (P10) you bring in ${say().money(ctx.base.p10)}.`), ctx, say()).status).toBe('checked');
     expect(verify(o({ type: 'result', metric: 'pHit', value: 99 }), ctx, say()).status).toBe('opinion');
     const top = ctx.swings[0]!;
-    expect(verify(o({ type: 'driver', channel: top.channel, input: top.input }), ctx, say()).status).toBe('checked');
+    expect(verify(o({ type: 'driver', channel: top.channel, input: top.input }, `${top.label} carries this plan.`), ctx, say()).status).toBe('checked');
     const low = ctx.swings[ctx.swings.length - 1]!;
     expect(verify(o({ type: 'driver', channel: low.channel, input: low.input }), ctx, say()).status).toBe('opinion');
   });
 
   it('greys out a challenge with nothing to check, and drops one quoting a number not in the plan', () => {
     expect(verify(o({ type: 'none' }, 'Feels optimistic.'), ctx, say()).status).toBe('opinion');
-    const d = verify(o({ type: 'result', metric: 'p10', value: ctx.base.p10 }, 'Your P10 is $1.1M.'), ctx, say());
+    const d = verify(o({ type: 'result', metric: 'p10', value: ctx.base.p10 }, 'Your P10 is $123K.'), ctx, say());
     expect(d.status).toBe('dropped');
-    expect(d.why).toContain('$1.1M');
+    expect(d.why).toContain('$123K');
   });
 });
 
@@ -207,7 +226,7 @@ describe('try the fix', () => {
   });
 
   it('handles reps, target and what-if fixes, and keeps rates within 0 and 1', () => {
-    expect(tryFix(ctx, { kind: 'reps', reps: 11 }).after.pHit).toBeGreaterThan(ctx.base.pHit);
+    expect(tryFix(ctx, { kind: 'reps', reps: 7 }).after.pHit).toBeLessThan(ctx.base.pHit);
     expect(tryFix(ctx, { kind: 'target', target: ctx.base.p10 }).after.pHit).toBeGreaterThan(0.85);
     expect(tryFix(ctx, { kind: 'levers', levers: { cycleDays: 30 } }).after.pHit).toBeLessThan(ctx.base.pHit);
     const { plan } = applyFix(ctx.plan, { kind: 'range', channel: 'events', input: 'oppToWin', to: { low: 0.5, likely: 2, high: -1 } });
@@ -274,7 +293,7 @@ describe('AI lines from a stand-in reply', () => {
   });
 
   it('reads a reply to an answer back', () => {
-    const o = parseReply(JSON.stringify({ text: 'Fair, but check 28%.', check_type: 'input', channel: 'events', input: 'oppToWin', value: 28 }), 'ceo');
+    const o = parseReply(JSON.stringify({ text: 'Fair, but the 28% win rate in Events still needs proof.', check_type: 'input', channel: 'events', input: 'oppToWin', value: 28 }), 'ceo');
     expect(o.persona).toBe('ceo');
     expect(verify(o, ctx, say()).status).toBe('checked');
   });

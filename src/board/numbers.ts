@@ -19,7 +19,21 @@ export interface Quoted {
   halfStep: number;
 }
 
-const WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, twenty: 20, thirty: 30, forty: 40, fifty: 50, ninety: 90, half: 50 };
+const WORDS: Record<string, number> = {
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15,
+  sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, hundred: 100,
+};
+const WORD_RE = Object.keys(WORDS).join('|');
+/** Shares and multiples said in words: "half of", "a third", "double", "twice". Read as a percent. */
+const SHARE_WORDS: [RegExp, number][] = [
+  [/\b(?:by\s+)?half\b(?=\s+(?:of|the|as|more|less|fewer|again)\b)|\bby\s+half\b|\bhalve[sd]?\b/gi, 50],
+  [/\btwo[- ]thirds\b/gi, 67],
+  [/\b(?:a|one)[- ]third\b/gi, 33],
+  [/\bthree[- ]quarters\b/gi, 75],
+  [/\b(?:a|one)[- ]quarter\b(?=\s+(?:of|more|less|fewer|as)\b)|\bby\s+a\s+quarter\b/gi, 25],
+  [/\b(?:double[sd]?|doubling|twice)\b/gi, 100],
+  [/\b(?:triple[sd]?|tripling|three times)\b/gi, 200],
+];
 
 /** Labels that contain digits but are names, not quoted numbers. */
 const NAMES = /\b(?:P10|P50|P90|Q[1-4]|H[12]|FY\s?\d{2,4})\b/gi;
@@ -57,11 +71,22 @@ export function quotedNumbers(text: string): Quoted[] {
     value *= mult;
     out.push({ raw: m[0].trim(), value, unit, halfStep: halfStepOf(digits, mult) });
   }
-  // Small numbers in words: "two reps", "three questions".
-  for (const w of s.toLowerCase().matchAll(/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|ninety)\b(\s+(?:percent|days?|months?|points?))?/g)) {
-    const tail = (w[2] ?? '').trim();
-    const unit: Quoted['unit'] = tail.startsWith('percent') ? 'pct' : tail.startsWith('day') ? 'days' : tail.startsWith('month') ? 'months' : tail.startsWith('point') ? 'points' : 'plain';
-    out.push({ raw: w[0], value: WORDS[w[1]!]!, unit, halfStep: 0.5 });
+  // Numbers in words: "two reps", "sixty-five percent", "ninety days".
+  let rest = s;
+  for (const [re, v] of SHARE_WORDS) {
+    rest = rest.replace(re, (m) => {
+      out.push({ raw: m.trim(), value: v, unit: 'pct', halfStep: 0.5 });
+      return ' ';
+    });
+  }
+  const wordRe = new RegExp(`\\b(${WORD_RE})(?:[- ](${WORD_RE}))?\\b(\\s+(?:per\\s?cent|percent|days?|months?|weeks?|points?|percentage points))?`, 'gi');
+  for (const w of rest.matchAll(wordRe)) {
+    const a = WORDS[w[1]!.toLowerCase()]!;
+    const b = w[2] ? WORDS[w[2].toLowerCase()]! : 0;
+    const value = a === 100 ? 100 : b === 100 ? a * 100 : a + b;
+    const tail = (w[3] ?? '').trim().toLowerCase();
+    const unit: Quoted['unit'] = /cent/.test(tail) ? 'pct' : tail.startsWith('day') ? 'days' : tail.startsWith('week') ? 'days' : tail.startsWith('month') ? 'months' : tail.startsWith('point') ? 'points' : 'plain';
+    out.push({ raw: w[0], value: tail.startsWith('week') ? value * 7 : value, unit, halfStep: 0.5 });
   }
   return out;
 }
@@ -95,9 +120,9 @@ const SAME: Record<Quoted['unit'], Unit[]> = {
   plain: ['count', 'days', 'months'],
 };
 
-/** Which fact, if any, a quoted number matches. */
-export function matchFact(q: Quoted, facts: Fact[]): Fact | null {
-  for (const f of facts) if (SAME[q.unit].includes(f.unit) && close(q, f)) return f;
+/** Which fact, if any, a quoted number matches. With `fits`, only a fact the line is about counts. */
+export function matchFact(q: Quoted, facts: Fact[], fits?: (f: Fact) => boolean): Fact | null {
+  for (const f of facts) if (SAME[q.unit].includes(f.unit) && close(q, f) && (!fits || fits(f))) return f;
   return null;
 }
 
@@ -110,14 +135,17 @@ export interface LineCheck {
   numbers: number;
 }
 
-/** Checks every number in a line against the plan. */
-export function checkLine(text: string, facts: Fact[]): LineCheck {
+/**
+ * Checks every number in a line against the plan. With `fits`, a number only counts when it matches a
+ * fact the line is about, so a true number cannot be borrowed for a different claim.
+ */
+export function checkLine(text: string, facts: Fact[], fits?: (f: Fact) => boolean): LineCheck {
   const qs = quotedNumbers(text);
   const unknown: string[] = [];
   const matched: { raw: string; label: string }[] = [];
   for (const q of qs) {
     if (q.unit === 'plain' && FREE_COUNTS.has(q.value)) continue;
-    const f = matchFact(q, facts);
+    const f = matchFact(q, facts, fits);
     if (f) matched.push({ raw: q.raw, label: f.label });
     else unknown.push(q.raw);
   }
