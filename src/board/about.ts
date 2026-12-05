@@ -10,7 +10,7 @@ const TOPICS: [string, RegExp][] = [
   ['p20', /\bp20\b|\bcommit\w*\b/i],
   ['p50', /\bp50\b|\bmiddle\b|\bmedian\b|\btypical\b|\bcentral\b|\bmidpoint\b|\b50th\s+percentile\b|\bhalf\s+(?:the\s+time|of\s+(?:the\s+)?(?:runs|years))\b/i],
   ['p80', /\bp80\b|\bstretch\b/i],
-  ['p90', /\bp90\b|\b(?:good|strong|great)\s+(?:year|one|run)\b|\bbest case\b|\bupside\b|\boptimistic\b|\b90th\s+percentile\b|\b(?:best|top)\s+tenth\b/i],
+  ['p90', /\bp90\b|\b(?:good|strong|great)\s+(?:year|one|run)\b|\bbest case\b|\bupside\b|\boptimistic\b|\b90th\s+percentile\b|\b(?:best|top)\s+tenth\b|\bone\s+(?:year|run|time)\s+in\s+ten\b(?:[^.]|\.(?=\d)){0,40}\b(?:or\s+(?:more|better|above)|at\s+least|more\s+than|above|tops?)\b/i],
   ['mean', /\baverag(?:e|ed|es|ing)\b|\bmean\b|\bexpected?\b/i],
   ['win', /\blogos?\b|\b(?:new\s+)?(?:customers|clients|accounts)\b|\bwin(?:s|ning)?\b|\bwon\b|\blost\b|\bclose rate\b|\bclos(?:ed|es|ing)\b|\bsign(?:s|ed|ing)?\b|\bconver\w*\b/i],
   ['deal', /\bdeals?\b|\bsale\b|\bworth\b|\bapiece\b|\bpays\b|\bdeal size\b|\bcontracts?\b|\bACV\b|\bprice\w*\b|\bsmaller\b|\blarger\b/i],
@@ -38,7 +38,9 @@ export function topics(s: string, plan?: Plan): Set<string> {
   for (const [k, re] of TOPICS) if (re.test(s)) out.add(k);
   for (const c of plan?.channels ?? []) {
     const name = c.name.trim();
-    if (name && new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(s)) out.add(`ch:${c.id}`);
+    // "Partner deals" and "an Events booth" name the Partners and Events channels: the singular counts too.
+    const stem = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/s$/i, '');
+    if (name && new RegExp(`\\b${stem}s?(?:['’]s?)?\\b`, 'i').test(s)) out.add(`ch:${c.id}`);
   }
   return out;
 }

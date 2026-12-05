@@ -319,7 +319,16 @@ function otherCurrency(text: string, at: number, len: number, sym: string, code:
     /^\s*,\s*(?:(?:all\s+)?in\s+)?([A-Za-z]+(?:\s+[A-Za-z]+)?)/.exec(sameSentence) ??
     /^\s*(?:that|this|it|these|those|all|the\s+figures?|the\s+numbers?|figures?|numbers?)\s+(?:is|are|was|were|['’]s)\s+(?:all\s+)?(?:in\s+)?([A-Za-z]+(?:\s+[A-Za-z]+)?)/i.exec(nextSentence);
   const name = named ? CURRENCY_NAMES.find(([re]) => re.test(named[1]!)) : undefined;
-  return name && name[1] !== code ? named![1]!.trim() : null;
+  if (name && name[1] !== code) return named![1]!.trim();
+  // A currency set earlier in the same sentence: "In pounds, the typical year is 8.2M". Only a name that is not
+  // the plan's own counts, so "In dollars, the typical year is $8.2M" keeps its tick.
+  const stops = [...head.matchAll(/[.?!](?=\s|$)/g)];
+  const lead = head.slice(stops.length ? stops[stops.length - 1]!.index! + 1 : 0);
+  for (const m of lead.matchAll(/\b(?:in|into|measured\s+in|priced\s+in|counted\s+in)\s+([A-Za-z]+(?:\s+[A-Za-z]+)?)/gi)) {
+    const earlier = CURRENCY_NAMES.find(([re]) => re.test(m[1]!));
+    if (earlier && earlier[1] !== code) return m[1]!.trim();
+  }
+  return null;
 }
 /** Currency names and the code each stands for: "in euros", "Canadian", "Australian dollars". */
 const CURRENCY_NAMES: [RegExp, string][] = [
@@ -743,6 +752,8 @@ const PER_HEAD_CLAUSE = /\bper\s+(?:single\s+)?(?:sales\s+)?(?:rep|seller|salesp
 /** Deals or runs that are lost or churn, right after the figure: "323 deals that churn", "22% of opportunities it lost before". */
 const LOSS_AFTER = /^\s*(?:[\w-]+\s+){0,4}?(?:that|which|who|it|they|you|we)\s+(?:(?:had|have|has|then|later)\s+)?(?:churn\w*|cancel\w*|lapse\w*|lost|los(?:e|es)|miss\w*|walk\w*\s+away|f[ae]ll\s+through|slip\w*|stall\w*)\b/i;
 /** A change said before a result as it stands: "The chance falls to 75%". A what-if's result may move; the plan's does not. */
+const OTHER_OWNER = /\b(?:(?:our|their|a|the|one|another|each)\s+)?(?:(?:main|biggest|closest|nearest|largest)\s+)?(?:rivals?|competitors?|competition|peers?|peer\s+group|industry|sector|market|benchmark|category)(?:['’]s?)?(?=\s+(?:\w+\s+){0,3}(?:is|are|was|were|sits?|runs?|comes?|of|at|averages?|hits?|gets?|wins?|closes?|books?|=)\b)/i;
+
 const MOVES_TO = /\b(?:falls?|fell|drops?|dropped|slips?|slipped|sinks?|sank|cut|(?:is|was)\s+cut|rises?|rose|climbs?|climbed|jumps?|jumped|grows?|grew|goes\s+(?:up|down)|went\s+(?:up|down))\s+to\s+(?:about\s+|around\s+)?$/i;
 /** Something other than the plan's target named in the clause: "the stretch target", "the target is $6.4M". */
 const OTHER_TARGET = /\b(?:stretch|internal|board|investor|revised|new|next\s+year['’]s)\s+(?:target|goal|number)\b/i;
@@ -787,6 +798,9 @@ function otherFigure(text: string, c: Exclude<Check, { type: 'none' } | { type: 
       if (/\bever\b/i.test(before + after)) return `The line gives ${q.raw} as the chance the team is ever over capacity, and the check is of the share of months over capacity.`;
     }
   }
+  // A figure said of someone else: "Our rival's win rate is 58%", "The industry median is $8.2M".
+  const other = OTHER_OWNER.exec(before);
+  if (other) return `The line gives ${q.raw} for ${other[0].trim().toLowerCase().replace(/['’]s?$/, '')}, and the check is of your plan.`;
   if (c.type === 'scenario' && PER_HEAD_CLAUSE.test(before + ' ' + after)) return `The line splits ${q.raw} per person or channel, and the what-if's chance is for the whole plan.`;
   if (c.type === 'scenario' && /\beach\s+(?:has|have|gets?|sees?)\s+(?:a\s+|an\s+)?$/i.test(before)) return `The line splits ${q.raw} per person or channel, and the what-if's chance is for the whole plan.`;
   if (LOSS_AFTER.test(after) && !(chance && /^\s*(?:chance|odds)\b/i.test(after) && !MISS.test(after))) return `The line gives ${q.raw} for deals or opportunities that are lost, and the check is not of those.`;
@@ -1020,7 +1034,8 @@ function clauseWords(text: string, c: Exclude<Check, { type: 'none' } | { type: 
     B.forEach((x, i) => CAUSE.has(x.w) && (v = i));
     if (v >= 0) B = B.slice(v + 1);
   }
-  const names = ctx.plan.channels.filter((x) => x.on && x.name.trim()).flatMap((x) => toks(x.name).map((y) => y.w));
+  // "Partner deal size" names the Partners channel: a name's singular is the name too.
+  const names = ctx.plan.channels.filter((x) => x.on && x.name.trim()).flatMap((x) => toks(x.name).flatMap((y) => (/[a-z]s$/.test(y.w) ? [y.w, y.w.slice(0, -1)] : [y.w])));
   const kinds: Set<string>[] = [PLAIN, new Set([ctx.plan.currency.toLowerCase(), ...names])];
   // After a number for the whole plan, a channel is named only beside the rest: "on Paid search, Events and the other three channels".
   const restOfSentence = text.slice(at + q.raw.length).split(/[.?!](?=\s|$)/)[0]!;

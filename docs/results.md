@@ -213,6 +213,15 @@ only as far as the next fresh set shows:
 | Thirteenth | 213 | 2 (1%) | 224 | 1 (0.4%) | 305 | 82 (27%) |
 | Fourteenth | 179 | 2 (1%) | 202 | 5 (2.5%) | 228 | 100 (44%) |
 
+## A frozen set from a session that never saw the rules
+
+On 5 December 2026 a separate session wrote a set of honest lines and lines about other figures without seeing
+the code, and the file was locked before any fix. It found kinds the reviews had missed: a figure said of a
+rival, the industry or the market; a currency named earlier in the sentence ("In pounds, the typical year is
+8.2M"); a channel named in the singular ("Partner deals"); and "one year in ten books $10.2M or more" for the
+P90. Each is now read by kind, and `tests/board-reading-kinds.test.ts` checks fresh wordings of each rather than
+the set's own lines.
+
 ## What these results do not show
 
 - **Whether your ranges are right.** Only your own history can tell you that.
