@@ -752,7 +752,9 @@ const PER_HEAD_CLAUSE = /\bper\s+(?:single\s+)?(?:sales\s+)?(?:rep|seller|salesp
 /** Deals or runs that are lost or churn, right after the figure: "323 deals that churn", "22% of opportunities it lost before". */
 const LOSS_AFTER = /^\s*(?:[\w-]+\s+){0,4}?(?:that|which|who|it|they|you|we)\s+(?:(?:had|have|has|then|later)\s+)?(?:churn\w*|cancel\w*|lapse\w*|lost|los(?:e|es)|miss\w*|walk\w*\s+away|f[ae]ll\s+through|slip\w*|stall\w*)\b/i;
 /** A change said before a result as it stands: "The chance falls to 75%". A what-if's result may move; the plan's does not. */
-const OTHER_OWNER = /\b(?:(?:our|their|a|the|one|another|each)\s+)?(?:(?:main|biggest|closest|nearest|largest)\s+)?(?:rivals?|competitors?|competition|peers?|peer\s+group|industry|sector|market|benchmark|category)(?:['’]s?)?(?=\s+(?:\w+\s+){0,3}(?:is|are|was|were|sits?|runs?|comes?|of|at|averages?|hits?|gets?|wins?|closes?|books?|=)\b)/i;
+const OTHER_OWNER = /\b(?:(?:our|their|a|the|one|another|each)\s+)?(?:(?:main|biggest|closest|nearest|largest)\s+)?(?:rivals?|competitors?|competition|peers?|peer\s+group|industry|sector|market|benchmark|category)(?:['’]s?)?(?=[\s,]+(?:\w+\s+){0,3}(?:is|are|was|were|sits?|runs?|comes?|of|at|averages?|hits?|gets?|wins?|closes?|books?|=)\b)/i;
+
+const OTHER_OWNER_AFTER = /^\s*of\s+((?:(?:our|their|the|all|most)\s+)?(?:rivals?|competitors?|peers?|other\s+(?:companies|firms|teams|businesses)))\b/i;
 
 const MOVES_TO = /\b(?:falls?|fell|drops?|dropped|slips?|slipped|sinks?|sank|cut|(?:is|was)\s+cut|rises?|rose|climbs?|climbed|jumps?|jumped|grows?|grew|goes\s+(?:up|down)|went\s+(?:up|down))\s+to\s+(?:about\s+|around\s+)?$/i;
 /** Something other than the plan's target named in the clause: "the stretch target", "the target is $6.4M". */
@@ -769,6 +771,26 @@ const DAYS_OTHER = /\b(?:ramp\w*|onboard\w*|hir(?:e|es|ed|ing)|train(?:s|ed|ing)
 function otherFigure(text: string, c: Exclude<Check, { type: 'none' } | { type: 'driver' }>, q: Quoted, at: number, before: string, after: string, rest: string, ctx: BoardContext): string | null {
   const chance = c.type === 'scenario' || (c.type === 'result' && c.metric === 'pHit');
   const { sentence } = sentenceAt(text, at);
+  // A figure said of someone else: "Our rival's win rate is 58%", "62% of competitors", "Total spend at Acme, our
+  // rival, is $1.37M". A capitalised name after "at", "for" or "of" that is not a channel or the plan's own is
+  // another company. This runs first, so a rival's cut or loss is never read as missing the target.
+  const owner = (w: string) => `The line gives ${q.raw} for ${(/^[A-Z][a-z]/.test(w.trim()) && !/^(?:Our|Their|A|The|One|Another|Each|Rivals?|Competitors?|Peers?)\b/.test(w.trim()) ? w.trim() : w.trim().toLowerCase()).replace(/['’]s?$/, '').replace(/^(?:our|their|a|the|one|another|each)\s+/, 'the ')}, and the check is of your plan.`;
+  const other = OTHER_OWNER.exec(before) ?? OTHER_OWNER_AFTER.exec(after);
+  if (other) return owner(other[1] ?? other[0]);
+  const head = text.slice(sentenceAt(text, at).start, at);
+  // "A competitor lifted prices and lost 75%", "Total spend at our rival came to $1.37M": the sentence is about a rival.
+  const rival =
+    /^\W*((?:(?:our|their|a|the|one|another)\s+)?(?:(?:main|biggest|closest|nearest|largest)\s+)?(?:rivals?|competitors?|peers?))\b/i.exec(head) ??
+    /\b(?:at|for|of|from|by)\s+((?:our|their|a|the|one)\s+(?:(?:main|biggest|closest)\s+)?(?:rivals?|competitors?|peers?))\b/i.exec(head) ??
+    // "Brightwell, a competitor, has a 75% chance": a name with "a rival" beside it.
+    /^\W*([A-Z][\w-]*(?:\s+[A-Z][\w-]*)*)\s*,\s*(?:our|their|a|the|one)\s+(?:(?:main|biggest|closest)\s+)?(?:rival|competitor|peer)s?\b/.exec(head);
+  if (rival) return owner(rival[1]!);
+  const ours = new Set([...ctx.plan.channels.flatMap((x) => toks(x.name).map((y) => y.w)), ...toks(ctx.plan.name).map((y) => y.w)]);
+  for (const m of head.matchAll(/\b(?:at|for|of|from|by)\s+([A-Z][\w-]+)/g)) {
+    const w = m[1]!.toLowerCase();
+    if (!ours.has(w) && !ours.has(w.replace(/s$/, '')) && !PERIOD_WORD.test(w) && !LABEL.test(w) && !/^(?:us|usd|gbp|eur|crm|arr|acv|cac|ceo|cfo|cro|q[1-4]|h[12]|fy\d*|the|our|your|this|it|i)$/.test(w))
+      return `The line gives ${q.raw} for ${m[1]}, and the check is of your plan.`;
+  }
   if (chance) {
     // A what-if's own words ("lose your best channel") are its label, not a miss.
     const label = c.type === 'scenario' ? labelWords(ctx.scenarios.find((x) => x.scenario.id === c.scenario)?.scenario.label ?? '') : [];
@@ -798,9 +820,6 @@ function otherFigure(text: string, c: Exclude<Check, { type: 'none' } | { type: 
       if (/\bever\b/i.test(before + after)) return `The line gives ${q.raw} as the chance the team is ever over capacity, and the check is of the share of months over capacity.`;
     }
   }
-  // A figure said of someone else: "Our rival's win rate is 58%", "The industry median is $8.2M".
-  const other = OTHER_OWNER.exec(before);
-  if (other) return `The line gives ${q.raw} for ${other[0].trim().toLowerCase().replace(/['’]s?$/, '')}, and the check is of your plan.`;
   if (c.type === 'scenario' && PER_HEAD_CLAUSE.test(before + ' ' + after)) return `The line splits ${q.raw} per person or channel, and the what-if's chance is for the whole plan.`;
   if (c.type === 'scenario' && /\beach\s+(?:has|have|gets?|sees?)\s+(?:a\s+|an\s+)?$/i.test(before)) return `The line splits ${q.raw} per person or channel, and the what-if's chance is for the whole plan.`;
   if (LOSS_AFTER.test(after) && !(chance && /^\s*(?:chance|odds)\b/i.test(after) && !MISS.test(after))) return `The line gives ${q.raw} for deals or opportunities that are lost, and the check is not of those.`;
@@ -858,12 +877,12 @@ const KIND_WORDS: Record<string, Set<string>> = {
   p90: words('good strong best great upside optimistic high top tops tenth well'),
   mean: words('average mean expected value'),
   wins: words('wins win won winning deals deal customers logos clients contracts accounts closed close closes signed sign signing signs new net average reps team sales expect against between takes take requires brings bring spend spends worth sizes size leads'),
-  spend: words('spend spends spent spending budget budgets costs cost marketing programme program investment invest invests invested investing outlay asking ask total takes split behind returns times bookings burn burns burning buys buy won deals wins chance odds'),
-  input: words('moving move moved setting set lowering raising changing plan planned pencilled penciled expected assumes assumed file history crm shows historically actually low high end quickest good won down real actual last highest lowest against likely value figure guess middle median typical agrees agree matches both'),
+  spend: words('spend spends spent spending budget budgets costs cost marketing programme program investment invest invests invested investing outlay asking ask total takes split behind returns times bookings burn burns burning buys buy won deals wins chance odds combined channel channels'),
+  input: words('moving move moved setting set lowering raising changing plan planned pencilled penciled expected assumes assumed file history crm shows historically actually low high end quickest good won down real actual last highest lowest against likely value figure guess middle median typical agrees agree matches both expects monthly average channel'),
   oppToWin: words('win wins won winning rate opportunities opportunity opps deals closes closed close closing opens open gets time turns converts into customers pipeline sales qualified leads become'),
   leadToOpp: words('leads lead converts convert converted conversion turns turn into opportunities opportunity opps rate time becoming'),
-  leads: words('leads lead month monthly per brings bringing bring delivers generates produces sends send each every grow grows'),
-  dealSize: words('every lead leads turns into deal deals size average averaged averages value contract contracts worth each acv per brings brought apiece win wins sale sales customer customers pays pay ticket small big large'),
+  leads: words('leads lead month monthly per brings bringing bring delivers generates produces sends send each every grow grows expects expected assumes assumed average'),
+  dealSize: words('every lead leads turns into deal deals size average averaged averages value contract contracts worth each acv per brings brought apiece win wins sale sales customer customers pays pay ticket small big large assumes assumed expects expected'),
   daysToClose: words('sign signs signed signing days day close closes closing closed cycle sales takes take took taking needs need to from lead long longest shortest deal deals average signature ran run runs'),
 };
 /** Words said of how good a figure is, which may follow it: "75% is decent", "323 is a lot". */

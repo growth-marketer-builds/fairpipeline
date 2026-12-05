@@ -48,6 +48,7 @@ const ticked: [string, string][] = [
   ['p90', 'One year in ten brings in $10.2M or more.'],
   ['in:partners:dealSize:35000', 'Partner deal size is $35,000.'],
   ['in:events:dealSize:32000', 'Our Events deal size in the plan is $32,000.'],
+  ['spend', 'Our combined channel spend is $1.37M.'],
 ];
 const notTicked: [string, string][] = [
   ['pHit', 'The industry odds of hitting the target are 75%.'],
@@ -55,9 +56,18 @@ const notTicked: [string, string][] = [
   ['hist:events:oppToWin', "The market's win rate at events is 20%."],
   ['p50', 'In euros, the middle year is $8.2M.'],
   ['p50', 'Measured in sterling, the median comes to 8.2M.'],
+  // Added after the final review: a rival as the sentence's subject, after "at", or named with "a competitor" beside it.
+  ['pHit', 'A rival cut prices and still had a 75% chance of hitting the target.'],
+  ['spend', 'Total spend at our competitor came to $1.37M.'],
+  ['pHit', 'Merrowfield, a competitor, has a 75% chance of hitting the target.'],
 ];
 
 describe('frozen-set kinds', () => {
   it.each(ticked)('%s ticks: %s', (spec, text) => expect(run(spec, text).status).toBe('checked'));
   it.each(notTicked)('%s does not tick: %s', (spec, text) => expect(run(spec, text).status).not.toBe('checked'));
+  it('says a rival line is about the rival', () => {
+    expect(run('pHit', 'Merrowfield, a competitor, has a 75% chance of hitting the target.').why).toBe(
+      'The line gives 75% for Merrowfield, and the check is of your plan.',
+    );
+  });
 });

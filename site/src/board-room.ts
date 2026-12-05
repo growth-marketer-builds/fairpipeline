@@ -19,7 +19,15 @@ export function renderBoard() {
     return;
   }
   const useAi = state.ai && state.aiFor === state.resultsFor;
-  const list = useAi ? state.ai!.challenges.map(markAi) : fixedChallenges(ctx);
+  // An AI challenge with no fix borrows the fix of the page's own challenge on the same number, so every line on the
+  // board says what to change.
+  const ownFix = new Map(fixedChallenges(ctx).filter((o) => o.fix).map((o) => [checkKey(o.check), o] as const));
+  const withFix = (o: Objection): Objection => {
+    const k = checkKey(o.check);
+    const mine = o.fix ? undefined : k ? ownFix.get(k) : undefined;
+    return mine ? { ...o, fix: mine.fix, fixLabel: mine.fixLabel } : o;
+  };
+  const list = useAi ? state.ai!.challenges.map(markAi).map(withFix) : fixedChallenges(ctx);
   const verified = list.map((o) => verify(o, ctx, say()));
   // Each challenge once: a second line that checks the same number is left out.
   const seen = new Set<string>();

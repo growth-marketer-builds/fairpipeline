@@ -168,7 +168,7 @@ npm run check:demo     # the demo in a real browser (needs Playwright with Chrom
   checks the file's reading has no lean either way.
 - **The number check and the board room.** Every built-in challenge passes, a stand-in AI reply with a
   made-up number has that line dropped, a true number borrowed for a measure or channel the line does not
-  name is not marked (one borrowed in other words can still pass), lines seven reviewers wrote by hand are tests (a false line loses the tick when the words touching
+  name is not marked (one borrowed in other words can still pass), lines the reviewers in each round wrote by hand are tests (a false line loses the tick when the words touching
   its number are not ones the check knows or make it another kind of figure, and keeps it on the number
   alone when the false words sit further away; honest lines keep it; the counts are in
   [docs/results.md](docs/results.md)), numbers in words are read, and every fix runs. The number-check and CSV cases are the cases the rules

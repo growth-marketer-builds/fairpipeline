@@ -219,7 +219,8 @@ On 5 December 2026 a separate session wrote a set of honest lines and lines abou
 the code, and the file was locked before any fix. It found kinds the reviews had missed: a figure said of a
 rival, the industry or the market; a currency named earlier in the sentence ("In pounds, the typical year is
 8.2M"); a channel named in the singular ("Partner deals"); and "one year in ten books $10.2M or more" for the
-P90. Each is now read by kind, and `tests/board-reading-kinds.test.ts` checks fresh wordings of each rather than
+P90. The final review then found a rival named beside the figure ("Acme, our rival") and a rival as the sentence's
+subject ("A competitor lifted prices and lost 73%"), which still passed. Each is now read by kind, and `tests/board-reading-kinds.test.ts` checks fresh wordings of each rather than
 the set's own lines.
 
 ## What these results do not show
