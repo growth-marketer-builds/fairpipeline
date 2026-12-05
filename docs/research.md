@@ -14,8 +14,8 @@ FairPipeline works.
   midpoint can hide a range wide enough to change the decision.
   ([Recast](https://getrecast.com/why-you-should-use-forecast-ranges-in-media-mix-modeling-not-single-point-predictions))
 - **Stage odds that nobody checks.** Practitioners on r/RevOps describe CRM stage probabilities as
-  "fiction": the default percentages are rarely compared with what really closed.
-  ([summary of Reddit threads, coffee.ai](https://www.coffee.ai/articles/pipeline-forecasting-ai-reviews-reddit))
+  "fiction": the default percentages are rarely compared with what really closed. (From a vendor's
+  summary of Reddit threads, a secondary source: see below.)
 - **Coverage rules of thumb.** Teams are asked for "3:1 pipeline" whatever their win rate or sales
   cycle, which pushes people to pad the pipeline rather than plan it.
   ([Forrester](https://www.forrester.com/blogs/the-elephant-in-the-pipeline))
@@ -24,22 +24,25 @@ FairPipeline works.
 
 ### Paid forecasting tools
 
+Three of the four points below, and the stage-odds point above, come from one secondary source: a
+forecasting vendor's summary of Reddit threads
+([coffee.ai](https://www.coffee.ai/articles/pipeline-forecasting-ai-reviews-reddit)). We did not trace
+each thread, so read them as leads, not as counted evidence.
+
 - **Cost and fit.** The most repeated complaint about the big revenue platforms on Reddit is price,
   especially for mid-sized teams, and that they mainly serve sales managers calling a quarter, not a
   marketer planning next year's budget.
-  ([coffee.ai](https://www.coffee.ai/articles/pipeline-forecasting-ai-reviews-reddit))
 - **Bad CRM data in, bad forecast out.** Teams who bought a forecasting tool still got poor forecasts
   because the CRM data under it stayed wrong.
-  ([coffee.ai](https://www.coffee.ai/articles/pipeline-forecasting-ai-reviews-reddit))
 - **Setup and mapping.** Capterra reviewers of smaller forecasting tools mention set-up "trial and
   error", limited mapping to custom fields, and the struggle of "having our Sales team keep it
   updated". ([Capterra reviews of one forecasting tool](https://www.capterra.com/p/186616/QuarterOne/reviews/))
 - **Quarter-end swings.** Forecasts move late because buyers go quiet and procurement steps show up
-  late. ([coffee.ai](https://www.coffee.ai/articles/pipeline-forecasting-ai-reviews-reddit))
+  late.
 
 ## Open source and free options found
 
-| Project | What it is | Gap for a marketing lead |
+| Project | What it is | What it does not cover for a marketing lead |
 | --- | --- | --- |
 | RevEngine ([GitHub](https://github.com/cabyz/RevEngine)) | A Streamlit app that models the whole customer journey with Monte Carlo runs, MIT licence | Needs Python or a hosted app; broad unit-economics model rather than a channel plan with ranges and a board page |
 | b2b-revenue-forecasting ([PyPI](https://pypi.org/project/b2b-revenue-forecasting/0.32.0/)) | A Python library for quota cascades and pipeline coverage checks, MIT licence | For analysts in Python; no simulation, no screens |

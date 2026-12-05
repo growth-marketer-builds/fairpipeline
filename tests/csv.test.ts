@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { applyHistory, channelKindFor, currencyOf, defaultTargets, guessColumns, rangeOf, readDeals, readOutcome, summarise, wilson } from '../src/csv/history.js';
 import { detectDateOrder, parseCsv, parseDate, parseMoney } from '../src/csv/read.js';
 import { orrinvaleDealsCsv } from '../src/samples/deals.js';
+import { mulberry32, triangular } from '../src/engine/random.js';
+import type { Deal } from '../src/csv/history.js';
 import { ORRINVALE_PLAN } from '../src/samples/orrinvale.js';
 
 const ymd = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
@@ -301,5 +303,51 @@ describe('amount columns that are not first-year value', () => {
     const plain = guessColumns(['Deal Name', 'Original Source', 'Create Date', 'Close Date', 'Deal Stage', 'Amount']);
     expect(plain.unsure).not.toContain('amount');
     expect(plain.notes?.amount).toBeUndefined();
+  });
+});
+
+describe('win rates read back from files where the true rate is known', () => {
+  // Made-up files: each source wins a known share of deals, won deals take 30 to 200 days, and lost deals
+  // go quiet sooner (a third of the time). The file ends on a fixed day, so recent deals are still open.
+  const SOURCES = [
+    { source: 'Webinar', rate: 0.22, days: [30, 60, 120] as const },
+    { source: 'Partner', rate: 0.35, days: [60, 120, 200] as const },
+    { source: 'Paid search', rate: 0.12, days: [30, 45, 90] as const },
+    { source: 'Outbound', rate: 0.18, days: [40, 80, 150] as const },
+  ];
+  const DAY = 86400000;
+  const fileFor = (seed: number): Deal[] => {
+    const rng = mulberry32(seed);
+    const start = Date.UTC(2025, 0, 1);
+    const end = Date.UTC(2026, 11, 31);
+    const out: Deal[] = [];
+    for (const s of SOURCES)
+      for (let k = 0; k < 400; k++) {
+        const created = new Date(start + Math.floor(rng() * ((end - start) / DAY)) * DAY);
+        const won = rng() < s.rate;
+        const days = triangular(rng(), s.days[0], s.days[1], s.days[2]) * (won ? 1 : 1 / 3);
+        const closed = new Date(created.getTime() + Math.round(days) * DAY);
+        const open = closed.getTime() > end;
+        out.push({ name: `${s.source} ${k}`, source: s.source, created, closed: open ? null : closed, amount: 10000, outcome: open ? 'open' : won ? 'won' : 'lost' });
+      }
+    return out;
+  };
+
+  it('shows no lean either way, where counting every closed deal leans low', () => {
+    const errs: number[] = [];
+    const naive: number[] = [];
+    for (let seed = 1; seed <= 30; seed++) {
+      const deals = fileFor(seed);
+      for (const h of summarise(deals)) {
+        const truth = SOURCES.find((s) => s.source === h.source)!.rate;
+        errs.push(h.winRate! - truth);
+        const closed = deals.filter((d) => d.source === h.source && d.outcome !== 'open');
+        naive.push(closed.filter((d) => d.outcome === 'won').length / closed.length - truth);
+      }
+    }
+    const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+    // 120 sources of about 300 settled deals each: an average error within half a point is no lean.
+    expect(Math.abs(mean(errs))).toBeLessThan(0.005);
+    expect(mean(naive)).toBeLessThan(-0.005);
   });
 });

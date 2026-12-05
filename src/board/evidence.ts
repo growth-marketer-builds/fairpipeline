@@ -115,9 +115,31 @@ export function verify(o: Objection, ctx: BoardContext, say: Say, allowed: Fact[
   const opinion = (why: string): Verified => ({ ...o, status: 'opinion', why });
   const v = checkOne(o, ctx, say, opinion);
   if (v.status !== 'checked') return v;
+  if (line.loose.length) return opinion(`The line also claims "${line.loose[0]}", which no number in your plan can check.`);
   // A check only vouches for a line that names what it checked and quotes the number it checked.
-  const miss = bindsTo(text, o.check, ctx);
+  const miss = bindsTo(text, o.check, ctx) ?? turnsAround(text, o.check);
   return miss ? opinion(miss) : v;
+}
+
+/** Words that turn a checked number into a different claim when they sit in the same clause before it. */
+const TURN_CLAUSE = /\b(?:not|never|no longer|isn't|aren't|wasn't|won't|doesn't|don't|can't|cannot|nowhere near|far from|short of|falls? short|miss(?:es|ed|ing)?|fail(?:s|ed|ing)?|lose|losing|opposite|instead of|rather than)\b/i;
+/** Words that change the claim when they come right before the number: "more than 75%" is not "75%". */
+const TURN_NEXT = /\b(?:more than|less than|fewer than|over|under|above|below|at least|at most|nearly|almost|up to|beyond|exceeds?|tops?)\s*(?:the\s+|a\s+|an\s+)?$/i;
+
+/** Why a line that passed its check still says something other than the checked number, or null. */
+function turnsAround(text: string, c: Check): string | null {
+  if (c.type === 'driver' || c.type === 'none') return null;
+  const value = 'value' in c ? c.value : NaN;
+  for (const q of quotedNumbers(text)) {
+    if (!(Math.abs(q.value - value) <= Math.max(1.01, q.halfStep, 0.025 * Math.abs(value)))) continue;
+    const at = text.indexOf(q.raw);
+    if (at < 0) continue;
+    const before = text.slice(0, at);
+    const clause = before.slice(Math.max(before.lastIndexOf('.'), before.lastIndexOf(';'), before.lastIndexOf(':'), before.lastIndexOf(','), -1) + 1);
+    if (TURN_CLAUSE.test(clause)) return `The line turns the checked number around ("${clause.match(TURN_CLAUSE)![0]}"), so the badge would vouch for a different claim.`;
+    if (TURN_NEXT.test(before)) return `The line says "${before.match(TURN_NEXT)![0].trim()}" the checked number, which is a different claim from the number itself.`;
+  }
+  return null;
 }
 
 const SUBJECT: Record<Metric, string[]> = {

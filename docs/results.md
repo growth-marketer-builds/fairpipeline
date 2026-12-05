@@ -26,7 +26,7 @@ model both land on it exactly.
 A second simulator in plain JavaScript (`scripts/independent-model/`), written from [the method](method.md)
 without importing the engine, with its own random numbers, its own normal curve and its own triangular
 draws. Both run 20,000 times per case with different seeds. The tests require them to agree within 2.5
-points on the chance and within 3% on P10, P50 and P90.
+points on the chance, and on P10, P50 and P90 within 3% of the middle result (P50).
 
 | Case | What it tests | Chance: engine | Chance: second model | P50: engine | P50: second model |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -64,12 +64,16 @@ points on the chance and within 3% on P10, P50 and P90.
 | `orrinvale-no-market` | channels move on their own | 84.0% | 84.3% | $8.14M | $8.14M |
 | `orrinvale-strong-market` | one market moves every channel together | 67.1% | 67.7% | $8.13M | $8.16M |
 
+Why `orrinvale` reads 73.7% here and 75% in the demo: the demo runs the plan 4,000 times with its one fixed
+seed, and this table runs it 20,000 times with other seeds. The gap is the sampling margin the odds step and
+the board page show under the chance, which is under 2 points at 4,000 runs.
+
 The same author wrote both models, so they catch coding and sampling mistakes, not a rule written down
 wrongly in the method. The hand-worked plans and the exact averages cover that.
 
 ## Reviews
 
-Four rounds of review by AI agents playing a recruiter, a head of growth, a CRO, a senior engineer and a
+Five rounds of review by AI agents playing a recruiter, a head of growth, a CRO, a senior engineer and a
 sceptic on X, each scoring out of 10 and quoting the line behind every point lost. Each round's findings
 were fixed before the next. What they changed, among other things:
 
@@ -78,6 +82,8 @@ were fixed before the next. What they changed, among other things:
 - The running-total chart of when the money lands, and payback with a gross margin.
 - No change is ever written as "100% to 100%": at no run or every run, the middle result carries it.
 - A shorter cycle speeds up new deals only, so a what-if cannot pile the pipeline into the first month.
+- A line that turns its checked number around ("missing", "nowhere near") or counts customers the plan
+  does not hold loses its badge.
 
 ## What these results do not show
 

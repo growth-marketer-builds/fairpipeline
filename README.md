@@ -5,8 +5,6 @@
 See the odds of hitting your new bookings target, find the assumption that matters most, and take a
 one-page plan to the board.
 
-**Contents:** [Who it is for](#who-it-is-for) · [Try it](#try-it) · [The board room](#the-board-room) · [CSV import](#csv-import) · [How it works](#how-it-works) · [What I decided, and why](#what-i-decided-and-why) · [Tests](#tests) · [Accessibility and reading settings](#accessibility-and-reading-settings) · [Run it locally](#run-it-locally) · [Project files](#project-files) · [How it was built](#how-it-was-built) · [Privacy](#privacy) · [Disclaimer](#disclaimer) · [Roadmap](#roadmap) · [Licence](#licence)
-
 **In 30 seconds, with a made-up software company:**
 
 1. **The plan.** Orrinvale wants $7.2M of new bookings next year from five channels. Each number gets a
@@ -15,7 +13,8 @@ one-page plan to the board.
    $6.4M, and the middle run passes the target in November.
 3. **The challenge.** The CFO reads Orrinvale's own deals file: "You plan 80 days to close Partners deals.
    Your won deals took 115 days in the middle." One click runs the plan at 115 days and shows the chance
-   before and after.
+   before and after. Set both numbers the file disagrees with to its history, Partners' cycle and the
+   Events win rate, and the plan reads 49%, not 75%.
 
 ![The board room for Orrinvale. The CFO's first challenge, marked From your numbers, reads: You plan 80 days to close Partners deals. Your won deals took 115 days in the middle. Below it, the check against the file and the button Use your history: 115 days, which runs the plan again and shows the chance before and after](docs/images/board-room.png)
 
@@ -46,6 +45,8 @@ counted.
 
 It is free to use and change under the [PolyForm Shield License](LICENSE), which only rules out building a
 competing product with it.
+
+**On this page:** [Who it is for](#who-it-is-for) · [Try it](#try-it) · [The board room](#the-board-room) · [How it works](#how-it-works) · [Tests](#tests) · [Privacy](#privacy)
 
 ## Who it is for
 
@@ -85,14 +86,17 @@ AI personas tend to flatter, and they make numbers up. Here each line is held to
 | Label | What it means |
 | --- | --- |
 | From your numbers | Written by the page from your plan, so its numbers are yours by design |
-| Number checked | Written by the AI. The check passed, the line names what was checked (the channel and input, or the result), and it quotes the checked number. The rest of the sentence is the AI's view |
+| Number checked | Written by the AI. The check passed, the line names what was checked (the channel and input, or the result), quotes the checked number, and says nothing that turns it around. The rest of the sentence is the AI's view |
 | Opinion | Nothing the code could check. Weigh it yourself |
 
 The check reads numbers in digits and in words ("sixty-five percent", "two million", "double", "a third",
 "a fifth", "2x", "a dozen"), and each must match a number in your plan about the same thing the line talks
 about. A number written some other way can slip past it, so the tag vouches for the numbers it read. "Paid search wins 60% of
 deals" cannot borrow the 60% chance of hitting the target, and a number about something outside the plan
-("competitors grow 87% a year") gets the line dropped. Dropped lines are listed under "Lines we dropped".
+("competitors grow 87% a year") gets the line dropped. A line loses its badge and becomes an Opinion when it
+turns the checked number around ("the chance of missing the target is 75%", "nowhere near 75%"), counts
+customers or deals the plan does not hold ("you lost 3 of your top 3 customers"), or leans on amounts with
+no number ("hundreds of firms", "most plans"). Dropped lines are listed under "Lines we dropped".
 The checks are in [docs/method.md](docs/method.md#the-board-room).
 
 Without a key, the challenges are written by the page from your numbers. With your own Anthropic key,
@@ -155,15 +159,19 @@ npm run check:demo     # the demo in a real browser (needs Playwright with Chrom
 - **A second implementation.** A second simulator in plain JavaScript, written from the method page
   without importing the engine, with different ways of drawing random numbers, and an exact average for
   plans with no team limit. It covers 33 plans and what-ifs, including the market and price loss, and the
-  tests require the two to agree within 2.5 points on the chance and within 3% on P10, P50 and P90. The same
+  tests require the two to agree within 2.5 points on the chance, and on P10, P50 and P90 within 3% of the
+  middle result (P50). The same
   author wrote both, so it catches coding and sampling mistakes, not a rule written down wrongly in the
   method; the exact averages and hand-worked cases cover that.
 - **CSV reading.** Column names from HubSpot, Salesforce, Pipedrive and Close, a home-made sheet, messy
   amounts and dates, a messy Salesforce-style file end to end, and the example file read with no rows
-  skipped and all five sources found.
+  skipped and all five sources found. A seeded test builds 120 made-up sources with known win rates and
+  checks the file's reading has no lean either way.
 - **The number check and the board room.** Every built-in challenge passes, a stand-in AI reply with a
   made-up number has that line dropped, a true number borrowed for a different claim is never marked
-  checked, numbers in words are read, and every fix runs.
+  checked, a line that turns its number around or counts customers with no source loses its badge,
+  numbers in words are read, and every fix runs. The number-check and CSV cases are the cases the rules
+  were written against, so they show the rules do what they say, not how often a new AI line slips past.
 - **The demo.** `npm run check:demo` walks every step at desktop, laptop and phone sizes in light and dark,
   imports the example file and a messy export, tries the fixes and the AI board room against a stand-in
   reply, and runs axe on every step. It fails on console errors, outside calls, sideways scrolling or any

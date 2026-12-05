@@ -241,6 +241,40 @@ describe('the evidence check', () => {
     expect(verify(o({ type: 'driver', channel: low.channel, input: low.input }), ctx, say()).status).toBe('opinion');
   });
 
+  it('never badges a line that turns the checked number around', () => {
+    const chance = Math.round(ctx.base.pHit * 100);
+    const check = { type: 'result' as const, metric: 'pHit' as const, value: chance };
+    expect(verify(o(check, `The chance of hitting the target is ${chance}%.`), ctx, say()).status).toBe('checked');
+    for (const line of [
+      `The chance of missing the target is ${chance}%.`,
+      `The chance of hitting the target is nowhere near ${chance}%.`,
+      `The chance of hitting the target is not ${chance}%.`,
+      `The chance of hitting the target is more than ${chance}%.`,
+      `We fall short of the target in ${chance}% of runs, so the chance is low.`,
+    ]) {
+      const v = verify(o(check, line), ctx, say());
+      expect(v.status, line).toBe('opinion');
+    }
+    // The page's own lines keep their label.
+    expect(verify(o(check, `${chance}% of runs reach ${say().money(ctx.plan.target)}, so the chance is fair.`), ctx, say()).status).toBe('checked');
+  });
+
+  it('never badges a line with an unsourced count of customers or a vague amount', () => {
+    const chance = Math.round(ctx.base.pHit * 100);
+    const check = { type: 'result' as const, metric: 'pHit' as const, value: chance };
+    for (const line of [
+      `You lost 3 of your top 3 customers last year, and the chance is ${chance}%.`,
+      `Two big accounts could walk, and the chance is ${chance}%.`,
+      `Hundreds of firms miss, and thousands of deals slip; the chance is ${chance}%.`,
+      `Most plans like this slip, and the chance is ${chance}%.`,
+    ]) {
+      const v = verify(o(check, line), ctx, say());
+      expect(v.status, line).toBe('opinion');
+    }
+    // Small counts of plain things still need no source.
+    expect(verify(o(check, `Across three channels and two reps, the chance is ${chance}%.`), ctx, say()).status).toBe('checked');
+  });
+
   it('greys out a challenge with nothing to check, and drops one quoting a number not in the plan', () => {
     expect(verify(o({ type: 'none' }, 'Feels optimistic.'), ctx, say()).status).toBe('opinion');
     const d = verify(o({ type: 'result', metric: 'p10', value: ctx.base.p10 }, 'Your P10 is $123K.'), ctx, say());

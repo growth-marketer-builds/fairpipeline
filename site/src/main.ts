@@ -1147,7 +1147,7 @@ function renderSheet() {
   // Commit, target and stretch in order of size, so a target below the commit or above the stretch sits where it falls.
   const headline = [
     { k: 'Commit', v: commit, w: '80% of runs reach it' },
-    { k: 'Target', v: p.target, w: own ? `${reach(b.pHit)}; ${pct(own.result.pHit)} on your own history` : reach(b.pHit) },
+    { k: 'Target', v: p.target, w: `${reach(b.pHit)}${b.pHit >= 0.005 && b.pHit <= 0.995 ? `, give or take ${margin(b)}` : ''}${own ? `; ${pct(own.result.pHit)} on our own history` : ''}` },
     { k: 'Stretch', v: stretch, w: '20% of runs reach it' },
   ]
     .sort((x, y) => x.v - y.v)
@@ -1168,7 +1168,7 @@ function renderSheet() {
         'div',
         { class: 'compare' },
         col('Our plan', b, 'base'),
-        own ? col('On your own history', own.result, 'history', `chance of the target with ${['', 'one number', 'two numbers', 'three numbers', 'four numbers'][own.changed] ?? `${own.changed} numbers`} set to your file`) : null,
+        own ? col('On our own history', own.result, 'history', `chance of the target with ${['', 'one number', 'two numbers', 'three numbers', 'four numbers'][own.changed] ?? `${own.changed} numbers`} set to our deals file`) : null,
       ),
       worst.length
         ? h(

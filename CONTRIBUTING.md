@@ -33,7 +33,9 @@ the words.
 ## Before you push
 
 Run `npm run scan`. It blocks keys, tokens, personal emails and phone numbers. Never put real company
-names, real people, contact details or anyone's private information in a sample, a test or a file.
+names or real people in a sample, a test or an example file, and never put contact details or anyone's
+private information anywhere. The one place real names appear is `docs/research.md`, which cites public
+pages and projects by name so readers can check them.
 
 ## Licence of contributions
 

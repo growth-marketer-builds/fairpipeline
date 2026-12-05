@@ -158,6 +158,8 @@ export interface LineCheck {
   matched: { raw: string; label: string }[];
   /** How many numbers the line quotes. */
   numbers: number;
+  /** Claims the check cannot reach: an unsourced "3 customers", or "hundreds", "most" and the like. */
+  loose: string[];
 }
 
 /**
@@ -168,11 +170,34 @@ export function checkLine(text: string, facts: Fact[], fits?: (f: Fact) => boole
   const qs = quotedNumbers(text);
   const unknown: string[] = [];
   const matched: { raw: string; label: string }[] = [];
+  const loose: string[] = [];
   for (const q of qs) {
-    if (q.unit === 'plain' && FREE_COUNTS.has(q.value)) continue;
+    if (q.unit === 'plain' && FREE_COUNTS.has(q.value)) {
+      // "two reps" needs no source, but "3 customers" is a claim about the business. Unless it is a number
+      // in the plan, the line cannot carry a badge.
+      if (countsSomething(text, q) && !matchFact(q, facts, fits)) loose.push(q.raw);
+      continue;
+    }
     const f = matchFact(q, facts, fits);
     if (f) matched.push({ raw: q.raw, label: f.label });
     else unknown.push(q.raw);
   }
-  return { ok: unknown.length === 0, unknown, matched, numbers: qs.length };
+  for (const m of text.matchAll(VAGUE)) loose.push(m[0]);
+  return { ok: unknown.length === 0, unknown, matched, numbers: qs.length, loose };
 }
+
+/** Business things a small count can claim about: "lost 3 customers", "two of your top accounts". */
+const COUNTED = /^(?:\s+(?:of\s+)?(?:your|our|the|their|its|top|best|biggest|largest|key|new|old|lost|won|big|main)){0,4}\s+(?:customers?|clients?|logos?|accounts?|deals?|wins?|buyers?|firms?|companies|company|users?|partners?|contracts?|renewals?|churned)\b/i;
+
+function countsSomething(text: string, q: Quoted): boolean {
+  let from = 0;
+  for (;;) {
+    const at = text.indexOf(q.raw, from);
+    if (at < 0) return false;
+    if (COUNTED.test(text.slice(at + q.raw.length))) return true;
+    from = at + q.raw.length;
+  }
+}
+
+/** Amounts with no number to check. A line with one of these is an opinion, however its numbers check out. */
+export const VAGUE = /\b(?:hundreds|thousands|millions|dozens of|scores of|most (?:firms|companies|teams|plans|deals|founders|boards|buyers|customers|of)|the majority|a majority|nearly all|almost all|virtually all|every (?:firm|company|team|board|founder|buyer))\b/gi;

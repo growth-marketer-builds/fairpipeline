@@ -14,7 +14,7 @@ export const LEVER_LABEL: Record<Lever, string> = {
 };
 
 /** The runs, one input at a time, so the page can pause between them and stay responsive. */
-export function* sensitivitySteps(plan: Plan, base: SimResult, trials = 1500): Generator<void, Swing[]> {
+export function* sensitivitySteps(plan: Plan, base: SimResult, trials = 4000): Generator<void, Swing[]> {
   const opts = { trials, seed: base.seed };
   const out: Swing[] = [];
   for (const c of plan.channels.filter((x) => x.on)) {
@@ -64,7 +64,7 @@ export function* sensitivitySteps(plan: Plan, base: SimResult, trials = 1500): G
   return sortSwings(out);
 }
 
-export function sensitivity(plan: Plan, base: SimResult, trials = 1500): Swing[] {
+export function sensitivity(plan: Plan, base: SimResult, trials = 4000): Swing[] {
   const it = sensitivitySteps(plan, base, trials);
   for (;;) {
     const r = it.next();

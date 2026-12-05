@@ -155,7 +155,19 @@ chance, P10, win rate, deal size, days, leads, spend, reps and so on, plus chann
 share one. A fact about one channel only counts when the line names that channel. So "Paid search wins
 60% of deals" cannot borrow the 60% chance of hitting the target. Money may be off by rounding (up to
 2.5%), percents and points by 1. Labels such as P10, Q3, FY27 and years are not counted as quoted numbers,
-and counts of one to three are allowed without a source.
+and counts of one to three are allowed without a source ("two reps", "three channels").
+
+**What takes a badge away.** A line whose numbers all pass can still say something the check does not vouch
+for, so it becomes an "Opinion" when:
+
+- a word in the same clause before the checked number turns it around: "not", "never", "missing", "fails",
+  "nowhere near", "short of", "instead of" and the like ("the chance of missing the target is 75%");
+- a word right before the number changes the claim: "more than", "under", "at least", "nearly", "up to";
+- a count of one to three is about customers, clients, accounts, deals or partners and is not in the plan
+  ("you lost 3 of your top 3 customers");
+- it leans on an amount with no number: "hundreds", "thousands", "most firms", "the majority", "nearly all".
+
+The page's own lines are held to the same rules.
 
 **The button under a challenge.** Each challenge carries the change it implies, and the button says what
 that is, such as "Use your history: 19%" or "Run it: 30 days longer": a new range for one input, a new
@@ -178,8 +190,9 @@ Per source, the file gives:
   source such as partners waits longer than a quick one. A source with fewer than five won deals uses the
   95th percentile of every won cycle in the file, or 90 days when the file has fewer than five. Newer deals
   are left out and counted as "too recent", because lost deals tend to go quiet sooner than won ones
-  close, so in recent months the losses show and the slow wins do not yet. On made-up files where the true
-  rates are known, this reads each source's win rate back without a lean either way.
+  close, so in recent months the losses show and the slow wins do not yet. A seeded test in
+  `tests/csv.test.ts` builds 120 made-up sources whose true win rates are known: this reading is off by 0.2
+  points on average, where counting every closed deal reads about 1.3 points low.
 - **Win rate:** won deals over closed deals, with an 80% Wilson interval as the range, which stays sensible
   with few deals (3 won of 3 gives about 65% to 100%, not 100% to 100%).
 - **Deal size:** the average of every won deal, with a range of plus or minus 1.28 standard errors of that
