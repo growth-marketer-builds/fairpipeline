@@ -15,7 +15,7 @@
 //                           they use plan values with no what-if except the longer cycle, and are always worked
 //   paid channels         = leads x (1 + spend change)^0.7, so spend has diminishing returns
 //   growth                = a channel's leads in month m (from 0) are x (1 + growth)^m
-//   in progress, sooner   = a deal in progress that a shorter cycle would close before month 0 closes in month 0
+//   in progress, sooner   = a shorter cycle applies to new deals only: a deal in progress keeps its own lag
 //   a slower channel      = its extra days add to the cycle of its deals, in progress or new
 //   "best" channel        = highest leads x lead-to-opp x win rate x deal size, using the averages of the ranges
 //   P10, P50, P90         = sorted results read between neighbours at (n - 1) x q
@@ -212,8 +212,7 @@ function oneRun(plan, levers, values, paused, count) {
         mean = leads * v.leadToOpp * worked * Math.min(1, Math.max(0, v.oppToWin * (1 + levers.winRatePct) * priceWin));
         size = v.deal * (1 + levers.dealSizePct) * (1 + levers.priceRise);
       }
-      let land = m + nowLag;
-      if (m < 0 && land < 0) land = 0;
+      const land = m < 0 ? m + Math.max(baseLag, nowLag) : m + nowLag;
       if (land < 0 || land >= N) continue;
       out[land] += count(mean) * size;
     }
@@ -321,8 +320,7 @@ export function exactMean(plan, leverList = []) {
         if (!p) continue;
         const nowLag = lag((x0 + x1) / 2 + levers.cycleDays + slowerDays(levers, c.id));
         for (let m = -K; m < N; m++) {
-          let land = m + nowLag;
-          if (m < 0 && land < 0) land = 0;
+          const land = m < 0 ? m + Math.max(L, nowLag) : m + nowLag;
           if (land < 0 || land >= N) continue;
           if (m < 0) {
             if (m + L < 0) continue;

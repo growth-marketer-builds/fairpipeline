@@ -1,12 +1,14 @@
 // The board room with no AI key: challenges written by the code from the plan's own numbers, so the page
 // works for everyone. Each one names a number, says how it is checked and offers a fix. They go through
 // the same number check and evidence check as AI lines, and the tests hold them to it.
-import { money, monthName } from '../engine/format.js';
+import { chanceShift, matters, money, monthName } from '../engine/format.js';
 import { quantile } from '../engine/random.js';
 import { LEVER_LABEL } from '../engine/sensitivity.js';
 import { bestChannel, simulate, stack } from '../engine/simulate.js';
 import type { Lever, Levers, Plan, SimResult, Swing } from '../engine/types.js';
-import { buyerLoss, type BoardContext } from './context.js';
+import { about } from './about.js';
+import { buyerLoss, facts, type BoardContext } from './context.js';
+import { checkLine } from './numbers.js';
 import { applyFix, cautious, presetLevers, tryFix, verify, type Fix, type Objection, type PersonaId, type Say, type Verified } from './evidence.js';
 
 export function sayFor(plan: Plan): Say {
@@ -19,6 +21,7 @@ export function sayFor(plan: Plan): Say {
 }
 
 const p = (v: number) => `${Math.round(v * 100)}%`;
+const repsWord = (n: number) => `${n} ${n === 1 ? 'rep' : 'reps'}`;
 
 interface Gap {
   channel: string;
@@ -159,10 +162,10 @@ export function fixedChallenges(ctx: BoardContext): Objection[] {
     });
   }
   const dry = sc('best-dries-up');
-  if (best && bestRev && dry) {
+  if (best && bestRev && dry && matters(base, dry.result)) {
     out.push({
       persona: 'ceo',
-      text: `${best.name} brings ${p(bestRev.mean / Math.max(base.mean, 1))} of the new bookings. If it dries up for a quarter, your chance goes from ${p(base.pHit)} to ${p(dry.result.pHit)}. What is the backup?`,
+      text: `${best.name} brings ${p(bestRev.mean / Math.max(base.mean, 1))} of the new bookings. If it dries up for a quarter, ${chanceShift(base, dry.result, say.money)}. What is the backup?`,
       check: { type: 'scenario', scenario: 'best-dries-up', value: Math.round(dry.result.pHit * 100) },
       fix: { kind: 'levers', levers: presetLevers('best-dries-up')! },
       fixLabel: 'Run it: best channel off for a quarter',
@@ -174,17 +177,20 @@ export function fixedChallenges(ctx: BoardContext): Objection[] {
   if (plan.team.oppsPerRep > 0) {
     const reps = sc('two-reps');
     const over = base.overCapacity > 0.05;
-    // Two more reps only earn the line when they move the odds by a point or more. Otherwise capacity is not
-    // what limits the plan, and the useful question is how far the team could shrink before it is.
-    const helps = over && (!reps || reps.deltaPoints >= 1);
+    // Two more reps earn the line when they move the odds by a point, or the middle (P50) by 2% or more: at a 0% or
+    // 100% chance the odds cannot move, so the middle decides. Over capacity in more than a quarter of months, the
+    // Odds step already warns about the team, so the Head of Sales agrees with it. Otherwise capacity is not what
+    // limits the plan, and the useful question is how far the team could shrink before it is.
+    const p50Gain = reps ? (reps.result.p50 - base.p50) / Math.max(base.p50, 1) : 0;
+    const helps = over && (!reps || reps.deltaPoints >= 1 || p50Gain >= 0.02 || base.overCapacity > 0.25);
     const fewer = Math.min(3, Math.max(1, plan.team.reps - 1));
     out.push({
       persona: 'sales',
       text: helps
-        ? `My ${plan.team.reps} reps can work about ${cap} opportunities a month, and the plan is over that in ${p(base.overCapacity)} of months. Deals we cannot work are deals we lose.`
+        ? `My ${repsWord(plan.team.reps)} can work about ${cap} opportunities a month, and the plan is over that in ${p(base.overCapacity)} of months. Deals we cannot work are deals we lose.`
         : over
-          ? `My ${plan.team.reps} reps can work about ${cap} opportunities a month, and the plan is over that in ${p(base.overCapacity)} of months, but only by a little: two more reps barely move the odds. Leads, not people, are what limit this plan.`
-          : `My ${plan.team.reps} reps can work about ${cap} opportunities a month, and the plan stays under that, so the team is not what limits it. The question for the board is how many reps we could lose before it does.`,
+          ? `My ${repsWord(plan.team.reps)} can work about ${cap} opportunities a month, and the plan is over that in ${p(base.overCapacity)} of months, but two more reps add little to the middle or the odds. Leads, not people, are what limit this plan.`
+          : `My ${repsWord(plan.team.reps)} can work about ${cap} opportunities a month, and the plan stays under that, so the team is not what limits it. The question for the board is how many reps we could lose before it does.`,
       check: { type: 'result', metric: 'overCapacity', value: Math.round(base.overCapacity * 100) },
       ...(helps
         ? { fix: { kind: 'levers' as const, levers: presetLevers('two-reps')! }, fixLabel: 'Try two more reps' }
@@ -195,10 +201,10 @@ export function fixedChallenges(ctx: BoardContext): Objection[] {
   if (slowGap) out.push(gapObjection(ctx, slowGap, 'sales'));
   else {
     const longer = sc('longer-cycle');
-    if (longer)
+    if (longer && matters(base, longer.result))
       out.push({
         persona: 'sales',
-        text: `If every deal takes 30 days longer, your chance goes from ${p(base.pHit)} to ${p(longer.result.pHit)}. Procurement has been slower this year.`,
+        text: `If every deal takes 30 days longer, ${chanceShift(base, longer.result, say.money)}. Procurement has been slower this year.`,
         check: { type: 'scenario', scenario: 'longer-cycle', value: Math.round(longer.result.pHit * 100) },
         fix: { kind: 'levers', levers: presetLevers('longer-cycle')! },
         fixLabel: 'Run it: 30 days longer',
@@ -206,11 +212,12 @@ export function fixedChallenges(ctx: BoardContext): Objection[] {
   }
 
   // Sceptical investor: the shock that hurts most, then the second driver.
-  const worst = [...ctx.scenarios].filter((s) => s.scenario.id !== 'best-dries-up' && s.deltaPoints < 0).sort((a, b) => a.deltaPoints - b.deltaPoints)[0];
+  // Only a shock that matters earns the line, and the plan is only called thin when a bad year (P10) misses.
+  const worst = [...ctx.scenarios].filter((s) => s.scenario.id !== 'best-dries-up' && s.deltaPoints < 0 && matters(base, s.result)).sort((a, b) => a.deltaPoints - b.deltaPoints)[0];
   if (worst) {
     out.push({
       persona: 'investor',
-      text: `One surprise, "${worst.scenario.label.toLowerCase()}", takes your chance from ${p(base.pHit)} to ${p(worst.result.pHit)}. That is a thin plan.`,
+      text: `One surprise, "${worst.scenario.label.toLowerCase()}": ${chanceShift(base, worst.result, say.money)}. ${base.p10 < plan.target ? 'That is a thin plan.' : 'The plan holds, but by less than it looks.'}`,
       check: { type: 'scenario', scenario: worst.scenario.id, value: Math.round(worst.result.pHit * 100) },
       fix: { kind: 'levers', levers: worst.scenario.levers },
       fixLabel: `Run it: ${worst.scenario.label.toLowerCase()}`,
@@ -305,7 +312,7 @@ export function cfoRead(ctx: BoardContext): CfoRead {
       q: 'What could knock us off course?',
       a: v({
         persona: 'cfo',
-        text: `The biggest single risk in our what-ifs is "${sc.scenario.label.toLowerCase()}": the chance falls from ${p(base.pHit)} to ${p(sc.result.pHit)}.`,
+        text: `The biggest single risk in our what-ifs is "${sc.scenario.label.toLowerCase()}": ${chanceShift(base, sc.result, say.money).replace(/^your/, 'our')}.`,
         check: { type: 'scenario', scenario: sc.scenario.id, value: Math.round(sc.result.pHit * 100) },
         fix: { kind: 'levers', levers: sc.scenario.levers },
         fixLabel: 'Run it',
@@ -322,8 +329,8 @@ export function cfoRead(ctx: BoardContext): CfoRead {
       a: v({
         persona: 'cfo',
         text: quoted
-          ? `We plan ${what} in ${name} on our own file, ${quoted}, because putting it right moves the chance more than any other fix we tried, and we report it monthly against the plan.`
-          : `We check ${what} in ${name} first, because putting it right moves the chance more than any other fix we tried, and we report it monthly against the plan.`,
+          ? `We are moving the ${what} in ${name} to ${quoted}, what our own deals show, because getting it right moves the chance more than any other fix we tried. We will report it against the plan every month.`
+          : `We check ${what === 'hiring' ? 'hiring' : `the ${what}`} in ${name} first, because getting it right moves the chance more than any other fix we tried. We will report it against the plan every month.`,
         check: fixFirst.check,
         fix: fixFirst.fix,
         fixLabel: fixFirst.fixLabel,
@@ -331,4 +338,19 @@ export function cfoRead(ctx: BoardContext): CfoRead {
     });
   }
   return { risky, history, fixFirst, questions, hasHistory };
+}
+
+/**
+ * Your answer to a challenge, checked without an AI key: each number it quotes is matched against the plan, the same
+ * way the board's own lines are, so a made-up number is caught before the meeting.
+ */
+export function answerCheck(ctx: BoardContext, text: string): string {
+  const r = checkLine(text, facts(ctx), (f) => about(text, f.label, ctx.plan));
+  if (!r.matched.length && !r.unknown.length) return 'Your answer quotes no numbers, so there is nothing to check against your plan. The board will want one.';
+  const join = (xs: string[]) => (xs.length < 3 ? xs.join(' and ') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+  const parts: string[] = [];
+  if (r.matched.length) parts.push(`${join(r.matched.map((m) => `${m.raw} (${m.label})`))} ${r.matched.length === 1 ? 'matches' : 'match'} your plan`);
+  if (r.unknown.length) parts.push(`${join(r.unknown)} ${r.unknown.length === 1 ? 'is not a number' : 'are not numbers'} in your plan, so expect the board to ask where ${r.unknown.length === 1 ? 'it comes' : 'they come'} from`);
+  const out = parts.join('. ');
+  return `${out[0]!.toUpperCase()}${out.slice(1)}.`;
 }

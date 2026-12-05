@@ -34,7 +34,7 @@ const LOOSE: Record<Field, RegExp> = {
   created: /creat|added|opened/,
   closed: /close|won(time|date|on)|wondate/,
   stage: /stage|phase/,
-  amount: /amount|value|revenue|price|acv|arr/,
+  amount: /amount|value|revenue|price|acv|tcv|arr/,
   outcome: /status|won|outcome|result/,
 };
 
@@ -44,7 +44,12 @@ export interface Mapping {
   columns: Record<Field, number | null>;
   /** Fields matched only loosely or not at all. */
   unsure: Field[];
+  /** Why a matched field still needs a look, in words for the confirm screen. */
+  notes?: Partial<Record<Field, string>>;
 }
+
+/** Amount columns that are not first-year value: a total contract value spans every year, and ARR may hold renewals. */
+const NOT_FIRST_YEAR = new Set(['totalcontractvalue', 'tcv', 'contractvalue', 'arr', 'annualrecurringrevenue', 'lifetimevalue']);
 
 /** Matches headers to fields. An exact known header is sure; a looser match is a guess for the person to confirm. */
 export function guessColumns(headers: string[]): Mapping {
@@ -75,9 +80,15 @@ export function guessColumns(headers: string[]): Mapping {
     }
     if (f !== 'name') unsure.push(f);
   }
+  const notes: Partial<Record<Field, string>> = {};
+  const amountAt = columns.amount;
+  if (amountAt !== null && NOT_FIRST_YEAR.has(loose[amountAt]!)) {
+    if (!unsure.includes('amount')) unsure.push('amount');
+    notes.amount = `"${headers[amountAt]}" may not be first-year value. Your target counts the first year of new deals only, so pick a first-year or annual value column if your file has one.`;
+  }
   // Won or lost can come from a status column or from the stage, so one sure match covers both.
   const sure = (f: Field) => columns[f] !== null && !unsure.includes(f);
-  return { columns, unsure: unsure.filter((f) => !(f === 'stage' && sure('outcome')) && !(f === 'outcome' && sure('stage'))) };
+  return { columns, unsure: unsure.filter((f) => !(f === 'stage' && sure('outcome')) && !(f === 'outcome' && sure('stage'))), notes };
 }
 
 export type Outcome = 'won' | 'lost' | 'open';

@@ -153,6 +153,7 @@
         <p class="step-of">Step 2 of 6</p>
         <h1 id="s2-h" tabindex="-1">Your channels</h1>
         <p class="lede">For each number, give your lowest likely value, your best guess and your highest. A wide range is fine: it is honest.</p>
+        <section class="panel nudge" id="import-nudge" aria-labelledby="nudge-h" hidden></section>
         <div class="field basics">
           <label for="plan-name">Plan name</label>
           <input id="plan-name" type="text" maxlength="80" autocomplete="off" />
@@ -179,6 +180,7 @@
             <div class="field"><label for="t-per">New opportunities one rep can work a month</label><input id="t-per" type="number" inputmode="decimal" min="0" step="1" /></div>
             <div class="field"><label for="t-ramp">Months before a new rep works a full load</label><input id="t-ramp" type="number" inputmode="numeric" min="0" step="1" /></div>
             <div class="field"><label for="t-cost">What one rep costs a month, salary and commission (optional)</label><input id="t-cost" type="number" inputmode="decimal" min="0" step="100" aria-describedby="t-cost-hint" /><p class="hint" id="t-cost-hint">Leave at 0 to count marketing spend only. Filled in, cost per won deal includes the sales team.</p></div>
+            <div class="field"><label for="t-margin">Gross margin on new bookings, % (optional)</label><input id="t-margin" type="number" inputmode="decimal" min="0" max="100" step="1" aria-describedby="t-margin-hint" /><p class="hint" id="t-margin-hint">Filled in, each channel shows its payback: the months of gross profit a new customer takes to cover the spend that won them.</p></div>
           </div>
           <label class="switch"><input type="checkbox" id="already" /> <span>These channels were already running before the period starts, so deals in progress close in the first months</span></label>
         </section>
@@ -239,7 +241,7 @@
         <div id="odds" aria-live="polite"></div>
         <section class="panel" aria-labelledby="land-h">
           <h2 id="land-h">When the money lands</h2>
-          <p class="hint">Each bar is the middle result for that month. The thin line runs from a bad month (P10) to a good one (P90).</p>
+          <p class="hint">The line is what the middle run has landed so far, month by month, and the band runs from a bad run (P10) to a good one (P90). The bars underneath show what lands in each month on its own.</p>
           <div id="landing"></div>
         </section>
         <section class="panel" aria-labelledby="spread-h">

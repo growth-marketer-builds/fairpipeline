@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { checkLine, quotedNumbers, type Fact } from '../src/board/numbers.js';
 import { facts, factSheet, type BoardContext } from '../src/board/context.js';
 import { applyFix, fixIsValid, tryFix, verify, type Objection } from '../src/board/evidence.js';
-import { cfoRead, fixedChallenges, historyGaps, onOwnHistory, sayFor } from '../src/board/fixed.js';
+import { answerCheck, cfoRead, fixedChallenges, historyGaps, onOwnHistory, sayFor } from '../src/board/fixed.js';
 import { aiBoard, aiReply, BOARD_SCHEMA, boardPrompt, parseBoard, parseReply, toObjection } from '../src/board/ai.js';
 import { guessColumns, readDeals, summarise, defaultTargets } from '../src/csv/history.js';
 import { parseCsv } from '../src/csv/read.js';
@@ -432,5 +432,43 @@ describe('third review: board lines that earn their place', () => {
     const line = fixedChallenges(c).find((o) => o.persona === 'sales' && o.check.type === 'result')!;
     expect(line.text).toMatch(/not what limits it/);
     expect(line.fixLabel).toMatch(/fewer/);
+  });
+
+  it('never writes "100% to 100%" or "0% to 0%", and drops what-ifs too small to raise', () => {
+    for (const target of [1, 1e9]) {
+      const plan = { ...ORRINVALE_PLAN, target };
+      const base = simulate(plan, {}, { trials: 800 });
+      const c = { ...bare, plan, base, scenarios: runEach(plan, PRESETS, base), swings: sensitivity(plan, base, 300) };
+      const lines = fixedChallenges(c).map((o) => verify(o, c, sayFor(plan)));
+      const read = cfoRead(c);
+      const all = [...lines.flatMap((v) => [v.text, v.evidence ?? '']), ...read.questions.map((q) => q.a.text)].join('\n');
+      expect(all).not.toMatch(/\b(\d+)% to \1%/);
+      for (const v of lines.filter((x) => x.check.type === 'scenario')) expect(v.status, v.text).toBe('checked');
+    }
+  });
+
+  // At a 0% or 100% chance two more reps cannot move the odds, so the middle (P50) decides whether they help.
+  for (const [name, target] of [['0%', 1e9], ['100%', 1]] as const) {
+    it(`offers two more reps on a stretched team when the chance is ${name}`, () => {
+      const tight = { ...ORRINVALE_PLAN, target, team: { ...ORRINVALE_PLAN.team, reps: 6 } };
+      const base = simulate(tight, {}, { trials: 800 });
+      expect(Math.round(base.pHit * 100)).toBe(name === '0%' ? 0 : 100);
+      const scenarios = runEach(tight, PRESETS, base);
+      const reps = scenarios.find((x) => x.scenario.id === 'two-reps')!;
+      expect(reps.deltaPoints).toBe(0);
+      expect(reps.result.p50 / base.p50).toBeGreaterThan(1.02);
+      const line = fixedChallenges({ ...bare, plan: tight, base, scenarios }).find((o) => o.persona === 'sales' && o.check.type === 'result')!;
+      expect(line.text).toMatch(/Deals we cannot work are deals we lose/);
+      expect(line.fixLabel).toBe('Try two more reps');
+    });
+  }
+});
+
+describe('answering back without a key', () => {
+  it('checks the numbers in your answer against the plan', () => {
+    const p50 = money(ctx.base.p50);
+    expect(answerCheck(ctx, `The middle (P50) is ${p50}, so we are fine.`)).toMatch(new RegExp(`^${p50.replace('$', '\\$')} \\(P50 result\\) matches your plan\\.$`));
+    expect(answerCheck(ctx, 'Our win rate in Events will be 61% next year.')).toMatch(/61% is not a number in your plan/);
+    expect(answerCheck(ctx, 'We have a plan for this.')).toMatch(/quotes no numbers/);
   });
 });

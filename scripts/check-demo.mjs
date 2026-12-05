@@ -157,7 +157,7 @@ for (const [name, viewport] of SIZES) {
     if (all < 8 || checked !== all) problems.push(`${where}: board room has ${checked} checked of ${all} challenges`);
     await page.click('#board .c-tools button >> nth=0');
     const fixText = await page.textContent('#board .fix-result:not([hidden])');
-    if (!/goes from \d+% to \d+%/.test(fixText ?? '')) problems.push(`${where}: Try the fix gave no before and after (${fixText})`);
+    if (!/goes from \d+% to \d+%|goes from \S+ to \S+/.test(fixText ?? '')) problems.push(`${where}: Try the fix gave no before and after (${fixText})`);
     await page.click('#board details.reply >> nth=0');
     await page.fill('#board details.reply[open] textarea', 'We will check Events against last year every month.');
     await page.click('#board details.reply[open] button');

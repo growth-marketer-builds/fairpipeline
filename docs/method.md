@@ -66,9 +66,9 @@ count from their ramp month on; reps who leave (a negative number) are gone from
 
 **Deals in progress.** When the plan says the channels were already running, leads from months before the
 start count too, as long as their deals would land inside the period. They use the plan's own values and
-are always worked; only a change to the cycle (or a slower channel) moves them. A shorter cycle cannot
-close them before the period starts, so a deal in progress that it would close earlier closes in the
-first month.
+are always worked; only a longer cycle (or a slower channel) moves them. A shorter cycle speeds up new
+deals only: a deal already in progress keeps its own pace, so a what-if can never pile the whole pipeline
+into the first month.
 
 **Large counts.** When a month's expected wins are above 30, the Poisson count is read from the normal
 curve and rounded, which is close enough at that size.
@@ -76,17 +76,29 @@ curve and rounded, which is close enough at that size.
 **Totals.** A run's total is the sum of every month's landed new bookings. The engine does 4,000 runs with a
 fixed seed, so the same plan always shows the same answer. A different seed would move the chance a little:
 the page shows the 95% sampling margin under it, 1.96 x the square root of p(1 - p) / 4,000, which is under
-2 points at any chance.
+2 points at any chance. The seed is the number 20270101, set once when the engine was written and never
+tuned to a result. For the Orrinvale example it reads 75%; 40,000 runs with other seeds read 74%, inside
+that margin. More runs would narrow it, but "What moves the odds" reruns the plan dozens of times
+with the same runs, and 4,000 keeps the page quick on a phone.
 
 ## What the page shows
 
 - **Chance of hitting the target:** the share of runs whose total is at or above the target.
 - **A bad year, the middle, a good year:** P10, P50 and P90 of the run totals, read between neighbours
   at (n - 1) x q in the sorted list.
-- **When the money lands:** P10, P50 and P90 for each month on its own. Monthly middles do not add up to
-  exactly the middle of the totals, because a bad month and a good month rarely come in the same run.
+- **When the money lands:** a running total. The line is the P50 of what has landed by the end of each
+  month, across runs, and the band runs from the P10 to the P90 of the same running totals, so the last
+  point of each matches the P10, P50 and P90 of the totals. The bars underneath are each month on its own
+  (its P50). Monthly middles do not add up to exactly the middle of the totals, because a bad month and a
+  good month rarely come in the same run, which is why the line is worked out from the running totals and
+  not by adding up the bars. "Passes the target" is the first month the middle line is at or above it.
 - **What each channel returns:** average new bookings, spend, won deals, spend per won deal (the
-  marketing cost to win a customer, before sales salaries) and new bookings per 1 of spend.
+  marketing cost to win a customer, before sales salaries) and new bookings per 1 of spend. When the
+  channels were already running, some of the period's wins come from deals in progress, whose spend fell
+  before the period, so spend per won deal reads a little low, by about the share of wins that were in
+  progress. A plan from a standing start has no such wins. With a gross margin set, payback is 12 x spend /
+  (new bookings x margin): the months of gross profit the new deals take to cover the spend that won them,
+  taking deal size as first-year value. With a cost per rep set, cost per won deal adds the team's cost.
 - **What moves the odds most:** each input is held at the P10 of its range, then its P90 (not at low and
   high, which the triangular spread almost never picks), with everything else still ranging and the same
   random numbers, and the chance of hitting the target is read each time. For days to close, the P90 is

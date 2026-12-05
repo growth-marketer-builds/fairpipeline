@@ -3,7 +3,7 @@ import { bestChannel, simulate } from '../../src/engine/simulate.js';
 import { sensitivitySteps, LEVER_LABEL } from '../../src/engine/sensitivity.js';
 import { PRESETS, customScenario, runEach, runStacked, worstTwo, type ScenarioResult } from '../../src/engine/scenarios.js';
 import { blankPlan, channelTemplate, KIND_LABEL, planProblems, readPlan } from '../../src/engine/plan.js';
-import { currencySymbol, money as fmtMoney, monthName, pct, rate } from '../../src/engine/format.js';
+import { chanceShift, currencySymbol, paybackMonths, money as fmtMoney, monthName, pct, rate, type Outcome } from '../../src/engine/format.js';
 import { quantile } from '../../src/engine/random.js';
 import type { ChannelKind, Lever, Levers, Plan, Range, Scenario, SimResult, Swing } from '../../src/engine/types.js';
 import { ORRINVALE_PLAN } from '../../src/samples/orrinvale.js';
@@ -12,7 +12,7 @@ import { parseCsv, parseMoney, type DateOrder } from '../../src/csv/read.js';
 import { applyHistory, attachHistory, defaultTargets, FIELD_LABEL, guessColumns, readDeals, summarise, type ChannelHistory, type Field, type Mapping } from '../../src/csv/history.js';
 import type { BoardContext } from '../../src/board/context.js';
 import { PERSONAS, checkKey, fixIsValid, tryFix, verify, type Objection, type PersonaId, type Verified } from '../../src/board/evidence.js';
-import { cfoRead, fixedChallenges, onOwnHistory, sayFor } from '../../src/board/fixed.js';
+import { answerCheck, cfoRead, fixedChallenges, onOwnHistory, sayFor } from '../../src/board/fixed.js';
 import { DEFAULT_MODEL, MODELS } from '../../src/board/ai.js';
 import { $, download, h, icon, store, stored, tick, TICK } from './dom.js';
 import { NARROW, landingChart, movesList, spreadChart } from './charts.js';
@@ -48,6 +48,12 @@ interface State {
   aiFor: string;
 }
 const state: State = { plan: null, step: 1, base: null, scenarios: null, swings: null, resultsFor: '', history: [], targets: {}, byChannel: {}, selected: new Set(), custom: [], ai: null, aiFor: '' };
+
+/**
+ * A file fills the channels but not the target or the team. After an import onto the starter plan, step 2 says so
+ * and offers the won new bookings of the file's last 12 months as a starting target.
+ */
+let nudge: { won: number; deals: number; to: Date } | null = null;
 
 /** The visitor's key, kept in this tab's memory. Saved to the device only if they tick remember. */
 let aiKey = '';
@@ -124,6 +130,7 @@ function setPlan(p: Plan, opts: { keepHistory?: boolean } = {}) {
   state.ai = null;
   state.resultsFor = '';
   if (!opts.keepHistory) {
+    nudge = null;
     state.history = [];
     state.targets = {};
     state.byChannel = {};
@@ -240,9 +247,22 @@ function renderImport() {
   const other = read.skipped.length - blank;
   const askDates = !read.dateOrderSure || !!p.dateOrder;
   const rowsNote = `${blank ? `, ${blank.toLocaleString('en-US')} blank ${blank === 1 ? 'row' : 'rows'} left out` : ''}${other ? `, ${other.toLocaleString('en-US')} ${other === 1 ? 'row' : 'rows'} skipped with no date created` : ''}`;
-  $('import-summary').textContent = `${p.name}: ${read.deals.length.toLocaleString('en-US')} deals read${rowsNote}. ${
+  // Open deals are read, but they only count toward opportunities a month, so the summary says so.
+  const openN = read.deals.filter((d) => d.outcome === 'open').length;
+  const openNote = openN
+    ? ` ${openN.toLocaleString('en-US')} ${openN === 1 ? 'deal is' : 'deals are'} still open: ${openN === 1 ? 'it counts' : 'they count'} toward opportunities a month, not toward win rates, deal sizes or days to close. Deals already in progress are covered by the "already running" switch on the Channels step.`
+    : '';
+  $('import-summary').textContent = `${p.name}: ${read.deals.length.toLocaleString('en-US')} deals read${rowsNote}.${openNote} ${
     unsure.size || askDates ? 'Look at the items marked "Please check" below before you go on.' : 'Every column matched a known export. Have a look before you go on.'
   }`;
+  // Won or lost can be read from the stage ("Closed Won"), so a file with a stage and no status column is fine.
+  const sure = (f: Field) => p.mapping.columns[f] !== null && !unsure.has(f);
+  const tagFor = (f: Field) => {
+    if (sure(f)) return h('span', { class: 'tag tag-sure' }, 'Matched');
+    if (f === 'outcome' && p.mapping.columns.outcome === null && sure('stage')) return h('span', { class: 'tag tag-sure' }, `Read from ${headers[p.mapping.columns.stage!] || 'the stage'}`);
+    if (f === 'stage' && p.mapping.columns.stage === null && sure('outcome')) return h('span', { class: 'tag tag-sure' }, 'Not needed: the status says won or lost');
+    return f === 'name' ? null : h('span', { class: 'tag tag-unsure' }, 'Please check');
+  };
   $('import-columns').replaceChildren(
     h(
       'div',
@@ -253,6 +273,7 @@ function renderImport() {
           'select',
           {
             id,
+            ...(p.mapping.notes?.[f] && unsure.has(f) ? { 'aria-describedby': `${id}-note` } : {}),
             onchange: (e: Event) => {
               const v = (e.target as HTMLSelectElement).value;
               p.mapping.columns[f] = v === '' ? null : Number(v);
@@ -266,8 +287,9 @@ function renderImport() {
         return h(
           'div',
           { class: 'field' },
-          h('label', { for: id }, FIELD_LABEL[f], ' ', p.mapping.columns[f] !== null && !unsure.has(f) ? h('span', { class: 'tag tag-sure' }, 'Matched') : f === 'name' ? null : h('span', { class: 'tag tag-unsure' }, 'Please check')),
+          h('label', { for: id }, FIELD_LABEL[f], ' ', tagFor(f)),
           sel,
+          p.mapping.notes?.[f] && unsure.has(f) ? h('p', { class: 'hint', id: `${id}-note` }, p.mapping.notes[f]!) : null,
         );
       }),
     ),
@@ -359,7 +381,10 @@ function useImport(fill: boolean) {
   const base = state.plan ?? blankPlan();
   // A plan nobody has touched is only the starter: channels the file does not fill are switched off.
   const starter = JSON.stringify(base) === JSON.stringify(blankPlan());
-  const currency = readDeals(pending.rows, pending.mapping, pending.dateOrder).currency;
+  const read = readDeals(pending.rows, pending.mapping, pending.dateOrder);
+  const currency = read.currency;
+  nudge = null;
+  if (fill && starter) nudge = lastYearWon(read.deals);
   if (fill) {
     const r = applyHistory(base, state.history, state.targets);
     if (starter) for (const c of r.plan.channels) if (!r.byChannel[c.id]) c.on = false;
@@ -390,6 +415,43 @@ function useImport(fill: boolean) {
 }
 
 // ---------- Step 2: channels ----------
+
+function lastYearWon(deals: { closed: Date | null; amount: number | null; outcome: string }[]): { won: number; deals: number; to: Date } | null {
+  const won = deals.filter((d) => d.outcome === 'won' && d.closed && d.amount !== null && d.amount > 0);
+  if (!won.length) return { won: 0, deals: 0, to: new Date() };
+  const to = new Date(Math.max(...won.map((d) => d.closed!.getTime())));
+  const from = to.getTime() - 365 * 86_400_000;
+  const last = won.filter((d) => d.closed!.getTime() > from);
+  return { won: last.reduce((a, d) => a + d.amount!, 0), deals: last.length, to };
+}
+
+function renderNudge() {
+  const box = $('import-nudge');
+  box.hidden = !nudge;
+  if (!nudge) return box.replaceChildren();
+  const n = nudge;
+  const p = plan();
+  const tidy = n.won >= 1e6 ? Math.round(n.won / 1e5) * 1e5 : Math.round(n.won / 1e4) * 1e4;
+  const when = n.to.toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  box.replaceChildren(
+    h('h2', { id: 'nudge-h' }, 'Your file cannot set two numbers'),
+    h(
+      'p',
+      {},
+      `The target and the sales team are still the starter values: a ${money(p.target)} target and ${p.team.reps} ${p.team.reps === 1 ? 'rep' : 'reps'}. `,
+      n.deals ? `In the 12 months to ${when}, your file shows ${money(n.won)} of won new bookings across ${n.deals.toLocaleString('en-US')} ${n.deals === 1 ? 'deal' : 'deals'}.` : 'Your file has no won deals with an amount to start a target from.',
+    ),
+    h(
+      'div',
+      { class: 'nudge-actions' },
+      n.deals
+        ? h('button', { type: 'button', class: 'button secondary small', onclick: () => ((p.target = tidy), changed(), (nudge = null), renderNudge(), $('t-reps').focus(), announce(`Target set to ${money(tidy)}. Now check the number of reps.`)) }, `Use ${money(tidy)} as the target`)
+        : null,
+      h('button', { type: 'button', class: 'button link small', onclick: () => ((nudge = null), renderNudge(), $('t-reps').focus()) }, 'Set the team now'),
+    ),
+  );
+}
+
 type Row = { input: Lever | 'spend'; label: string; hint: string; unit: 'money' | 'pct' | 'count' | 'days' };
 const ROWS: Row[] = [
   { input: 'spend', label: 'Spend per month', hint: 'Money in', unit: 'money' },
@@ -403,11 +465,14 @@ const toShown = (unit: Row['unit'], v: number) => (unit === 'pct' ? +(v * 100).t
 const fromShown = (unit: Row['unit'], v: number) => (unit === 'pct' ? v / 100 : v);
 
 function channelSummary(c: Plan['channels'][number]) {
-  return `${Math.round(c.leads.likely)} leads a month · ${rate(c.oppToWin.likely)} win rate · ${money(c.dealSize.likely)} deals · ${Math.round(c.daysToClose.likely)} days`;
+  const g = c.growth ?? 0;
+  const grows = g ? ` (${g > 0 ? 'growing' : 'shrinking'} ${+(Math.abs(g) * 100).toFixed(1)}% a month)` : '';
+  return `${Math.round(c.leads.likely)} leads a month${grows} · ${rate(c.oppToWin.likely)} win rate · ${money(c.dealSize.likely)} deals · ${Math.round(c.daysToClose.likely)} days`;
 }
 
 function renderChannels() {
   const p = plan();
+  renderNudge();
   $<HTMLInputElement>('plan-name').value = p.name;
   const box = $('channels');
   const open = new Set([...box.querySelectorAll<HTMLDetailsElement>('details.channel')].filter((d) => d.open).map((d) => d.dataset.id));
@@ -547,6 +612,7 @@ function renderChannels() {
   $<HTMLInputElement>('t-per').value = String(p.team.oppsPerRep);
   $<HTMLInputElement>('t-ramp').value = String(p.team.rampMonths);
   $<HTMLInputElement>('t-cost').value = String(p.team.costPerRep ?? 0);
+  $<HTMLInputElement>('t-margin').value = p.grossMargin ? String(+(p.grossMargin * 100).toFixed(1)) : '';
   $<HTMLInputElement>('already').checked = p.alreadyRunning;
   const m = p.market ?? 0.5;
   $<HTMLSelectElement>('m-market').value = m < 0.25 ? '0' : m < 0.65 ? '0.5' : '0.8';
@@ -605,16 +671,16 @@ function renderOdds() {
         h('li', {}, h('span', { class: 'b-label' }, 'A good year'), h('span', { class: 'b-value' }, money(b.p90)), h('span', { class: 'b-what' }, 'P90: 1 run in 10 is higher')),
       ),
       b.overCapacity > 0.25
-        ? h('p', { class: 'odds-warn' }, h('b', {}, 'Your team is the limit. '), `In ${pct(b.overCapacity)} of months there are more opportunities than ${p.team.reps} reps can work, and an opportunity nobody works is counted as lost. Add reps on the Channels step, or try "Hire two more sales reps" on the next step.`)
+        ? h('p', { class: 'odds-warn' }, h('b', {}, 'Your team is the limit. '), `In ${pct(b.overCapacity)} of months there are more opportunities than ${p.team.reps} ${p.team.reps === 1 ? 'rep' : 'reps'} can work, and an opportunity nobody works is counted as lost. Add reps on the Channels step, or try "Hire two more sales reps" on the next step.`)
         : '',
       h('p', { class: 'odds-note' }, `Spend across the period: ${money(b.spend)}. About ${Math.round(b.wins)} won deals, so ${money(b.spend / Math.max(b.wins, 1))} of spend per won deal and ${perUnit(b.mean / Math.max(b.spend, 1))} of new bookings for every ${currencySymbol(p.currency)}1 of spend.${teamCost(p) > 0 ? ` With the sales team's ${money(teamCost(p))}, it is ${money((b.spend + teamCost(p)) / Math.max(b.wins, 1))} per won deal in all.` : ''}${b.overCapacity > 0.05 && b.overCapacity <= 0.25 ? ` In ${pct(b.overCapacity)} of months there are more opportunities than your team can work.` : ''}`),
     ),
     returnsTable(b),
   );
-  $('landing').replaceChildren(landingChart(b.monthly, money));
+  $('landing').replaceChildren(landingChart(b.monthly, money, p.target));
   $('spread').replaceChildren(spreadChart(b.totals, p.target, money));
   if (state.swings) {
-    const value = (sw: Swing, v: number) => (sw.input === 'reps' ? `${v} reps` : say().value(sw.input as Lever, v));
+    const value = (sw: Swing, v: number) => (sw.input === 'reps' ? `${v} ${v === 1 ? 'rep' : 'reps'}` : say().value(sw.input as Lever, v));
     $('moves').replaceChildren(movesList(state.swings, b.pHit * 100, value, 8, money));
   } else $('moves').replaceChildren(h('p', { class: 'status' }, 'Working out what moves the odds…'));
 }
@@ -622,21 +688,30 @@ function renderOdds() {
 /** Money back per 1 of spend, such as "$5.80". */
 const perUnit = (v: number) => `${currencySymbol(plan().currency)}${v.toFixed(2)}`;
 
+/** Payback in words, from the engine's rule. */
+function payback(spend: number, bookings: number, gm: number): string {
+  if (spend <= 0) return 'No spend';
+  const m = paybackMonths(spend, bookings, gm);
+  if (m === null) return 'No wins';
+  return m < 1 ? 'Under a month' : `${m < 10 ? m.toFixed(1).replace(/\.0$/, '') : Math.round(m)} months`;
+}
+
 /** What each channel returns for its spend: new bookings, spend, spend per won deal (CAC) and bookings per 1 of spend. */
 function returnsTable(r: SimResult): HTMLElement {
   const rows = r.channels.filter((c) => c.mean > 0 || c.spend > 0);
+  const gm = plan().grossMargin ?? 0;
   return h(
     'section',
     { class: 'returns' },
     h('h2', { id: 'returns-h' }, 'What each channel returns'),
-    h('p', { class: 'hint' }, 'Averages across the runs, for the whole period. Spend per won deal is your marketing cost to win a customer (CAC), before sales salaries. Add what a rep costs on the Channels step to see the cost with the team.'),
+    h('p', { class: 'hint' }, `Averages across the runs, for the whole period. Spend per won deal is your marketing cost to win a customer (CAC), before sales salaries. Add what a rep costs on the Channels step to see the cost with the team.${gm ? ` Payback is the months of gross profit, at your ${Math.round(gm * 100)}% margin, that the new deals take to cover the spend that won them.` : ' Add your gross margin there to see payback.'}`),
     h(
       'div',
       { class: 'table-wrap', tabindex: 0, role: 'region', 'aria-labelledby': 'returns-h' },
       h(
         'table',
         {},
-        h('thead', {}, h('tr', {}, ['Channel', 'New bookings', 'Spend', 'Won deals', 'Spend per won deal', `Bookings per ${currencySymbol(plan().currency)}1 spent`].map((x, i) => h('th', { scope: 'col', class: i ? 'num' : '' }, x)))),
+        h('thead', {}, h('tr', {}, ['Channel', 'New bookings', 'Spend', 'Won deals', 'Spend per won deal', `Bookings per ${currencySymbol(plan().currency)}1 spent`, ...(gm ? ['Payback'] : [])].map((x, i) => h('th', { scope: 'col', class: i ? 'num' : '' }, x)))),
         h(
           'tbody',
           {},
@@ -650,6 +725,7 @@ function returnsTable(r: SimResult): HTMLElement {
               h('td', { class: 'num' }, String(Math.round(c.wins))),
               h('td', { class: 'num' }, c.wins >= 0.5 ? money(c.spend / c.wins) : 'No wins'),
               h('td', { class: 'num' }, c.spend > 0 ? perUnit(c.mean / c.spend) : 'No spend'),
+              gm ? h('td', { class: 'num' }, payback(c.spend, c.mean, gm)) : '',
             ),
           ),
         ),
@@ -686,8 +762,19 @@ function renderWhatIfs() {
             'data-sc': sc.id,
           },
           h('span', { class: 'whatif-top' }, h('span', { class: 'whatif-name' }, sc.label), h('span', { class: 'whatif-box' }, icon(TICK))),
-          r ? h('span', { class: 'whatif-odds' }, oddsWords(b.pHit, r.result.pHit)) : h('span', { class: 'whatif-says' }, 'Working…'),
-          h('span', { class: 'whatif-says' }, sc.id === 'best-dries-up' ? `${sc.says} In this plan that is ${plan().channels.find((c) => c.id === bestChannel(plan()))?.name ?? 'none'}.` : sc.says),
+          r ? h('span', { class: 'whatif-odds' }, oddsWords(b, r.result)) : h('span', { class: 'whatif-says' }, 'Working…'),
+          r && !(Math.round(b.pHit * 100) === Math.round(r.result.pHit * 100) && [0, 100].includes(Math.round(b.pHit * 100)))
+            ? h('span', { class: 'whatif-mid' }, `Middle result ${money(b.p50)} to ${money(r.result.p50)}`)
+            : '',
+          h(
+            'span',
+            { class: 'whatif-says' },
+            sc.id === 'best-dries-up'
+              ? `${sc.says} In this plan that is ${plan().channels.find((c) => c.id === bestChannel(plan()))?.name ?? 'none'}.`
+              : sc.id === 'two-reps' && r && Math.abs(r.deltaPoints) < 1 && r.result.p50 < b.p50 * 1.02
+                ? `${sc.says} Here they move the chance by under a point and the middle by under 2%, so leads, not people, hold this plan back.`
+                : sc.says,
+          ),
         ),
       );
     }),
@@ -703,15 +790,21 @@ function renderWhatIfs() {
       'div',
       { class: 'stack-card' },
       h('span', {}, picked.length === 1 ? picked[0]!.label : `${picked.length} what-ifs together`),
-      h('span', { class: 'big' }, oddsWords(b.pHit, r.pHit)),
+      h('span', { class: 'big' }, oddsWords(b, r)),
       h('span', { class: 'hint' }, `Middle result ${money(b.p50)} to ${money(r.p50)}. Bad year ${money(r.p10)}.`),
     ),
   );
 }
 
-function oddsWords(from: number, to: number): HTMLElement {
-  const d = Math.round(to * 100) - Math.round(from * 100);
-  return h('span', {}, `${pct(from)} to ${pct(to)} `, h('span', { class: d < 0 ? 'down' : d > 0 ? 'up' : '' }, d === 0 ? '(no change)' : `(${d > 0 ? 'up' : 'down'} ${Math.abs(d)} points)`));
+/** Before and after, never "100% to 100%": when every run or no run hits both times, the middle (P50) shows the change. */
+function oddsWords(from: Outcome, to: Outcome): HTMLElement {
+  const a = Math.round(from.pHit * 100);
+  const d = Math.round(to.pHit * 100) - a;
+  if (d === 0 && (a === 0 || a === 100)) {
+    const m = to.p50 - from.p50;
+    return h('span', {}, a ? 'Every run hits ' : 'No run hits ', h('span', { class: m < 0 ? 'down' : m > 0 ? 'up' : '' }, `(middle ${money(from.p50)} to ${money(to.p50)})`));
+  }
+  return h('span', {}, `${pct(from.pHit)} to ${pct(to.pHit)} `, h('span', { class: d < 0 ? 'down' : d > 0 ? 'up' : '' }, d === 0 ? '(no change)' : `(${d > 0 ? 'up' : 'down'} ${Math.abs(d)} points)`));
 }
 
 function addCustom() {
@@ -842,7 +935,7 @@ function challengeItem(v: Verified, ctx: BoardContext, key: string, withReply = 
                 ? h('button', { type: 'button', class: 'button link small', onclick: () => keepAsWhatIf(v) }, 'Add it to my what-ifs')
                 : h('button', { type: 'button', class: 'button link small', onclick: () => keepFix(v) }, 'Keep this change in my plan');
             out.replaceChildren(
-              h('span', {}, `${v.fixLabel ?? 'The fix'}. Your chance goes from `, h('b', {}, pct(r.before.pHit)), ' to ', h('b', {}, pct(r.after.pHit)), `. Middle result ${money(r.before.p50)} to ${money(r.after.p50)}. `),
+              h('span', {}, `${v.fixLabel ?? 'The fix'}. ${chanceShift(r.before, r.after, money).replace(/^\w/, (x) => x.toUpperCase())}.${/P50/.test(chanceShift(r.before, r.after, money)) ? '' : ` Middle result ${money(r.before.p50)} to ${money(r.after.p50)}.`} `),
               keep,
             );
           },
@@ -887,7 +980,7 @@ async function reply(v: Verified, text: string, box: HTMLElement, ctx: BoardCont
     return;
   }
   if (!aiKey) {
-    box.textContent = `Noted. Without an AI key the board cannot weigh your answer, but you can test it: ${v.fix ? 'press Try the fix to see what happens if the challenge is right.' : 'change the number on the Channels step and see the odds move.'}`;
+    box.textContent = `${answerCheck(ctx, text)} Without an AI key nobody argues back, but you can test the challenge: ${v.fix ? 'press Try the fix to see what happens if it is right.' : 'change the number on the Channels step and see the odds move.'}`;
     return;
   }
   box.textContent = 'Asking…';
@@ -1050,7 +1143,7 @@ function renderSheet() {
         ? `Agree the ${money(p.target)} target: ${pct(b.pHit)} of runs reach it.`
         : b.pHit < 0.005
           ? `Change the plan or the target. No run reaches ${money(p.target)}, and even a good year (P90) brings in ${money(b.p90)}. A commit of ${money(commit)} is reached in 80% of runs.`
-          : `Agree a commit of ${money(commit)}, or check ${what} first${at && firstMove !== null ? `: if it comes in at ${at}, the chance of ${money(p.target)} ${firstMove < b.pHit ? 'falls' : 'rises'} from ${pct(b.pHit)} to ${pct(firstMove)}` : ''}.`;
+          : `Agree a commit of ${money(commit)}, or check ${what} first${at && firstMove !== null && Math.round(firstMove * 100) !== Math.round(b.pHit * 100) ? `: if it comes in at ${at}, the chance of ${money(p.target)} ${firstMove < b.pHit ? 'falls' : 'rises'} from ${pct(b.pHit)} to ${pct(firstMove)}` : ''}.`;
   // Commit, target and stretch in order of size, so a target below the commit or above the stretch sits where it falls.
   const headline = [
     { k: 'Commit', v: commit, w: '80% of runs reach it' },
@@ -1061,7 +1154,7 @@ function renderSheet() {
     .map((r) => h('p', { class: 'commit' }, h('span', { class: 'k' }, r.k), h('span', { class: 'v' }, money(r.v)), h('span', { class: 'w' }, r.w)));
   sheet.replaceChildren(
     h('h2', {}, p.name),
-    h('p', { class: 'sheet-sub' }, `Target ${money(p.target)} of new bookings, ${monthName(p.startMonth)} for ${p.months} months. ${p.channels.filter((c) => c.on).length} channels, ${p.team.reps} sales reps.`),
+    h('p', { class: 'sheet-sub' }, `Target ${money(p.target)} of new bookings, ${monthName(p.startMonth)} for ${p.months} months. ${p.channels.filter((c) => c.on).length} channels, ${p.team.reps} sales ${p.team.reps === 1 ? 'rep' : 'reps'}.`),
     h(
       'div',
       { class: 'headline' },
@@ -1082,7 +1175,7 @@ function renderSheet() {
             'div',
             {},
             h('h3', {}, 'What could knock it off course'),
-            h('ul', {}, worst.map((w) => h('li', {}, `${w.scenario.label}: the chance of ${money(p.target)} goes from ${pct(b.pHit)} to ${pct(w.result.pHit)}, and the middle result to ${money(w.result.p50)}.`))),
+            h('ul', {}, worst.map((w) => h('li', {}, `${w.scenario.label}: ${chanceShift(b, w.result, money).replace(/^your chance/, `the chance of ${money(p.target)}`)}${/P50/.test(chanceShift(b, w.result, money)) ? '' : `, and the middle result to ${money(w.result.p50)}`}.`))),
           )
         : h('div', {}),
     ),
@@ -1092,8 +1185,8 @@ function renderSheet() {
       h(
         'div',
         {},
-        h('h3', {}, 'When the money lands (middle result by month)'),
-        landingChart(b.monthly, money, true),
+        h('h3', {}, 'When the money lands'),
+        landingChart(b.monthly, money, plan().target, true),
       ),
       h(
         'div',
@@ -1105,6 +1198,7 @@ function renderSheet() {
       ),
     ),
     h('h3', {}, 'Assumptions (likely values per month)'),
+    p.channels.some((c) => c.on && c.growth) ? h('p', { class: 'hint' }, 'Leads show the first month, then how much they grow or shrink each month after it.') : '',
     h(
       'div',
       { class: 'table-wrap', tabindex: 0, role: 'region', 'aria-label': 'Assumptions' },
@@ -1117,7 +1211,7 @@ function renderSheet() {
           {},
           p.channels
             .filter((c) => c.on)
-            .map((c) => h('tr', {}, h('th', { scope: 'row' }, c.name), h('td', { class: 'num' }, money(c.spend.likely)), h('td', { class: 'num' }, String(Math.round(c.leads.likely))), h('td', { class: 'num' }, rate(c.leadToOpp.likely)), h('td', { class: 'num' }, rate(c.oppToWin.likely)), h('td', { class: 'num' }, money(c.dealSize.likely)), h('td', { class: 'num' }, String(Math.round(c.daysToClose.likely))))),
+            .map((c) => h('tr', {}, h('th', { scope: 'row' }, c.name), h('td', { class: 'num' }, money(c.spend.likely)), h('td', { class: 'num' }, `${Math.round(c.leads.likely)}${c.growth ? `, ${c.growth > 0 ? '+' : '-'}${+(Math.abs(c.growth) * 100).toFixed(1)}% a month` : ''}`), h('td', { class: 'num' }, rate(c.leadToOpp.likely)), h('td', { class: 'num' }, rate(c.oppToWin.likely)), h('td', { class: 'num' }, money(c.dealSize.likely)), h('td', { class: 'num' }, String(Math.round(c.daysToClose.likely))))),
         ),
       ),
     ),
@@ -1257,12 +1351,31 @@ function wire() {
       }
       el.removeAttribute('aria-invalid');
       plan().team[k] = k === 'oppsPerRep' || k === 'costPerRep' ? v : Math.round(v);
+      // Reps and ramp months are whole numbers: the box shows the number the plan uses.
+      if ((k === 'reps' || k === 'rampMonths') && !Number.isInteger(v)) {
+        el.value = String(Math.round(v));
+        announce(`${k === 'reps' ? 'Sales reps' : 'Ramp months'} rounded to ${Math.round(v)}.`);
+      }
       changed();
     });
   team('t-reps', 'reps');
   team('t-per', 'oppsPerRep');
   team('t-ramp', 'rampMonths');
   team('t-cost', 'costPerRep');
+  $('t-margin').addEventListener('change', (e) => {
+    const el = e.target as HTMLInputElement;
+    const v = el.value.trim() === '' ? 0 : Number(el.value);
+    if (!Number.isFinite(v) || v < 0 || v > 100) {
+      el.setAttribute('aria-invalid', 'true');
+      $('plan-problems').textContent = 'Gross margin needs a number from 0 to 100, or leave it empty.';
+      return;
+    }
+    el.removeAttribute('aria-invalid');
+    $('plan-problems').textContent = '';
+    if (v) plan().grossMargin = v / 100;
+    else delete plan().grossMargin;
+    changed();
+  });
   $('already').addEventListener('change', (e) => ((plan().alreadyRunning = (e.target as HTMLInputElement).checked), changed()));
   $('m-market').addEventListener('change', (e) => ((plan().market = Number((e.target as HTMLSelectElement).value)), changed()));
   for (const k of ['low', 'likely', 'high'] as const)

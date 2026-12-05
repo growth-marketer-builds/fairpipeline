@@ -1118,8 +1118,95 @@ th.num {
   background: var(--ink);
 }
 .key-target {
-  border: 2px dashed var(--ink);
-  background: transparent !important;
+  width: 18px !important;
+  height: 0 !important;
+  border-radius: 0 !important;
+  border-top: 2px dashed var(--ink);
+  vertical-align: 4px !important;
+}
+/* When the money lands: the running total with its band, and the quiet monthly strip. A phone drawing is
+   scaled down to fit, so its labels start larger. */
+.chart.compact text {
+  font-size: 14px;
+}
+.chart .band {
+  fill: var(--chart);
+  opacity: 0.14;
+}
+.chart .fill-top {
+  stop-color: var(--chart);
+  stop-opacity: 0.32;
+}
+.chart .fill-bottom {
+  stop-color: var(--chart);
+  stop-opacity: 0.02;
+}
+.chart .end-label {
+  fill: var(--ink-2);
+  font-weight: 600;
+}
+.chart .end-mid {
+  fill: var(--chart);
+  font-weight: 700;
+}
+.chart .run-line {
+  fill: none;
+  stroke: var(--chart);
+  stroke-width: 3.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.chart .run-dot {
+  fill: var(--paper);
+  stroke: var(--chart);
+  stroke-width: 2.5;
+}
+.chart .run-dot {
+  opacity: 0;
+}
+.chart .run-dot.shown,
+.chart .hover .run-dot {
+  opacity: 1;
+}
+.chart .pass-dot {
+  stroke: var(--go);
+  stroke-width: 3;
+}
+.chart .month-bar.pass-bar {
+  fill: var(--go);
+  opacity: 0.7;
+}
+.chart .month-bar {
+  fill: var(--chart);
+  opacity: 0.55;
+}
+.chart .hover .month-bar {
+  opacity: 0.9;
+}
+.chart .pass-line {
+  stroke: var(--go);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+}
+.chart .pass-label {
+  fill: var(--go);
+  font-weight: 700;
+}
+.chart .strip-label {
+  font-weight: 600;
+}
+.key-line {
+  height: 4px !important;
+  border-radius: 2px !important;
+  background: var(--chart);
+  vertical-align: 3px !important;
+}
+.key-pass {
+  background: var(--go);
+}
+.key-band {
+  background: var(--chart);
+  opacity: 0.3;
 }
 .as-table {
   margin-top: 10px;
@@ -1278,6 +1365,11 @@ th.num {
 .whatif-odds {
   font-size: 1.25rem;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.whatif-mid {
+  font-size: 0.875rem;
+  color: var(--ink-2);
   font-variant-numeric: tabular-nums;
 }
 .whatif-says {
@@ -1733,4 +1825,18 @@ th.num {
 }
 .sheet .table-wrap {
   --wrap-bg: var(--paper);
+}
+
+/* After an import: the two numbers a deals file cannot set. */
+.nudge {
+  border-left: 4px solid var(--primary);
+}
+.nudge h2 {
+  margin-top: 0;
+}
+.nudge-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
 }

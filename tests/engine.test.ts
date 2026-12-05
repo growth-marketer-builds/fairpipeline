@@ -5,7 +5,7 @@ import { mulberry32, poissonInv, quantile, triangular, triangularMean } from '..
 import { PRESETS, customScenario, runEach, runStacked, worstTwo } from '../src/engine/scenarios.js';
 import { sensitivity } from '../src/engine/sensitivity.js';
 import { blankPlan, planProblems, readPlan, tidyRange } from '../src/engine/plan.js';
-import { money, monthName, oddsChange, pct, rate } from '../src/engine/format.js';
+import { chanceShift, matters, money, paybackMonths, monthName, oddsChange, pct, rate } from '../src/engine/format.js';
 import { ORRINVALE_PLAN } from '../src/samples/orrinvale.js';
 import type { Plan } from '../src/engine/types.js';
 
@@ -114,6 +114,10 @@ describe('the flow of one channel, worked by hand', () => {
   it('a budget cut cuts leads on a paid channel but not on an unpaid one', () => {
     // Leads follow spend with diminishing returns: 20% less spend keeps 0.8^0.7, about 86% of the leads.
     expect(simulate(one(), { spendPct: -0.2 }, flat).mean).toBeCloseTo(550000 * 0.8 ** 0.7, 6);
+    // The what-if's own words give the same fall the runs use.
+    const cut = PRESETS.find((x) => x.id === 'budget-cut')!;
+    const kept = simulate(one(), cut.levers, flat).mean / 550000;
+    expect(cut.says).toContain(`fall about ${Math.round((1 - kept) * 100)}%`);
     const unpaid = one();
     unpaid.channels[0]!.paid = false;
     const r = simulate(unpaid, { spendPct: -0.2 }, flat);
@@ -254,7 +258,7 @@ describe('what-ifs', () => {
 
   it('a custom what-if says what it does in plain words', () => {
     const c = customScenario('Lean year', { spendPct: -0.3, cycleDays: 15, extraReps: 1 });
-    expect(c.says).toBe('Spend down 30%, sales cycle longer by 15 days, add 1 reps.');
+    expect(c.says).toBe('Spend down 30%, sales cycle longer by 15 days, add 1 rep.');
     expect(customScenario('', {}).says).toBe('No changes yet.');
   });
 });
@@ -343,5 +347,32 @@ describe('plan problems', () => {
     expect(out.some((x) => /deal size needs to be above zero/.test(x))).toBe(true);
     expect(out.some((x) => /at least one sales rep/.test(x))).toBe(true);
     expect(planProblems(blankPlan())).toEqual([]);
+  });
+});
+
+describe('saying a change in the chance', () => {
+  it('names the middle when every run or no run hits before and after', () => {
+    expect(chanceShift({ pHit: 1, p50: 8e6 }, { pHit: 0.999, p50: 8.6e6 }, (v) => money(v))).toBe('every run still hits the target (a 100% chance), and the middle (P50) goes from $8M to $8.6M');
+    expect(chanceShift({ pHit: 0, p50: 3e6 }, { pHit: 0.001, p50: 2.5e6 }, (v) => money(v))).toMatch(/^still no run hits the target \(a 0% chance\)/);
+    expect(chanceShift({ pHit: 0.74, p50: 8e6 }, { pHit: 0.51, p50: 7e6 }, (v) => money(v))).toBe('your chance goes from 74% to 51%');
+  });
+  it('raises a change only at 3 points or 3% of the middle', () => {
+    expect(matters({ pHit: 0.5, p50: 1e6 }, { pHit: 0.48, p50: 0.99e6 })).toBe(false);
+    expect(matters({ pHit: 0.5, p50: 1e6 }, { pHit: 0.47, p50: 1e6 })).toBe(true);
+    expect(matters({ pHit: 1, p50: 1e6 }, { pHit: 1, p50: 0.96e6 })).toBe(true);
+  });
+});
+
+describe('payback', () => {
+  it('is months of gross profit to cover the spend that won the deals', () => {
+    // $120K spent to win $600K of first-year bookings at 80% margin: $480K of gross profit a year, $40K a month.
+    expect(paybackMonths(120000, 600000, 0.8)).toBeCloseTo(3, 10);
+    expect(paybackMonths(120000, 0, 0.8)).toBeNull();
+    expect(paybackMonths(120000, 600000, 0)).toBeNull();
+  });
+  it('a plan file keeps a gross margin between 0 and 100%', () => {
+    expect(readPlan({ ...ORRINVALE_PLAN, grossMargin: 0.78 }).grossMargin).toBe(0.78);
+    expect(readPlan({ ...ORRINVALE_PLAN, grossMargin: 4 }).grossMargin).toBe(1);
+    expect(readPlan({ ...ORRINVALE_PLAN, grossMargin: -1 }).grossMargin).toBeUndefined();
   });
 });

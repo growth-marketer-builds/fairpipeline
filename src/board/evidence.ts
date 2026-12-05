@@ -5,6 +5,7 @@
 //
 // Every challenge can carry a fix: the change to the assumption it targets. "Try the fix" applies it,
 // runs the plan again with the same random runs, and shows the odds before and after.
+import { chanceShift } from '../engine/format.js';
 import { LEVER_LABEL } from '../engine/sensitivity.js';
 import { simulate, stack } from '../engine/simulate.js';
 import { PRESETS } from '../engine/scenarios.js';
@@ -174,7 +175,7 @@ function checkOne(o: Objection, ctx: BoardContext, say: Say, opinion: (why: stri
       const s = ctx.scenarios.find((x) => x.scenario.id === c.scenario);
       if (!s) return opinion('It names a what-if that was not run.');
       if (!near('pct', c.value, s.result.pHit * 100)) return opinion(`"${s.scenario.label}" gives ${Math.round(s.result.pHit * 100)}%, not ${c.value}%.`);
-      return { ...o, status: 'checked', evidence: `Checked by running it: "${s.scenario.label}" moves your chance from ${Math.round(ctx.base.pHit * 100)}% to ${Math.round(s.result.pHit * 100)}%.` };
+      return { ...o, status: 'checked', evidence: `Checked by running it: with "${s.scenario.label}", ${chanceShift(ctx.base, s.result, say.money)}.` };
     }
     case 'result': {
       const raw = ctx.base[c.metric];

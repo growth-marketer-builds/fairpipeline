@@ -8,12 +8,16 @@
 //   revenue       = wins x deal size, landing round(days to close / 30.4375) months later
 //
 // Deals already in progress: when the channels were already running, leads from earlier months that
-// had not closed by the start of the period still close in it. A longer sales cycle pushes those back too.
+// had not closed by the start of the period still close in it. A longer sales cycle pushes those back too;
+// a shorter one speeds up new deals only.
 //
 // The market: one draw per run is shared by every channel. With a market setting of r, each channel's
 // win rate, lead to opportunity and deal size are read at normalCdf(r x m + sqrt(1 - r^2) x own), where m
 // is the shared draw on the normal curve, and days to close at the mirror of it, so a bad market is bad
 // everywhere at once. Each input keeps its own triangular range; only how they move together changes.
+
+import { mulberry32, normalCdf, normalInv, poissonInv, quantile, triangular, triangularMean } from './random.js';
+import type { Channel, ChannelResult, Lever, Levers, MonthBand, Plan, SimResult } from './types.js';
 
 /** Inputs the shared market moves, and which way: -1 means a bad market makes the number bigger. */
 const MARKET_SIGN: Partial<Record<Lever, 1 | -1>> = { leadToOpp: 1, oppToWin: 1, dealSize: 1, daysToClose: -1 };
@@ -22,15 +26,13 @@ const MARKET_SIGN: Partial<Record<Lever, 1 | -1>> = { leadToOpp: 1, oppToWin: 1,
 export const marketOf = (plan: Plan): number => Math.min(0.9, Math.max(0, plan.market ?? 0.5));
 /** The price loss a plan uses: missing means 0.5 / 1 / 1.5, so a price rise breaks even on average. */
 export const priceLossOf = (plan: Plan) => plan.priceLoss ?? { low: 0.5, likely: 1, high: 1.5 };
-import { mulberry32, normalCdf, normalInv, poissonInv, quantile, triangular, triangularMean } from './random.js';
-import type { Channel, ChannelResult, Lever, Levers, MonthBand, Plan, SimResult } from './types.js';
 
-/** Average days in a month. */
 /**
  * How leads on a paid channel follow spend: leads scale with spend to this power. 1 would be straight in step;
  * 0.7 is a common middle reading of ad and event returns, where each extra dollar buys a little less.
  */
 export const SPEND_RETURN = 0.7;
+/** Average days in a month. */
 export const MONTH_DAYS = 30.4375;
 
 /** Months from a lead to its deal closing, for a cycle of this many days. */
@@ -207,9 +209,9 @@ export function simulate(plan: Plan, levers: Levers = {}, opts: SimOptions = {})
           expected = monthLeads * l2o[i]! * worked * clamp01(o2w[i]! * winMul * priceWin);
           size = deal[i]! * dealMul * (1 + priceRise);
         }
-        // A deal already in progress that closes sooner under a shorter cycle still closes: in the first month,
-        // not before the period starts.
-        const land = m < 0 ? Math.max(0, m + lagNow[i]!) : m + lagNow[i]!;
+        // A shorter cycle speeds up new deals only. A deal already in progress keeps its own pace, so a what-if can
+        // never pile the whole pipeline into the first month; a longer cycle still pushes it back.
+        const land = m < 0 ? m + Math.max(lagBase[i]!, lagNow[i]!) : m + lagNow[i]!;
         if (land >= N) continue;
         const wins = noise ? poissonInv(u, expected) : expected;
         if (!wins) continue;
@@ -230,11 +232,17 @@ export function simulate(plan: Plan, levers: Levers = {}, opts: SimOptions = {})
   }
 
   const sorted = totals.slice().sort();
+  // Landed so far: each run's running total at the end of each month, read across runs the same way.
+  const running = new Float64Array(trials);
   const bands: MonthBand[] = monthly.map((arr, m) => {
     const s = arr.slice().sort();
     let sum = 0;
-    for (const v of arr) sum += v;
-    return { month: addMonths(plan.startMonth, m), mean: sum / trials, p10: quantile(s, 0.1), p50: quantile(s, 0.5), p90: quantile(s, 0.9) };
+    for (let t = 0; t < trials; t++) {
+      sum += arr[t]!;
+      running[t]! += arr[t]!;
+    }
+    const c = running.slice().sort();
+    return { month: addMonths(plan.startMonth, m), mean: sum / trials, p10: quantile(s, 0.1), p50: quantile(s, 0.5), p90: quantile(s, 0.9), soFar: { p10: quantile(c, 0.1), p50: quantile(c, 0.5), p90: quantile(c, 0.9) } };
   });
   let sum = 0;
   for (const v of totals) sum += v;

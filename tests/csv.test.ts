@@ -289,3 +289,17 @@ describe('the file currency and new channels', () => {
     expect(added.spend).toEqual({ low: 0, likely: 0, high: 0 });
   });
 });
+
+describe('amount columns that are not first-year value', () => {
+  it('asks about a total contract value or ARR column and says why', () => {
+    for (const head of ['Total Contract Value', 'ARR', 'TCV']) {
+      const m = guessColumns(['Deal Name', 'Original Source', 'Create Date', 'Close Date', 'Deal Stage', head]);
+      expect(m.columns.amount).toBe(5);
+      expect(m.unsure).toContain('amount');
+      expect(m.notes?.amount).toMatch(/first-year value/);
+    }
+    const plain = guessColumns(['Deal Name', 'Original Source', 'Create Date', 'Close Date', 'Deal Stage', 'Amount']);
+    expect(plain.unsure).not.toContain('amount');
+    expect(plain.notes?.amount).toBeUndefined();
+  });
+});

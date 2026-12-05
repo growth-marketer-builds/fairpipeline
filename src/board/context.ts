@@ -144,7 +144,7 @@ export function factSheet(ctx: BoardContext, money: (v: number) => string): stri
   const pctS = (v: number) => `${Math.round(v * 100)}%`;
   const lines: string[] = [];
   lines.push(`Plan: ${plan.name}. Target ${money(plan.target)} of new bookings (first-year value of new deals) in ${plan.months} months from ${plan.startMonth}. Channels already running before the period: ${plan.alreadyRunning ? 'yes' : 'no'}.`);
-  lines.push(`Team: ${plan.team.reps} reps, each can work ${plan.team.oppsPerRep} new opportunities a month; new reps take ${plan.team.rampMonths} months to ramp.`);
+  lines.push(`Team: ${plan.team.reps} ${plan.team.reps === 1 ? 'rep' : 'reps'}, each can work ${plan.team.oppsPerRep} new opportunities a month; new reps take ${plan.team.rampMonths} months to ramp.`);
   lines.push(`Result: ${pctS(base.pHit)} chance of hitting the target. P10 ${money(base.p10)}, P50 ${money(base.p50)}, P90 ${money(base.p90)}, average ${money(base.mean)}. Spend ${money(base.spend)}. Months over team capacity: ${pctS(base.overCapacity)}.`);
   lines.push('Channels (id: values as low / likely / high per month):');
   for (const c of plan.channels.filter((x) => x.on)) {

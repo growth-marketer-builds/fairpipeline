@@ -1,13 +1,24 @@
 # FairPipeline
 
 See the odds of hitting your new bookings target, find the assumption that matters most, and take a
-one-page plan to the board. Source-available under the [PolyForm Shield License](LICENSE): free to use
-and change, as long as you do not build a competing product with it.
+one-page plan to the board.
+
+**In 30 seconds, with a made-up software company:**
+
+1. **The plan.** Orrinvale wants $7.2M of new bookings next year from five channels. Each number gets a
+   low, a likely and a high, not one guess.
+2. **The odds.** FairPipeline runs the plan 4,000 times: 75% of runs hit $7.2M, a bad year (P10) brings
+   $6.4M, and the middle run passes the target in November.
+3. **The challenge.** The CFO reads Orrinvale's own deals file: "You plan 80 days to close Partners deals.
+   Your won deals took 115 days in the middle." One click runs the plan at 115 days and shows the chance
+   before and after.
+
+![The board room for Orrinvale. The CFO's first challenge, marked From your numbers, reads: You plan 80 days to close Partners deals. Your won deals took 115 days in the middle. Below it, the check against the file and the button Use your history: 115 days, which runs the plan again and shows the chance before and after](docs/images/board-room.png)
 
 **[Try the live demo](https://growth-marketer-builds.github.io/fairpipeline/)**. No sign-up, and nothing
 you type leaves your browser unless you choose to use your own Anthropic key for the board room.
 
-![The odds step for Orrinvale, a made-up software company: the chance of hitting a $7.2M new bookings target, a bad year, a middle and a good year, then a table of what each channel returns: new bookings, spend, won deals, spend per won deal and bookings per $1 spent](docs/images/screenshot-desktop.png)
+![FairPipeline stepping through the example company: the start page, the odds of hitting $7.2M with a bad year, the middle and a good year, the running total of when the money lands passing the target in November, what moves the odds most, two what-ifs stacked with the chance before and after, a board room challenge tried with one click, and the one-page board page](docs/images/showcase.gif)
 
 - **The odds, not one number.** Give each channel a low, likely and high value. FairPipeline runs the plan
   4,000 times, with one shared market mood per run so a bad year hits every channel at once, and shows
@@ -22,14 +33,15 @@ you type leaves your browser unless you choose to use your own Anthropic key for
 - **One page for the meeting.** A commit number (80% of runs reach it), the target and a stretch, the
   decision you need, and the questions to expect. Print it or save it as a PDF.
 
-![The board room for Orrinvale. The CFO's first challenge, marked From your numbers, reads: You plan 80 days to close Partners deals. Your won deals took 115 days in the middle. Below it, the check against the file and the button Use your history: 115 days, which runs the plan again and shows the chance before and after](docs/images/board-room.png)
-
 Built in TypeScript with no framework (esbuild, Vitest, Playwright and axe). The board room can use Claude
 for sharper challenges, and the code decides which of its numbers can be shown.
 
 FairPipeline shows what your own assumptions add up to. It is not a forecast of what will happen, and its
 odds are only as good as the ranges you give it. It plans new business: renewals and expansion are not
 counted.
+
+It is free to use and change under the [PolyForm Shield License](LICENSE), which only rules out building a
+competing product with it.
 
 ## Who it is for
 
@@ -44,12 +56,15 @@ contacts, send anything or connect to your CRM; you export a file and it reads t
 1. **Start.** Open the example company, type your own numbers into five common channels, or start from a
    CRM export.
 2. **Channels.** Low, likely and high for each input; your sales team (reps, the opportunities one rep can
-   work a month, the months a new rep takes to ramp); and the market (how much a bad year moves every
-   channel together, and how many wins a price rise costs).
-3. **Odds.** The chance of hitting the target, P10, P50 and P90, what each channel returns, when the money
-   lands, how the runs spread around the target, and what moves the odds most. If the team cannot work the
+   work a month, the months a new rep takes to ramp, and if you like what a rep costs and your gross
+   margin); and the market (how much a bad year moves every channel together, and how many wins a price
+   rise costs).
+3. **Odds.** The chance of hitting the target, P10, P50 and P90, what each channel returns (with payback
+   when you give a margin), when the money lands as a running total against the target, how the runs
+   spread around the target, and what moves the odds most. If the team cannot work the
    opportunities in more than a quarter of months, it says so first.
-4. **What-if.** Six ready-made what-ifs and your own. Each shows the chance before and after.
+4. **What-if.** Six ready-made what-ifs and your own. Each shows the chance and the middle result before
+   and after, and they stack.
 5. **Board room.** Five personas, each with challenges tied to your numbers, plus a sceptical CFO read:
    the riskiest assumptions, your plan against your own history, the channel to fix first, and three
    questions the board will ask with answers.
@@ -89,15 +104,36 @@ Claude Haiku 5.5 is there as a cheaper option.
 The import reads exports from HubSpot, Salesforce, Pipedrive and Close, and spreadsheets with similar
 columns. It copes with messy files: currency signs, thousands written as `4,500` or `4.500`, `12k` and
 `1.2M`, amounts in brackets, day-first or month-first dates, Excel date numbers, blank rows and rows with
-gaps. Each source maps to a channel on the confirm screen. The example deals file for Orrinvale is in
+gaps. Each source maps to a channel on the confirm screen. A total contract value or ARR column is
+marked "Please check", because the target counts first-year value only, and the screen says how many deals
+are still open: they count toward opportunities a month, not win rates. A file cannot set the target or the
+team, so after an import the Channels step offers last year's won bookings from the file as a starting
+target. The example deals file for Orrinvale is in
 [`examples/orrinvale-deals-2026.csv`](examples/orrinvale-deals-2026.csv), and the demo can open it for
 you.
 
 ## How it works
 
+[The guide](docs/guide.md) walks through a plan from the first range to the board page, and
+[the results](docs/results.md) show the hand-worked plans and the second implementation side by side.
 The rules are in [docs/method.md](docs/method.md): how a run picks values, when deals land, the team
 limit, deals already in progress, how the what-ifs change the plan, how the board room checks each line,
 and how a CSV becomes ranges. The research behind the design is in [docs/research.md](docs/research.md).
+
+## What I decided, and why
+
+- **Ranges, not one number.** A plan with one number per input has one answer and no odds. Three numbers
+  per input are quick to fill in, and the spread between them is the honest part of the plan.
+- **One market mood per run.** A bad year rarely hits one channel alone, so every channel shares one draw
+  per run. Without it the channels would cancel each other out and the odds would look safer than they
+  are.
+- **The board room has to show its working.** AI personas flatter and make numbers up, so every number in
+  a challenge is read back and matched to your plan, and a line that quotes anything else is dropped and
+  listed. Without a key, the page writes the challenges itself from your numbers.
+- **Your own history beats a benchmark.** Industry averages are not your buyers. When you bring a deals
+  file, the challenges compare the plan with it, and each one offers the change it implies.
+- **Private by default.** No server, no account, no tracking. The plan lives in your browser and in the
+  file you save.
 
 ## Tests
 
@@ -169,6 +205,29 @@ Built with [Claude Code](https://claude.com/claude-code) in December 2026. The m
 the method and the bar for every claim, and reviewed each change; Claude Code wrote most of the code and
 first drafts. Reviews by AI agents playing a recruiter, a head of growth, a CRO, a senior engineer and a
 sceptic found the gaps fixed since the first version. No finance professional has reviewed the method yet.
+
+## Privacy
+
+The demo runs entirely in your browser. There is no server, no account, no analytics and no tracking. The
+page's content security policy stops it loading anything from anywhere else, and lets it connect only to
+Anthropic, only when you use your own key in the board room. Your plan is kept only in the file you save;
+the browser remembers your reading settings and, if you tick the box, your key.
+
+## Disclaimer
+
+FairPipeline is a planning aid, not financial advice. It shows what your assumptions add up to; it does not
+predict what will happen, and no finance professional has reviewed the method yet. Check any number
+before you commit to it. The software is provided as is, without warranty, under the PolyForm Shield
+License 1.0.0.
+
+## Roadmap
+
+1. **A finance review of the method** by someone who builds revenue plans for a living, with the findings
+   published here.
+2. **Open deals from the file as the pipeline in progress,** instead of the plan's averages.
+3. **Renewals and expansion,** so a plan can cover the whole of next year's revenue, not only new business.
+4. **Quarter view and a CRM refresh:** read a new export each month and show the plan against what landed.
+5. **Multi-year plans** with hiring over time.
 
 ## Licence
 

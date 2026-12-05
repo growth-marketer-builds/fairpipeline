@@ -44,5 +44,34 @@ export function monthName(ym: string, short = false): string {
 /** "72% to 41%" style change in odds. */
 export const oddsChange = (from: number, to: number) => `${pct(from)} to ${pct(to)}`;
 
+/** A plan's result, before or after a change. */
+export interface Outcome {
+  pHit: number;
+  p50: number;
+}
+
+/**
+ * A change in the chance, never "100% to 100%": when no run or every run hits the target before and after, the
+ * middle (P50) carries the change instead.
+ */
+export function chanceShift(from: Outcome, to: Outcome, m: (v: number) => string): string {
+  const a = Math.round(from.pHit * 100);
+  const b = Math.round(to.pHit * 100);
+  if (a === b && (a === 0 || a === 100)) return `${a ? 'every run still hits the target' : 'still no run hits the target'} (a ${a}% chance), and the middle (P50) goes from ${m(from.p50)} to ${m(to.p50)}`;
+  return `your chance goes from ${a}% to ${b}%`;
+}
+
+/** Whether a change is big enough to raise with the board: 3 points of chance, or 3% of the middle (P50). */
+export const matters = (from: Outcome, to: Outcome) => Math.abs(to.pHit - from.pHit) * 100 >= 3 || Math.abs(to.p50 - from.p50) >= 0.03 * Math.max(from.p50, 1);
+
 /** A signed change in points: "-31 points". */
 export const points = (d: number) => `${d > 0 ? '+' : d < 0 ? '-' : ''}${Math.abs(Math.round(d))} points`;
+
+/**
+ * Payback: the months of gross profit the deals a channel wins take to cover the spend that won them. Deal size is
+ * first-year value, so a year of gross profit is bookings times margin. Null with no bookings or no margin.
+ */
+export function paybackMonths(spend: number, bookings: number, grossMargin: number): number | null {
+  if (bookings <= 0 || grossMargin <= 0) return null;
+  return (12 * Math.max(0, spend)) / (bookings * grossMargin);
+}

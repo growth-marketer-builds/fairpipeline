@@ -38,55 +38,118 @@ function table(caption: string, head: string[], rows: string[][]): HTMLDetailsEl
   );
 }
 
-/** Revenue by the month it lands: middle result as a bar, a bad-to-good month as a thin line. */
-export function landingChart(months: MonthBand[], money: (v: number) => string, compact = narrow()): HTMLElement {
+let gradients = 0;
+
+/**
+ * When the money lands, as a running total: it climbs from nothing at the start of the period, with the middle run
+ * (P50) as a line over a soft fill, the bad-to-good runs (P10 to P90) as a band around it, the target as a dashed
+ * line, the month the middle run passes it, and the three end values named at the right. A strip underneath shows
+ * what lands in each month on its own.
+ */
+export function landingChart(months: MonthBand[], money: (v: number) => string, target: number, compact = narrow()): HTMLElement {
   const W = compact ? 360 : 720;
-  const H = compact ? 230 : 260;
-  const L = compact ? 50 : 56;
-  const B = 28;
-  const T = 12;
-  const max = Math.max(1, ...months.map((m) => m.p90));
-  const step = niceStep(max);
-  const top = Math.ceil(max / step) * step;
-  const y = (v: number) => T + (H - T - B) * (1 - v / top);
-  const slot = (W - L - 8) / months.length;
-  const bw = Math.max(4, Math.min(28, slot * 0.55));
-  const svg = s('svg', { class: 'chart', viewBox: `0 0 ${W} ${H}`, role: 'img' });
-  const total = months.reduce((a, m) => a + m.p50, 0);
+  const L = compact ? 46 : 56;
+  const R = compact ? 58 : 78;
+  const T = 22;
+  const plotB = compact ? 190 : 220;
+  const stripT = plotB + 34;
+  const stripB = stripT + (compact ? 34 : 44);
+  const H = stripB + 24;
+  const n = months.length;
+  const last = months[n - 1]!;
+  const max = Math.max(1, target * 1.04, ...months.map((m) => m.soFar.p90));
+  // The tidy step whose top sits closest above the highest value, so the chart does not waste its height.
+  const [step, top] = [3, 4, 5, 6].map((k) => niceStep(max, k)).map((st) => [st, Math.ceil(max / st) * st] as const).filter(([st, tp]) => tp / st <= 6).sort((a, b) => a[1] - b[1] || b[0] - a[0])[0]!;
+  const slot = (W - L - R) / n;
+  // A running total is read at the end of each month, from nothing at the start of the period.
+  const xEnd = (i: number) => L + slot * (i + 1);
+  const xMid = (i: number) => L + slot * (i + 0.5);
+  const y = (v: number) => T + (plotB - T) * (1 - v / top);
+  const monthMax = Math.max(1, ...months.map((m) => m.p50));
+  const yStrip = (v: number) => stripB - (stripB - stripT) * (v / monthMax);
+  const passes = months.findIndex((m) => m.soFar.p50 >= target);
+  const svg = s('svg', { class: `chart landing${compact ? ' compact' : ''}`, viewBox: `0 0 ${W} ${H}`, role: 'img' });
   const peak = months.reduce((a, m) => (m.p50 > a.p50 ? m : a), months[0]!);
-  svg.setAttribute('aria-label', `New bookings landing by month. Middle results add up to ${money(total)}. The biggest month is ${monthName(peak.month)} at ${money(peak.p50)}. The table below has every month.`);
+  svg.setAttribute(
+    'aria-label',
+    `New bookings landed so far, month by month. ${passes >= 0 ? `The middle run passes the ${money(target)} target in ${monthName(months[passes]!.month)}` : `The middle run ends at ${money(last.soFar.p50)}, short of the ${money(target)} target`}. By ${monthName(last.month)} a bad run has landed ${money(last.soFar.p10)} and a good run ${money(last.soFar.p90)}. The biggest single month is ${monthName(peak.month)} at ${money(peak.p50)}. The table below has every month.`,
+  );
+  const id = `land-fill-${++gradients}`;
+  svg.append(
+    s('defs', {}, s('linearGradient', { id, x1: 0, x2: 0, y1: 0, y2: 1 }, s('stop', { class: 'fill-top', offset: '0%' }), s('stop', { class: 'fill-bottom', offset: '100%' }))),
+  );
   for (let v = 0; v <= top + 1e-9; v += step) {
-    svg.append(s('line', { class: 'grid', x1: L, x2: W, y1: y(v), y2: y(v) }));
+    svg.append(s('line', { class: v === 0 ? 'axis' : 'grid', x1: L, x2: W - R, y1: y(v), y2: y(v) }));
     svg.append(s('text', { x: L - 8, y: y(v) + 4, 'text-anchor': 'end' }, money(v)));
   }
-  svg.append(s('line', { class: 'axis', x1: L, x2: W, y1: y(0), y2: y(0) }));
-  const every = Math.max(1, Math.ceil(36 / slot));
+  const pts = (pick: (m: MonthBand) => number) => [[L, y(0)] as const, ...months.map((m, i) => [xEnd(i), y(pick(m))] as const)];
+  const hi = pts((m) => m.soFar.p90);
+  const lo = pts((m) => m.soFar.p10);
+  const mid = pts((m) => m.soFar.p50);
+  const path = (p: (readonly [number, number])[]) => p.map(([px, py], i) => `${i ? 'L' : 'M'}${px.toFixed(1)},${py.toFixed(1)}`).join('');
+  // The band from a bad run to a good one, a soft fill under the middle run, then the middle run on top.
+  svg.append(s('path', { class: 'band', d: `${path(hi)}${path(lo.slice().reverse()).replace(/^M/, 'L')}Z` }));
+  svg.append(s('path', { class: 'run-fill', fill: `url(#${id})`, d: `${path(mid)}L${xEnd(n - 1)},${y(0)}Z` }));
+  const ty = y(target);
+  svg.append(s('line', { class: 'target-line', x1: L, x2: W - R, y1: ty, y2: ty }));
+  svg.append(s('text', { class: 'target-label', x: L + 6, y: ty - 8, 'text-anchor': 'start' }, `Target ${money(target)}`));
+  svg.append(s('path', { class: 'run-line', d: path(mid) }));
+  if (passes >= 0) {
+    const px = xEnd(passes);
+    svg.append(s('line', { class: 'pass-line', x1: px, x2: px, y1: y(months[passes]!.soFar.p50), y2: plotB }));
+    const anchor = px > L + (W - L - R) * 0.6 ? 'end' : 'start';
+    svg.append(s('text', { class: 'pass-label', x: px + (anchor === 'end' ? -8 : 8), y: plotB - 9, 'text-anchor': anchor }, `Passes the target in ${monthName(months[passes]!.month, true)}`));
+  }
+  // The three end values, named at the right edge and kept apart so they never overlap.
+  const ex = xEnd(n - 1) + 10;
+  const ends = [
+    { v: last.soFar.p90, cls: 'end-label' },
+    { v: last.soFar.p50, cls: 'end-label end-mid' },
+    { v: last.soFar.p10, cls: 'end-label' },
+  ].map((e) => ({ ...e, at: y(e.v) + 4 }));
+  const gap = compact ? 17 : 16;
+  if (ends[1]!.at - ends[0]!.at < gap) ends[0]!.at = ends[1]!.at - gap;
+  if (ends[2]!.at - ends[1]!.at < gap) ends[2]!.at = ends[1]!.at + gap;
+  for (const e of ends) svg.append(s('text', { class: e.cls, x: ex, y: e.at, 'text-anchor': 'start' }, money(e.v)));
+  // What lands in each month on its own, as a quiet strip under the running total.
+  svg.append(s('text', { class: 'strip-label', x: L, y: stripT - 12, 'text-anchor': 'start' }, compact ? 'Landing each month (middle)' : 'Landing in each month (middle run)'));
+  svg.append(s('line', { class: 'axis', x1: L, x2: W - R, y1: stripB, y2: stripB }));
+  const bw = Math.max(3, Math.min(24, slot * 0.6));
+  const every = Math.max(1, Math.ceil(34 / slot));
   months.forEach((m, i) => {
-    const cx = L + slot * i + slot / 2;
     const g = s('g', {});
-    const r = Math.min(4, bw / 2);
-    const top0 = y(m.p50);
-    const hgt = Math.max(0, y(0) - top0);
-    // Rounded at the data end only, square on the baseline.
-    const d = hgt > r ? `M${cx - bw / 2},${y(0)}V${top0 + r}a${r},${r} 0 0 1 ${r},-${r}h${bw - 2 * r}a${r},${r} 0 0 1 ${r},${r}V${y(0)}Z` : `M${cx - bw / 2},${y(0)}h${bw}v-${hgt}h-${bw}Z`;
-    g.append(s('path', { class: 'bar', d }));
-    if (m.p90 > m.p10) g.append(s('line', { class: 'whisker', x1: cx, x2: cx, y1: y(m.p10), y2: y(m.p90) }));
-    const hit = s('rect', { class: 'hit', x: cx - slot / 2, y: T, width: slot, height: H - T - B });
-    const say = `${monthName(m.month)}: middle ${money(m.p50)}. Bad month ${money(m.p10)}, good month ${money(m.p90)}.`;
+    const cx = xMid(i);
+    const hgt = Math.max(0, stripB - yStrip(m.p50));
+    const r = Math.min(3, bw / 2, hgt);
+    g.append(s('path', { class: `bar month-bar${i === passes ? ' pass-bar' : ''}`, d: hgt > r ? `M${cx - bw / 2},${stripB}V${stripB - hgt + r}a${r},${r} 0 0 1 ${r},-${r}h${bw - 2 * r}a${r},${r} 0 0 1 ${r},${r}V${stripB}Z` : `M${cx - bw / 2},${stripB}h${bw}v-${hgt}h-${bw}Z` }));
+    // Dots show on hover, and always at the month the target is passed and at the end.
+    const always = i === passes || i === n - 1;
+    g.append(s('circle', { class: `run-dot${always ? ' shown' : ''}${i === passes ? ' pass-dot' : ''}`, cx: xEnd(i), cy: y(m.soFar.p50), r: always ? 5 : 4 }));
+    const hit = s('rect', { class: 'hit', x: L + slot * i, y: T, width: slot, height: stripB - T });
+    const say = `${monthName(m.month)}: ${money(m.soFar.p50)} landed so far in the middle run (bad run ${money(m.soFar.p10)}, good run ${money(m.soFar.p90)}). ${money(m.p50)} lands in this month.`;
     hit.addEventListener('mousemove', (e) => (g.classList.add('hover'), showTip(e, say)));
     hit.addEventListener('mouseleave', () => (g.classList.remove('hover'), hideTip()));
     g.append(hit);
     svg.append(g);
-    if (i % every === 0) svg.append(s('text', { x: cx, y: H - 8, 'text-anchor': 'middle' }, monthName(m.month, true)));
+    if (i % every === 0) svg.append(s('text', { x: cx, y: H - 6, 'text-anchor': 'middle' }, monthName(m.month, true)));
   });
+  const key = h(
+    'ul',
+    { class: 'chart-key' },
+    h('li', {}, h('i', { class: 'key-line' }), 'Middle run, landed so far'),
+    h('li', {}, h('i', { class: 'key-band' }), 'Bad to good run (P10 to P90)'),
+    h('li', {}, h('i', { class: 'key-target' }), 'Your target'),
+    passes >= 0 ? h('li', {}, h('i', { class: 'key-pass' }), 'The month it passes the target') : '',
+  );
   return h(
     'div',
     {},
     svg,
+    key,
     table(
-      'New bookings landing by month',
-      ['Month', 'Bad month (P10)', 'Middle (P50)', 'Good month (P90)'],
-      months.map((m) => [monthName(m.month), money(m.p10), money(m.p50), money(m.p90)]),
+      'New bookings by month',
+      ['Month', 'Lands this month (middle)', 'Landed so far: bad run (P10)', 'Middle (P50)', 'Good run (P90)'],
+      months.map((m) => [monthName(m.month), money(m.p50), money(m.soFar.p10), money(m.soFar.p50), money(m.soFar.p90)]),
     ),
   );
 }

@@ -1,0 +1,88 @@
+# Results
+
+What the tests show, and what they do not. Run them yourself with `npm test` and `npm run independent`.
+
+## Hand-worked plans
+
+A one-channel plan with no randomness, worked out on paper: $50,000 of new bookings a month, a 30-day cycle,
+12 months. Every what-if on it has an answer you can check with a pencil, and the engine and the second
+model both land on it exactly.
+
+| Case | What it tests | Worked by hand | Engine | Second model |
+| --- | --- | ---: | ---: | ---: |
+| `one-cold` | 5 wins x $10,000 a month; a 30-day cycle lands one month later, so 11 of 12 months count | $550,000 | $550,000 | $550,000 |
+| `one-warm` | already running, so deals from December land in January: 12 months count | $600,000 | $600,000 | $600,000 |
+| `one-warm-longer` | cycle grows to two months; December deals slip to February, so January is empty | $550,000 | $550,000 | $550,000 |
+| `one-cut` | paid channel, so leads follow spend with diminishing returns: 550,000 x 0.8^0.7 | $470,463 | $470,463 | $470,463 |
+| `one-sooner` | deals now close in the month they start, and the deal in progress from December keeps its own pace and closes in January: 13 months of deals | $650,000 | $650,000 | $650,000 |
+| `one-growing` | leads grow 2% a month; the first 11 months of deals land | $608,436 | $608,436 | $608,436 |
+| `one-dry` | no leads in January to March; deals already in progress still land in January | $450,000 | $450,000 | $450,000 |
+| `one-price` | deals worth 10% more, 5% fewer won | $574,750 | $574,750 | $574,750 |
+| `one-price-loss` | price up 10% with a break-even loss: 10% fewer won | $544,500 | $544,500 | $544,500 |
+| `one-slower` | one channel 30 days slower acts like a longer cycle for that channel | $550,000 | $550,000 | $550,000 |
+
+## A second implementation
+
+A second simulator in plain JavaScript (`scripts/independent-model/`), written from [the method](method.md)
+without importing the engine, with its own random numbers, its own normal curve and its own triangular
+draws. Both run 20,000 times per case with different seeds. The tests require them to agree within 2.5
+points on the chance and within 3% on P10, P50 and P90.
+
+| Case | What it tests | Chance: engine | Chance: second model | P50: engine | P50: second model |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `one-cold` | 5 wins x $10,000 a month; a 30-day cycle lands one month later, so 11 of 12 months count | 0.0% | 0.0% | $550K | $550K |
+| `one-warm` | already running, so deals from December land in January: 12 months count | 100.0% | 100.0% | $600K | $600K |
+| `one-warm-longer` | cycle grows to two months; December deals slip to February, so January is empty | 0.0% | 0.0% | $550K | $550K |
+| `one-cut` | paid channel, so leads follow spend with diminishing returns: 550,000 x 0.8^0.7 | 0.0% | 0.0% | $470K | $470K |
+| `one-sooner` | deals now close in the month they start, and the deal in progress from December keeps its own pace and closes in January: 13 months of deals | 100.0% | 100.0% | $650K | $650K |
+| `one-growing` | leads grow 2% a month; the first 11 months of deals land | 100.0% | 100.0% | $608K | $608K |
+| `one-dry` | no leads in January to March; deals already in progress still land in January | 0.0% | 0.0% | $450K | $450K |
+| `one-price` | deals worth 10% more, 5% fewer won | 100.0% | 100.0% | $575K | $575K |
+| `one-price-loss` | price up 10% with a break-even loss: 10% fewer won | 0.0% | 0.0% | $544K | $544K |
+| `one-slower` | one channel 30 days slower acts like a longer cycle for that channel | 0.0% | 0.0% | $550K | $550K |
+| `orrinvale` |  | 73.7% | 74.0% | $8.15M | $8.13M |
+| `orrinvale-cut` |  | 62.0% | 62.3% | $7.64M | $7.65M |
+| `orrinvale-dry` |  | 58.2% | 58.1% | $7.49M | $7.48M |
+| `orrinvale-reps` |  | 73.7% | 74.7% | $8.16M | $8.17M |
+| `orrinvale-longer` |  | 57.0% | 57.5% | $7.43M | $7.45M |
+| `orrinvale-smaller` |  | 50.0% | 49.3% | $7.20M | $7.18M |
+| `orrinvale-price` |  | 79.1% | 79.3% | $8.43M | $8.42M |
+| `orrinvale-stacked` |  | 43.6% | 43.8% | $6.98M | $6.99M |
+| `no-limit` |  | 84.0% | 84.2% | $8.15M | $8.14M |
+| `no-limit-longer` |  | 60.6% | 60.9% | $7.44M | $7.45M |
+| `no-limit-stacked` |  | 13.1% | 13.5% | $6.29M | $6.30M |
+| `quarter` |  | 91.6% | 91.5% | $599K | $595K |
+| `quarter-longer` |  | 45.4% | 45.2% | $281K | $279K |
+| `no-limit-slower` |  | 78.8% | 79.5% | $7.95M | $7.97M |
+| `orrinvale-sooner` | a shorter cycle speeds up new deals only; deals in progress keep their pace | 86.0% | 86.6% | $8.86M | $8.90M |
+| `no-limit-growing` |  | 74.6% | 75.2% | $7.82M | $7.83M |
+| `orrinvale-slower` |  | 69.2% | 69.1% | $7.93M | $7.93M |
+| `tight-team` |  | 62.4% | 62.3% | $5.24M | $5.24M |
+| `tight-team-reps` |  | 94.2% | 94.2% | $6.32M | $6.32M |
+| `tight-team-lose-reps` | two reps leave at the start | 4.2% | 4.1% | $3.87M | $3.87M |
+| `orrinvale-price-rise` | the price loss is drawn per run | 72.2% | 72.6% | $8.08M | $8.09M |
+| `orrinvale-no-market` | channels move on their own | 84.0% | 84.3% | $8.14M | $8.14M |
+| `orrinvale-strong-market` | one market moves every channel together | 67.1% | 67.7% | $8.13M | $8.16M |
+
+The same author wrote both models, so they catch coding and sampling mistakes, not a rule written down
+wrongly in the method. The hand-worked plans and the exact averages cover that.
+
+## Reviews
+
+Four rounds of review by AI agents playing a recruiter, a head of growth, a CRO, a senior engineer and a
+sceptic on X, each scoring out of 10 and quoting the line behind every point lost. Each round's findings
+were fixed before the next. What they changed, among other things:
+
+- The board room's number check, so a true number cannot be borrowed for a different claim.
+- A shared market mood per run, so a bad year hits every channel at once.
+- The running-total chart of when the money lands, and payback with a gross margin.
+- No change is ever written as "100% to 100%": at no run or every run, the middle result carries it.
+- A shorter cycle speeds up new deals only, so a what-if cannot pile the pipeline into the first month.
+
+## What these results do not show
+
+- **Whether your ranges are right.** Only your own history can tell you that.
+- **A finance professional's view.** Nobody who builds revenue plans for a living has reviewed the method
+  yet. That review is first on the roadmap.
+- **Accuracy against real outcomes.** No plan made with FairPipeline has been checked against what then
+  landed. It shows what a plan's assumptions add up to; it is not a forecast.

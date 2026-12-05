@@ -70,6 +70,8 @@ export interface Plan {
    * 10% fewer wins, so bookings fall about 1%); 0.5 loses half that. Drawn per run from low, likely and high. Missing means 0.5 / 1 / 1.5.
    */
   priceLoss?: Range;
+  /** Gross margin on new bookings, from 0 to 1. Optional: when set, the page shows how many months of gross profit pay back the spend to win a deal. */
+  grossMargin?: number;
   team: Team;
   channels: Channel[];
 }
@@ -111,6 +113,8 @@ export interface MonthBand {
   p10: number;
   p50: number;
   p90: number;
+  /** New bookings landed from the start to the end of this month: a bad, middle and good run. */
+  soFar: { p10: number; p50: number; p90: number };
 }
 
 export interface ChannelResult {

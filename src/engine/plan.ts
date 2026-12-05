@@ -119,6 +119,7 @@ export function readPlan(json: unknown): Plan {
     months: Math.round(Math.min(36, Math.max(1, num(o.months, b.months)))),
     target: Math.max(0, num(o.target, b.target)),
     alreadyRunning: o.alreadyRunning !== false,
+    ...(o.grossMargin !== undefined && num(o.grossMargin, 0) > 0 ? { grossMargin: Math.min(1, num(o.grossMargin, 0)) } : {}),
     market: Math.min(0.9, Math.max(0, num(o.market, 0.5))),
     priceLoss: tidyRange(o.priceLoss, { low: 0.5, likely: 1, high: 1.5 }, 0, 5),
     team: {
