@@ -1,0 +1,125 @@
+// The number check. Every number an AI line quotes must be a number in the plan, its results or the
+// visitor's own history. A line quoting any other number is dropped. The same check runs on the fixed
+// challenges, so those are held to the same rule.
+
+export type Unit = 'money' | 'pct' | 'points' | 'days' | 'months' | 'count';
+
+export interface Fact {
+  value: number;
+  unit: Unit;
+  /** Where the number comes from, for the "checked" note. */
+  label: string;
+}
+
+export interface Quoted {
+  raw: string;
+  value: number;
+  unit: Unit | 'plain';
+  /** Half the step of the last digit written: "$6.7M" was rounded to the nearest $100K, so 50,000. */
+  halfStep: number;
+}
+
+const WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, twenty: 20, thirty: 30, forty: 40, fifty: 50, ninety: 90, half: 50 };
+
+/** Labels that contain digits but are names, not quoted numbers. */
+const NAMES = /\b(?:P10|P50|P90|Q[1-4]|H[12]|FY\s?\d{2,4})\b/gi;
+
+function halfStepOf(digits: string, mult: number): number {
+  const [int = '', dec = ''] = digits.split('.');
+  if (dec) return (0.5 * mult) / 10 ** dec.length;
+  const trailing = int.match(/0*$/)![0].length;
+  return 0.5 * mult * 10 ** Math.min(trailing, Math.max(0, int.length - 1));
+}
+
+/** Finds every number in a line and what it seems to measure. */
+export function quotedNumbers(text: string): Quoted[] {
+  const s = text.replace(NAMES, ' ').replace(/[−]/g, '-');
+  const out: Quoted[] = [];
+  const re = /([$£€]|\b(?:USD|GBP|EUR)\s?)?(-?\d[\d,]*(?:\.\d+)?)\s*(%|\s?percent\b|\s?(?:points?|pts|percentage points)\b|\s?(?:million|mn|m|bn|k|thousand)\b|\s?days?\b|\s?(?:months?|weeks?)\b|\s?(?:x|times)\b)?/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(s))) {
+    const digits = m[2]!.replace(/,/g, '').replace(/^-/, '');
+    if (!digits || digits === '-') continue;
+    const tail = (m[3] ?? '').trim().toLowerCase();
+    let value = Number(digits);
+    let mult = 1;
+    let unit: Quoted['unit'] = m[1] ? 'money' : 'plain';
+    if (/^(million|mn|m)$/.test(tail)) [mult, unit] = [1e6, 'money'];
+    else if (tail === 'bn') [mult, unit] = [1e9, 'money'];
+    else if (/^(k|thousand)$/.test(tail)) [mult, unit] = [1e3, 'money'];
+    else if (tail === '%' || tail === 'percent') unit = 'pct';
+    else if (/point|pts/.test(tail)) unit = 'points';
+    else if (/^days?$/.test(tail)) unit = 'days';
+    else if (/^months?$/.test(tail)) unit = 'months';
+    else if (/^weeks?$/.test(tail)) [mult, unit] = [7, 'days'];
+    // A year on its own is a date, not a figure.
+    if (unit === 'plain' && /^(19|20)\d{2}$/.test(digits)) continue;
+    value *= mult;
+    out.push({ raw: m[0].trim(), value, unit, halfStep: halfStepOf(digits, mult) });
+  }
+  // Small numbers in words: "two reps", "three questions".
+  for (const w of s.toLowerCase().matchAll(/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|ninety)\b(\s+(?:percent|days?|months?|points?))?/g)) {
+    const tail = (w[2] ?? '').trim();
+    const unit: Quoted['unit'] = tail.startsWith('percent') ? 'pct' : tail.startsWith('day') ? 'days' : tail.startsWith('month') ? 'months' : tail.startsWith('point') ? 'points' : 'plain';
+    out.push({ raw: w[0], value: WORDS[w[1]!]!, unit, halfStep: 0.5 });
+  }
+  return out;
+}
+
+/** Counts this small are fine without a source: "one channel", "two reps", "three questions". */
+const FREE_COUNTS = new Set([1, 2, 3]);
+
+function close(q: Quoted, f: Fact): boolean {
+  const a = Math.abs(f.value);
+  const d = Math.abs(Math.abs(q.value) - a);
+  switch (f.unit) {
+    case 'money':
+      // Within 1%, or rounded as written, capped at 2.5% (so "$7M" cannot stand for $7.2M).
+      return d <= Math.max(0.01 * a, Math.min(q.halfStep, 0.025 * a)) + 1e-9;
+    case 'pct':
+    case 'points':
+      // Shares are shown as whole percents, so within one point.
+      return d <= Math.max(1, q.halfStep) + 1e-9;
+    default:
+      return d <= Math.max(0.5, 0.01 * a, Math.min(q.halfStep, 0.05 * a)) + 1e-9;
+  }
+}
+
+const SAME: Record<Quoted['unit'], Unit[]> = {
+  money: ['money'],
+  pct: ['pct', 'points'],
+  points: ['points', 'pct'],
+  days: ['days'],
+  months: ['months', 'count'],
+  count: ['count'],
+  plain: ['count', 'days', 'months'],
+};
+
+/** Which fact, if any, a quoted number matches. */
+export function matchFact(q: Quoted, facts: Fact[]): Fact | null {
+  for (const f of facts) if (SAME[q.unit].includes(f.unit) && close(q, f)) return f;
+  return null;
+}
+
+export interface LineCheck {
+  ok: boolean;
+  /** Quoted numbers that are not in the plan. */
+  unknown: string[];
+  matched: { raw: string; label: string }[];
+  /** How many numbers the line quotes. */
+  numbers: number;
+}
+
+/** Checks every number in a line against the plan. */
+export function checkLine(text: string, facts: Fact[]): LineCheck {
+  const qs = quotedNumbers(text);
+  const unknown: string[] = [];
+  const matched: { raw: string; label: string }[] = [];
+  for (const q of qs) {
+    if (q.unit === 'plain' && FREE_COUNTS.has(q.value)) continue;
+    const f = matchFact(q, facts);
+    if (f) matched.push({ raw: q.raw, label: f.label });
+    else unknown.push(q.raw);
+  }
+  return { ok: unknown.length === 0, unknown, matched, numbers: qs.length };
+}

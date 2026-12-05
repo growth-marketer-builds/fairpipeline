@@ -1,0 +1,306 @@
+// From a CRM export to what really happened per channel: win rates, deal sizes, sales cycles and
+// opportunities per month, as low / likely / high ranges the plan can use.
+import { channelTemplate, KIND_LABEL } from '../engine/plan.js';
+import { quantile } from '../engine/random.js';
+import type { Channel, ChannelKind, Plan, Range } from '../engine/types.js';
+import { detectDateOrder, parseDate, parseMoney, type DateOrder } from './read.js';
+
+export type Field = 'name' | 'source' | 'created' | 'closed' | 'stage' | 'amount' | 'outcome';
+
+export const FIELD_LABEL: Record<Field, string> = {
+  name: 'Deal name',
+  source: 'Source or channel',
+  created: 'Date created',
+  closed: 'Date closed',
+  stage: 'Stage',
+  amount: 'Amount',
+  outcome: 'Won or lost',
+};
+
+/** Header names from common CRM exports, squashed to lower-case letters and digits. */
+const NAMES: Record<Field, string[]> = {
+  name: ['dealname', 'opportunityname', 'name', 'title', 'dealtitle', 'opportunity', 'leadname', 'deal'],
+  source: ['source', 'leadsource', 'originalsource', 'dealsource', 'channel', 'originaltrafficsource', 'sourcechannel', 'marketingchannel', 'origin', 'opportunitysource', 'sourceorigin', 'acquisitionchannel'],
+  created: ['createdate', 'createddate', 'datecreated', 'created', 'dealcreated', 'addtime', 'createdat', 'dealcreatedon', 'opportunitycreateddate', 'createdon'],
+  closed: ['closedate', 'closeddate', 'wontime', 'closetime', 'datewon', 'dateclosed', 'closedat', 'closedwondate', 'actualclosedate', 'closedon'],
+  stage: ['dealstage', 'stage', 'stagename', 'pipelinestage', 'statuslabel', 'opportunitystage'],
+  amount: ['amount', 'value', 'dealvalue', 'opportunityamount', 'amountincompanycurrency', 'annualcontractvalue', 'acv', 'dealamount', 'totalcontractvalue', 'firstyearvalue', 'arr'],
+  outcome: ['won', 'iswon', 'status', 'dealstatus', 'outcome', 'closedwon', 'statustype', 'result', 'wonlost', 'opportunitystatus'],
+};
+/** Words that make a looser match, which the confirm screen asks about. */
+const LOOSE: Record<Field, RegExp> = {
+  name: /name|title/,
+  source: /source|channel|origin/,
+  created: /creat|added|opened/,
+  closed: /close|won(time|date|on)|wondate/,
+  stage: /stage|phase/,
+  amount: /amount|value|revenue|price|acv|arr/,
+  outcome: /status|won|outcome|result/,
+};
+
+const squash = (h: string) => h.toLowerCase().replace(/^(deal|opportunity|opp)\s*-\s*/, '').replace(/\(.*?\)/g, '').replace(/[^a-z0-9]/g, '');
+
+export interface Mapping {
+  columns: Record<Field, number | null>;
+  /** Fields matched only loosely or not at all. */
+  unsure: Field[];
+}
+
+/** Matches headers to fields. An exact known header is sure; a looser match is a guess for the person to confirm. */
+export function guessColumns(headers: string[]): Mapping {
+  const sq = headers.map(squash);
+  const loose = headers.map((h) => h.toLowerCase().replace(/[^a-z0-9]/g, ''));
+  const used = new Set<number>();
+  const columns = {} as Record<Field, number | null>;
+  const unsure: Field[] = [];
+  const fields = Object.keys(NAMES) as Field[];
+  for (const f of fields) {
+    let at = -1;
+    for (const n of NAMES[f]) {
+      at = sq.findIndex((h, i) => h === n && !used.has(i));
+      if (at >= 0) break;
+    }
+    if (at >= 0) {
+      used.add(at);
+      columns[f] = at;
+    } else columns[f] = null;
+  }
+  for (const f of fields) {
+    if (columns[f] !== null) continue;
+    // "Expected close date" is a guess at the future, so it is only offered as a loose match.
+    const at = loose.findIndex((h, i) => !used.has(i) && LOOSE[f].test(h));
+    if (at >= 0) {
+      used.add(at);
+      columns[f] = at;
+    }
+    if (f !== 'name') unsure.push(f);
+  }
+  // Won or lost can come from a status column or from the stage, so one sure match covers both.
+  const sure = (f: Field) => columns[f] !== null && !unsure.includes(f);
+  return { columns, unsure: unsure.filter((f) => !(f === 'stage' && sure('outcome')) && !(f === 'outcome' && sure('stage'))) };
+}
+
+export type Outcome = 'won' | 'lost' | 'open';
+
+export interface Deal {
+  name: string;
+  source: string;
+  created: Date | null;
+  closed: Date | null;
+  amount: number | null;
+  outcome: Outcome;
+}
+
+/** Won, lost or still open, from a status column or from the stage name. */
+export function readOutcome(status: string, stage: string): Outcome {
+  const s = status.trim().toLowerCase();
+  if (/^(won|closed ?won|true|yes|y|1|win)$/.test(s)) return 'won';
+  if (/^(lost|closed ?lost|false|no|n|0|loss|abandoned|disqualified)$/.test(s)) return 'lost';
+  const g = stage.trim().toLowerCase().replace(/[^a-z ]/g, ' ');
+  if (/\b(closed ?won|won|signed|customer)\b/.test(g) && !/\blost\b/.test(g)) return 'won';
+  if (/\b(closed ?lost|lost|disqualified|churned|dead|no decision)\b/.test(g)) return 'lost';
+  return 'open';
+}
+
+/** Which kind of channel a source name means. Anything unknown becomes its own custom channel. */
+export function channelKindFor(source: string): ChannelKind {
+  const s = source.toLowerCase();
+  if (/paid|ppc|cpc|adwords|google ads|bing|search ads|sem\b|paid search|paid social|linkedin ads|ads?\b/.test(s)) return 'paid-search';
+  if (/event|webinar|conference|trade ?show|booth|summit|meetup|field/.test(s)) return 'events';
+  if (/partner|referral|reseller|affiliate|channel partner|alliance/.test(s)) return 'partners';
+  if (/outbound|sdr|bdr|cold|prospect|sales sourced|sales-sourced/.test(s)) return 'outbound';
+  if (/content|organic|seo|blog|inbound|direct|newsletter|social/.test(s)) return 'content';
+  return 'custom';
+}
+
+export interface ReadResult {
+  deals: Deal[];
+  /** Rows that could not be read, with the reason, for the confirm screen. */
+  skipped: { row: number; why: string }[];
+  /** Rows kept with a cell left out. */
+  notes: { row: number; why: string }[];
+  dateOrder: DateOrder;
+  dateOrderSure: boolean;
+}
+
+/** Turns rows into deals with the chosen columns. Rows with nothing usable are skipped and counted. */
+export function readDeals(rows: string[][], mapping: Mapping, dateOrder?: DateOrder): ReadResult {
+  const [, ...body] = rows;
+  const blank = (r: string[]) => r.every((c) => c.trim() === '');
+  const col = (r: string[], f: Field) => (mapping.columns[f] === null ? '' : (r[mapping.columns[f]!] ?? ''));
+  const dateCells = body.flatMap((r) => [col(r, 'created'), col(r, 'closed')]);
+  const detected = detectDateOrder(dateCells);
+  const order = dateOrder ?? detected.order;
+  const deals: Deal[] = [];
+  const skipped: { row: number; why: string }[] = [];
+  const notes: { row: number; why: string }[] = [];
+  body.forEach((r, i) => {
+    if (blank(r)) return;
+    const source = col(r, 'source').trim();
+    const created = parseDate(col(r, 'created'), order);
+    const closed = parseDate(col(r, 'closed'), order);
+    const amountRaw = col(r, 'amount');
+    const amount = parseMoney(amountRaw);
+    const outcome = readOutcome(col(r, 'outcome'), col(r, 'stage'));
+    if (!source && !created && amount === null) return skipped.push({ row: i + 2, why: 'nothing to read in this row' });
+    if (!created) return skipped.push({ row: i + 2, why: 'no date created' });
+    // A deal with an amount we cannot read still counts for win rates and cycle length, just not for deal size.
+    if (amountRaw.trim() && amount === null && !/^(n\/?a|null|none|tbd|-+)$/i.test(amountRaw.trim())) notes.push({ row: i + 2, why: `amount "${amountRaw.slice(0, 20)}" is not a number, so it is left out of deal sizes` });
+    deals.push({ name: col(r, 'name'), source: source || 'No source', created, closed, amount: amount !== null && amount >= 0 ? amount : null, outcome });
+  });
+  return { deals, skipped, notes, dateOrder: order, dateOrderSure: dateOrder !== undefined || detected.sure };
+}
+
+export interface ChannelHistory {
+  source: string;
+  kind: ChannelKind;
+  deals: number;
+  won: number;
+  lost: number;
+  open: number;
+  /** Won out of won and lost, or null with fewer than three closed. */
+  winRate: number | null;
+  win: Range | null;
+  deal: Range | null;
+  days: Range | null;
+  oppsPerMonth: Range | null;
+  months: number;
+}
+
+const DAY = 86400000;
+const monthKey = (d: Date) => d.getUTCFullYear() * 12 + d.getUTCMonth();
+
+/** A range from a list: 20th, 50th and 80th percentile with five or more values; lowest, middle and highest with fewer. */
+export function rangeOf(values: number[]): Range | null {
+  if (!values.length) return null;
+  const s = [...values].sort((a, b) => a - b);
+  const [lo, hi] = s.length >= 5 ? [0.2, 0.8] : [0, 1];
+  return { low: quantile(s, lo), likely: quantile(s, 0.5), high: quantile(s, hi) };
+}
+
+/** Sums up history per source. */
+export function summarise(deals: Deal[]): ChannelHistory[] {
+  const bySource = new Map<string, Deal[]>();
+  for (const d of deals) bySource.set(d.source, [...(bySource.get(d.source) ?? []), d]);
+  const allMonths = deals.filter((d) => d.created).map((d) => monthKey(d.created!));
+  const first = Math.min(...allMonths);
+  const last = Math.max(...allMonths);
+  const span = allMonths.length ? last - first + 1 : 0;
+  return [...bySource.entries()]
+    .map(([source, list]): ChannelHistory => {
+      const won = list.filter((d) => d.outcome === 'won');
+      const lost = list.filter((d) => d.outcome === 'lost');
+      const closedN = won.length + lost.length;
+      const p = closedN >= 3 ? won.length / closedN : null;
+      // Roughly an 80% band around the win rate, wider when there are few closed deals.
+      const se = p === null ? 0 : 1.2816 * Math.sqrt((p * (1 - p)) / closedN);
+      const counts = new Array<number>(span).fill(0);
+      for (const d of list) if (d.created) counts[monthKey(d.created) - first]!++;
+      const days = won.filter((d) => d.closed && d.created && d.closed >= d.created).map((d) => (d.closed!.getTime() - d.created!.getTime()) / DAY);
+      return {
+        source,
+        kind: channelKindFor(source),
+        deals: list.length,
+        won: won.length,
+        lost: lost.length,
+        open: list.length - closedN,
+        winRate: p,
+        win: p === null ? null : { low: Math.max(0, p - se), likely: p, high: Math.min(1, p + se) },
+        deal: rangeOf(won.flatMap((d) => (d.amount !== null && d.amount > 0 ? [d.amount] : []))),
+        days: rangeOf(days),
+        oppsPerMonth: span >= 2 ? rangeOf(counts) : null,
+        months: span,
+      };
+    })
+    .sort((a, b) => b.deals - a.deals);
+}
+
+const round = (r: Range, step: number): Range => ({ low: Math.round(r.low / step) * step, likely: Math.round(r.likely / step) * step, high: Math.round(r.high / step) * step });
+const roundRate = (r: Range): Range => ({ low: Math.round(r.low * 1000) / 1000, likely: Math.round(r.likely * 1000) / 1000, high: Math.round(r.high * 1000) / 1000 });
+
+/**
+ * Fills a plan's channels from history. Each source goes to the channel picked for it (by id), or a
+ * new channel. The file has deals, not leads, so lead-to-opportunity rates stay as they are and leads
+ * are set so opportunities per month match the history.
+ */
+export function applyHistory(plan: Plan, history: ChannelHistory[], targets: Record<string, string>): { plan: Plan; changed: string[] } {
+  const next: Plan = JSON.parse(JSON.stringify(plan)) as Plan;
+  const changed: string[] = [];
+  // Several sources can go to one channel; join them first.
+  const groups = new Map<string, ChannelHistory[]>();
+  for (const h of history) {
+    const to = targets[h.source] ?? 'skip';
+    if (to === 'skip') continue;
+    groups.set(to, [...(groups.get(to) ?? []), h]);
+  }
+  for (const [to, hs] of groups) {
+    let ch: Channel | undefined = next.channels.find((c) => c.id === to);
+    if (!ch) {
+      const kind = to.startsWith('new:') ? (to.slice(4) as ChannelKind) : 'custom';
+      ch = channelTemplate(kind in KIND_LABEL ? kind : 'custom', uniqueId(next, hs[0]!.source), hs.length === 1 ? hs[0]!.source : KIND_LABEL[kind]);
+      next.channels.push(ch);
+    }
+    const h = hs.length === 1 ? hs[0]! : merge(hs);
+    if (h.win) ch.oppToWin = roundRate(h.win);
+    if (h.deal) ch.dealSize = round(h.deal, 100);
+    if (h.days) ch.daysToClose = round(h.days, 1);
+    if (h.oppsPerMonth) {
+      const l2o = ch.leadToOpp.likely > 0 ? ch.leadToOpp.likely : 0.1;
+      ch.leads = round({ low: h.oppsPerMonth.low / l2o, likely: h.oppsPerMonth.likely / l2o, high: h.oppsPerMonth.high / l2o }, 1);
+    }
+    ch.on = true;
+    changed.push(ch.name);
+  }
+  return { plan: next, changed };
+}
+
+function uniqueId(plan: Plan, source: string): string {
+  const base = source.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'channel';
+  let id = base;
+  for (let k = 2; plan.channels.some((c) => c.id === id); k++) id = `${base}-${k}`;
+  return id;
+}
+
+/** Joins the history of several sources that go to the same channel. Ranges are rebuilt from the joined totals where possible. */
+function merge(hs: ChannelHistory[]): ChannelHistory {
+  const won = hs.reduce((a, h) => a + h.won, 0);
+  const lost = hs.reduce((a, h) => a + h.lost, 0);
+  const n = won + lost;
+  const p = n >= 3 ? won / n : null;
+  const se = p === null ? 0 : 1.2816 * Math.sqrt((p * (1 - p)) / n);
+  const sumRange = (key: 'oppsPerMonth') => {
+    const rs = hs.map((h) => h[key]).filter((r): r is Range => !!r);
+    return rs.length ? { low: rs.reduce((a, r) => a + r.low, 0), likely: rs.reduce((a, r) => a + r.likely, 0), high: rs.reduce((a, r) => a + r.high, 0) } : null;
+  };
+  const weighted = (key: 'deal' | 'days') => {
+    const rs = hs.filter((h) => h[key] && h.won);
+    if (!rs.length) return null;
+    const w = rs.reduce((a, h) => a + h.won, 0);
+    const avg = (k: keyof Range) => rs.reduce((a, h) => a + h[key]![k] * h.won, 0) / w;
+    return { low: avg('low'), likely: avg('likely'), high: avg('high') };
+  };
+  return {
+    source: hs.map((h) => h.source).join(', '),
+    kind: hs[0]!.kind,
+    deals: hs.reduce((a, h) => a + h.deals, 0),
+    won,
+    lost,
+    open: hs.reduce((a, h) => a + h.open, 0),
+    winRate: p,
+    win: p === null ? null : { low: Math.max(0, p - se), likely: p, high: Math.min(1, p + se) },
+    deal: weighted('deal'),
+    days: weighted('days'),
+    oppsPerMonth: sumRange('oppsPerMonth'),
+    months: Math.max(...hs.map((h) => h.months)),
+  };
+}
+
+/** The channel each source goes to by default: the plan's channel of the same kind, or a new one. */
+export function defaultTargets(plan: Plan, history: ChannelHistory[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const h of history) {
+    const same = plan.channels.find((c) => c.kind === h.kind && h.kind !== 'custom') ?? plan.channels.find((c) => c.name.toLowerCase() === h.source.toLowerCase());
+    out[h.source] = same ? same.id : h.deals >= 5 ? `new:${h.kind}` : 'skip';
+  }
+  return out;
+}

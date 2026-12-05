@@ -1,0 +1,278 @@
+// The board room with no AI key: challenges written by the code from the plan's own numbers, so the page
+// works for everyone. Each one names a number, says how it is checked and offers a fix. They go through
+// the same number check and evidence check as AI lines, and the tests hold them to it.
+import { money, monthName } from '../engine/format.js';
+import { LEVER_LABEL } from '../engine/sensitivity.js';
+import { bestChannel } from '../engine/simulate.js';
+import type { Lever, Plan, Swing } from '../engine/types.js';
+import type { BoardContext } from './context.js';
+import { cautious, presetLevers, tryFix, verify, type Fix, type Objection, type PersonaId, type Say, type Verified } from './evidence.js';
+
+export function sayFor(plan: Plan): Say {
+  const m = (v: number) => money(v, plan.currency);
+  return {
+    money: m,
+    value: (input: Lever, v: number) =>
+      input === 'leadToOpp' || input === 'oppToWin' ? `${Math.round(v * 100)}%` : input === 'dealSize' ? m(v) : input === 'daysToClose' ? `${Math.round(v)} days` : `${Math.round(v)} a month`,
+  };
+}
+
+const p = (v: number) => `${Math.round(v * 100)}%`;
+
+interface Gap {
+  channel: string;
+  name: string;
+  input: 'oppToWin' | 'dealSize' | 'daysToClose';
+  plan: number;
+  file: number;
+  /** How far the plan is on the hopeful side, as a share of the file's value. Negative means the plan is cautious. */
+  hope: number;
+  closed: number;
+}
+
+/** Where the plan is more hopeful than the visitor's own history, biggest first. */
+export function historyGaps(ctx: BoardContext): Gap[] {
+  const out: Gap[] = [];
+  for (const c of ctx.plan.channels.filter((x) => x.on)) {
+    const h = ctx.history[c.id];
+    if (!h) continue;
+    if (h.winRate !== null && h.won + h.lost >= 10) out.push({ channel: c.id, name: c.name, input: 'oppToWin', plan: c.oppToWin.likely, file: h.winRate, hope: (c.oppToWin.likely - h.winRate) / Math.max(h.winRate, 0.01), closed: h.won + h.lost });
+    if (h.deal && h.won >= 5) out.push({ channel: c.id, name: c.name, input: 'dealSize', plan: c.dealSize.likely, file: h.deal.likely, hope: (c.dealSize.likely - h.deal.likely) / h.deal.likely, closed: h.won });
+    if (h.days && h.won >= 5) out.push({ channel: c.id, name: c.name, input: 'daysToClose', plan: c.daysToClose.likely, file: h.days.likely, hope: (h.days.likely - c.daysToClose.likely) / c.daysToClose.likely, closed: h.won });
+  }
+  return out.filter((g) => g.hope > 0.08).sort((a, b) => b.hope - a.hope);
+}
+
+function historyFix(ctx: BoardContext, g: Gap): { fix: Fix; fixLabel: string } {
+  const h = ctx.history[g.channel]!;
+  const say = sayFor(ctx.plan);
+  const label = `Use your history: ${say.value(g.input, g.file)}`;
+  // A longer cycle than planned also delays the deals already in progress, so it is tried as slower deals.
+  if (g.input === 'daysToClose') return { fix: { kind: 'levers', levers: { slower: [{ channel: g.channel, days: Math.round(g.file - g.plan) }] } }, fixLabel: label };
+  const to = g.input === 'oppToWin' ? h.win! : h.deal!;
+  return { fix: { kind: 'range', channel: g.channel, input: g.input, to }, fixLabel: label };
+}
+
+function gapObjection(ctx: BoardContext, g: Gap, persona: PersonaId): Objection {
+  const say = sayFor(ctx.plan);
+  const text =
+    g.input === 'oppToWin'
+      ? `You plan a ${say.value(g.input, g.plan)} win rate for ${g.name}, but your own file shows ${say.value(g.input, g.file)} across ${g.closed} closed deals. Why will next year be better?`
+      : g.input === 'dealSize'
+        ? `You plan ${say.value(g.input, g.plan)} deals in ${g.name}. Your won deals there were ${say.value(g.input, g.file)} in the middle. What changes?`
+        : `You plan ${say.value(g.input, g.plan)} to close ${g.name} deals. Your won deals took ${say.value(g.input, g.file)} in the middle. Some of that money lands later than you think.`;
+  return { persona, text, check: { type: 'history', channel: g.channel, input: g.input, value: g.input === 'oppToWin' ? Math.round(g.file * 100) : g.file }, ...historyFix(ctx, g) };
+}
+
+function driverObjection(ctx: BoardContext, s: Swing, persona: PersonaId, lead: string): Objection {
+  const say = sayFor(ctx.plan);
+  const c = ctx.plan.channels.find((x) => x.id === s.channel);
+  if (s.input === 'reps' || !c) {
+    return {
+      persona,
+      text: `${lead} One rep fewer or one more moves your chance from ${p(s.pWorse)} to ${p(s.pBetter)}. Is hiring on track?`,
+      check: { type: 'driver', channel: 'team', input: 'reps' },
+      fix: { kind: 'reps', reps: Math.max(0, ctx.plan.team.reps - 1) },
+      fixLabel: 'Plan with one rep fewer',
+    };
+  }
+  const input = s.input as Lever;
+  const to = cautious(input, c[input]);
+  return {
+    persona,
+    text: `${lead} ${s.label} moves your chance more than almost anything: ${p(s.pWorse)} at ${say.value(input, s.worseValue)}, ${p(s.pBetter)} at ${say.value(input, s.betterValue)}. What makes you sure of ${say.value(input, c[input].likely)}?`,
+    check: { type: 'driver', channel: s.channel, input },
+    fix: { kind: 'range', channel: s.channel, input, to },
+    fixLabel: `Plan more cautiously: ${say.value(input, to.likely)}`,
+  };
+}
+
+/** Two or three challenges per persona, from the numbers. */
+export function fixedChallenges(ctx: BoardContext): Objection[] {
+  const { plan, base } = ctx;
+  const say = sayFor(plan);
+  const out: Objection[] = [];
+  const gaps = historyGaps(ctx);
+  const sc = (id: string) => ctx.scenarios.find((s) => s.scenario.id === id);
+  const top = ctx.swings.filter((s) => Math.abs(s.swing) >= 1);
+  const best = plan.channels.find((c) => c.id === bestChannel(plan));
+  const bestRev = base.channels.find((c) => c.id === best?.id);
+
+  // CFO: history first, then the biggest driver, then the bad year.
+  if (gaps[0]) out.push(gapObjection(ctx, gaps[0], 'cfo'));
+  if (top[0]) out.push(driverObjection(ctx, top[0], 'cfo', 'One assumption carries this plan.'));
+  out.push({
+    persona: 'cfo',
+    text: `In a bad year (P10) you bring in ${say.money(base.p10)} against a ${say.money(plan.target)} target. Which costs do we hold back until we see which year we are in?`,
+    check: { type: 'result', metric: 'p10', value: base.p10 },
+    fix: { kind: 'target', target: base.p10 },
+    fixLabel: `See the odds with the target at P10`,
+  });
+
+  // CEO: the odds, then the reliance on one channel.
+  out.push({
+    persona: 'ceo',
+    text: `${p(base.pHit)} of runs hit ${say.money(plan.target)}. Would you stake the year on that, or commit to ${say.money(base.p50)}?`,
+    check: { type: 'result', metric: 'pHit', value: Math.round(base.pHit * 100) },
+    fix: { kind: 'target', target: base.p50 },
+    fixLabel: `Commit to the P50 instead`,
+  });
+  const dry = sc('best-dries-up');
+  if (best && bestRev && dry) {
+    out.push({
+      persona: 'ceo',
+      text: `${best.name} brings ${p(bestRev.mean / Math.max(base.mean, 1))} of the revenue. If it dries up for a quarter, your chance goes from ${p(base.pHit)} to ${p(dry.result.pHit)}. What is the backup?`,
+      check: { type: 'scenario', scenario: 'best-dries-up', value: Math.round(dry.result.pHit * 100) },
+      fix: { kind: 'levers', levers: presetLevers('best-dries-up')! },
+      fixLabel: 'Run it: best channel off for a quarter',
+    });
+  }
+
+  // Head of Sales: capacity, then cycle length.
+  const cap = plan.team.reps * plan.team.oppsPerRep;
+  if (plan.team.oppsPerRep > 0) {
+    const reps = sc('two-reps');
+    out.push({
+      persona: 'sales',
+      text:
+        base.overCapacity > 0.05
+          ? `My ${plan.team.reps} reps can work about ${cap} opportunities a month, and the plan is over that in ${p(base.overCapacity)} of months. Deals we cannot work are deals we lose.`
+          : `My ${plan.team.reps} reps can work about ${cap} opportunities a month, and the plan stays under that. Good, but say so to the board.`,
+      check: { type: 'result', metric: 'overCapacity', value: Math.round(base.overCapacity * 100) },
+      fix: { kind: 'levers', levers: presetLevers('two-reps')! },
+      fixLabel: reps ? 'Try two more reps' : 'Try two more reps',
+    });
+  }
+  const slowGap = gaps.find((g) => g.input === 'daysToClose');
+  if (slowGap) out.push(gapObjection(ctx, slowGap, 'sales'));
+  else {
+    const longer = sc('longer-cycle');
+    if (longer)
+      out.push({
+        persona: 'sales',
+        text: `If every deal takes 30 days longer, your chance goes from ${p(base.pHit)} to ${p(longer.result.pHit)}. Procurement has been slower this year.`,
+        check: { type: 'scenario', scenario: 'longer-cycle', value: Math.round(longer.result.pHit * 100) },
+        fix: { kind: 'levers', levers: presetLevers('longer-cycle')! },
+        fixLabel: 'Run it: 30 days longer',
+      });
+  }
+
+  // Sceptical investor: the shock that hurts most, then the second driver.
+  const worst = [...ctx.scenarios].filter((s) => s.scenario.id !== 'best-dries-up' && s.deltaPoints < 0).sort((a, b) => a.deltaPoints - b.deltaPoints)[0];
+  if (worst) {
+    out.push({
+      persona: 'investor',
+      text: `One surprise, "${worst.scenario.label.toLowerCase()}", takes your chance from ${p(base.pHit)} to ${p(worst.result.pHit)}. That is a thin plan.`,
+      check: { type: 'scenario', scenario: worst.scenario.id, value: Math.round(worst.result.pHit * 100) },
+      fix: { kind: 'levers', levers: worst.scenario.levers },
+      fixLabel: `Run it: ${worst.scenario.label.toLowerCase()}`,
+    });
+  }
+  if (top[1]) out.push(driverObjection(ctx, top[1], 'investor', 'Your odds lean on one number.'));
+
+  // The buyer: price, then how long they take to sign.
+  const price = sc('price-up');
+  if (price) {
+    out.push({
+      persona: 'buyer',
+      text: `Raise the price 10% and you assume only 5% fewer of us sign. Your chance then reads ${p(price.result.pHit)}. I would push back harder than that.`,
+      check: { type: 'scenario', scenario: 'price-up', value: Math.round(price.result.pHit * 100) },
+      fix: { kind: 'levers', levers: { dealSizePct: 0.1, winRatePct: -0.1 } },
+      fixLabel: 'Try it with 10% fewer wins',
+    });
+  }
+  const slowest = [...plan.channels].filter((c) => c.on).sort((a, b) => b.daysToClose.likely - a.daysToClose.likely)[0];
+  if (slowest) {
+    const lastUseful = monthName(lastLeadMonth(plan, slowest.daysToClose.likely));
+    out.push({
+      persona: 'buyer',
+      text: `You expect me to sign ${slowest.name} deals in ${Math.round(slowest.daysToClose.likely)} days. With legal and security review, I rarely do. Leads from after ${lastUseful} will not land in your period.`,
+      check: { type: 'input', channel: slowest.id, input: 'daysToClose', value: slowest.daysToClose.likely },
+      fix: { kind: 'levers', levers: { slower: [{ channel: slowest.id, days: 30 }] } },
+      fixLabel: `Try ${slowest.name} 30 days longer`,
+    });
+  }
+  return out;
+}
+
+/** The last month whose leads can still close inside the period, for a cycle of this many days. */
+function lastLeadMonth(plan: Plan, days: number): string {
+  const lag = Math.max(0, Math.floor(0.5 + days / 30.4375));
+  const [y, m] = plan.startMonth.split('-').map(Number) as [number, number];
+  const t = y * 12 + (m - 1) + plan.months - 1 - lag;
+  return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}`;
+}
+
+export interface CfoRead {
+  risky: Verified[];
+  history: Verified[];
+  /** Channel to fix first, with the reason and the fix. */
+  fixFirst: Verified | null;
+  questions: { q: string; a: Verified }[];
+  hasHistory: boolean;
+}
+
+/** The sceptical CFO read: riskiest assumptions, the plan against history, what to fix first, and three board questions. */
+export function cfoRead(ctx: BoardContext): CfoRead {
+  const say = sayFor(ctx.plan);
+  const v = (o: Objection) => verify(o, ctx, say);
+  const top = ctx.swings.filter((s) => Math.abs(s.swing) >= 1).slice(0, 3);
+  const risky = top.map((s, i) => v(driverObjection(ctx, s, 'cfo', i === 0 ? 'Riskiest:' : 'Also risky:')));
+  const gaps = historyGaps(ctx);
+  const history = gaps.slice(0, 4).map((g) => v(gapObjection(ctx, g, 'cfo')));
+  const hasHistory = Object.keys(ctx.history).length > 0;
+
+  // Fix first: the channel whose fix moves the odds most, among the history gaps and top drivers.
+  const candidates = [...gaps.slice(0, 4).map((g) => gapObjection(ctx, g, 'cfo')), ...top.map((s) => driverObjection(ctx, s, 'cfo', 'Fix this first.'))];
+  let fixFirst: Verified | null = null;
+  let bestMove = -1;
+  for (const o of candidates) {
+    if (!o.fix || o.check.type === 'none') continue;
+    const r = tryFix(ctx, o.fix);
+    const move = Math.abs(r.after.pHit - r.before.pHit);
+    if (move > bestMove) {
+      bestMove = move;
+      const name = ctx.plan.channels.find((c) => 'channel' in o.check && c.id === o.check.channel)?.name ?? 'the sales team';
+      fixFirst = v({ ...o, text: `Fix ${name} first. ${o.text}` });
+    }
+  }
+
+  const sc = [...ctx.scenarios].sort((a, b) => a.deltaPoints - b.deltaPoints)[0];
+  const { base, plan } = ctx;
+  const questions: { q: string; a: Verified }[] = [
+    {
+      q: 'How likely are we to hit the number?',
+      a: v({
+        persona: 'cfo',
+        text: `${p(base.pHit)} of runs reach ${say.money(plan.target)}. The middle result is ${say.money(base.p50)}, and in a bad year (P10) we come in under ${say.money(base.p10)}.`,
+        check: { type: 'result', metric: 'pHit', value: Math.round(base.pHit * 100) },
+      }),
+    },
+  ];
+  if (sc)
+    questions.push({
+      q: 'What could knock us off course?',
+      a: v({
+        persona: 'cfo',
+        text: `The biggest single risk in our what-ifs is "${sc.scenario.label.toLowerCase()}": the chance falls from ${p(base.pHit)} to ${p(sc.result.pHit)}.`,
+        check: { type: 'scenario', scenario: sc.scenario.id, value: Math.round(sc.result.pHit * 100) },
+        fix: { kind: 'levers', levers: sc.scenario.levers },
+        fixLabel: 'Run it',
+      }),
+    });
+  if (fixFirst) {
+    const name = fixFirst.check.type !== 'none' && 'channel' in fixFirst.check ? (plan.channels.find((c) => 'channel' in fixFirst!.check && c.id === fixFirst!.check.channel)?.name ?? 'the team') : 'the team';
+    const input = 'input' in fixFirst.check ? fixFirst.check.input : null;
+    questions.push({
+      q: 'What are you doing about it?',
+      a: v({
+        persona: 'cfo',
+        text: `We check ${input && input !== 'reps' ? LEVER_LABEL[input as Lever].toLowerCase() : 'hiring'} in ${name} first, because it moves the odds most, and we report it monthly against the plan.`,
+        check: fixFirst.check,
+        fix: fixFirst.fix,
+        fixLabel: fixFirst.fixLabel,
+      }),
+    });
+  }
+  return { risky, history, fixFirst, questions, hasHistory };
+}

@@ -81,6 +81,7 @@ export function customScenario(label: string, levers: Levers): Scenario {
   if (levers.winRatePct) bits.push(`win rate ${pct(levers.winRatePct)}`);
   if (levers.cycleDays) bits.push(`sales cycle ${levers.cycleDays > 0 ? 'longer' : 'shorter'} by ${Math.abs(levers.cycleDays)} days`);
   if (levers.extraReps) bits.push(`${levers.extraReps > 0 ? 'add' : 'lose'} ${Math.abs(levers.extraReps)} reps`);
+  for (const s of levers.slower ?? []) bits.push(`one channel ${s.days} days slower`);
   for (const p of levers.pause ?? []) bits.push(`${p.channel === 'best' ? 'best channel' : 'one channel'} off for ${p.months} months`);
   const says = bits.length ? `${bits.join(', ')}.` : 'No changes yet.';
   return { id: `custom-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`, label: label || 'My what-if', says: says[0]!.toUpperCase() + says.slice(1), levers };

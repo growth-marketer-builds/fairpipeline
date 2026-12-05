@@ -1,0 +1,330 @@
+// The board room: the number check on AI lines (with a stand-in AI reply), the evidence check on every
+// challenge, "try the fix", and the fixed challenges used when there is no key.
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { checkLine, quotedNumbers, type Fact } from '../src/board/numbers.js';
+import { facts, factSheet, type BoardContext } from '../src/board/context.js';
+import { applyFix, fixIsValid, tryFix, verify, type Objection } from '../src/board/evidence.js';
+import { cfoRead, fixedChallenges, historyGaps, sayFor } from '../src/board/fixed.js';
+import { aiBoard, aiReply, BOARD_SCHEMA, boardPrompt, parseBoard, parseReply, toObjection } from '../src/board/ai.js';
+import { guessColumns, readDeals, summarise, defaultTargets } from '../src/csv/history.js';
+import { parseCsv } from '../src/csv/read.js';
+import { orrinvaleDealsCsv } from '../src/samples/deals.js';
+import { ORRINVALE_PLAN } from '../src/samples/orrinvale.js';
+import { simulate } from '../src/engine/simulate.js';
+import { PRESETS, runEach } from '../src/engine/scenarios.js';
+import { sensitivity } from '../src/engine/sensitivity.js';
+import { money } from '../src/engine/format.js';
+
+let ctx: BoardContext;
+let bare: BoardContext;
+beforeAll(() => {
+  const plan = ORRINVALE_PLAN;
+  const base = simulate(plan, {}, { trials: 2000 });
+  const scenarios = runEach(plan, PRESETS, base);
+  const swings = sensitivity(plan, base, 600);
+  const rows = parseCsv(orrinvaleDealsCsv());
+  const hs = summarise(readDeals(rows, guessColumns(rows[0]!)).deals);
+  const t = defaultTargets(plan, hs);
+  const history = Object.fromEntries(hs.filter((h) => plan.channels.some((c) => c.id === t[h.source])).map((h) => [t[h.source]!, h]));
+  ctx = { plan, base, scenarios, swings, history };
+  bare = { ...ctx, history: {} };
+});
+const say = () => sayFor(ORRINVALE_PLAN);
+
+describe('reading numbers out of a line', () => {
+  it('finds money, shares, points, days, months and plain counts', () => {
+    const q = quotedNumbers('Odds go from 72% to 41%, down 31 points; P10 is $6.7M, $500K short, deals take 95 days, ramp 3 months, 9 reps, 1,250 leads.');
+    expect(q.map((x) => [x.value, x.unit])).toEqual([
+      [72, 'pct'],
+      [41, 'pct'],
+      [31, 'points'],
+      [6700000, 'money'],
+      [500000, 'money'],
+      [95, 'days'],
+      [3, 'months'],
+      [9, 'plain'],
+      [1250, 'plain'],
+    ]);
+  });
+
+  it('ignores names like P10, Q3 and FY27, and years', () => {
+    expect(quotedNumbers('P10, P50 and P90 for Q3 of FY27 in 2027')).toEqual([]);
+  });
+
+  it('reads small numbers in words', () => {
+    expect(quotedNumbers('two reps and thirty days').map((x) => [x.value, x.unit])).toEqual([
+      [2, 'plain'],
+      [30, 'days'],
+    ]);
+  });
+
+  it('reads "million" and "thousand" as money', () => {
+    expect(quotedNumbers('a 7.2 million target and 450 thousand of spend').map((x) => x.value)).toEqual([7200000, 450000]);
+  });
+});
+
+describe('the number check', () => {
+  const F: Fact[] = [
+    { value: 6677447, unit: 'money', label: 'P10' },
+    { value: 7200000, unit: 'money', label: 'target' },
+    { value: 60.3, unit: 'pct', label: 'chance' },
+    { value: 95, unit: 'days', label: 'days' },
+    { value: 9, unit: 'count', label: 'reps' },
+  ];
+
+  it('passes numbers that are in the plan, rounded the way they are written', () => {
+    expect(checkLine('P10 is $6.7M against $7.2M; 60% chance; 95 days; 9 reps.', F).ok).toBe(true);
+    expect(checkLine('P10 is $6,677,447.', F).ok).toBe(true);
+    expect(checkLine('About $6.68 million.', F).ok).toBe(true);
+  });
+
+  it('drops numbers that are not', () => {
+    expect(checkLine('P10 is $6.2M.', F)).toMatchObject({ ok: false, unknown: ['$6.2M'] });
+    expect(checkLine('A 64% chance.', F).ok).toBe(false);
+    expect(checkLine('Deals take 120 days.', F).ok).toBe(false);
+    expect(checkLine('Hire 7 reps.', F).ok).toBe(false);
+    // "$7M" is $7.2M rounded too far: more than 2.5% off.
+    expect(checkLine('A $7M target.', F).ok).toBe(false);
+  });
+
+  it('allows one, two or three as plain counts, and lines with no numbers', () => {
+    expect(checkLine('Name three risks and two fixes.', F).ok).toBe(true);
+    expect(checkLine('Is this realistic?', F)).toMatchObject({ ok: true, numbers: 0 });
+  });
+
+  it('does not let a share stand in for money or days', () => {
+    expect(checkLine('$95', F).ok).toBe(false);
+    expect(checkLine('9%', F).ok).toBe(false);
+  });
+});
+
+describe('fixed challenges (no key)', () => {
+  it('every persona gets two or three, and every one passes the number check and is checked', () => {
+    const list = fixedChallenges(ctx);
+    for (const p of ['cfo', 'ceo', 'sales', 'investor', 'buyer'] as const) {
+      const mine = list.filter((o) => o.persona === p);
+      expect(mine.length, p).toBeGreaterThanOrEqual(2);
+      expect(mine.length, p).toBeLessThanOrEqual(3);
+    }
+    for (const o of list) {
+      const v = verify(o, ctx, say());
+      expect(v.status, `${o.text} / ${v.why}`).toBe('checked');
+      expect(v.evidence).toMatch(/^Checked/);
+      expect(o.fix, o.text).toBeDefined();
+      expect(fixIsValid(ctx.plan, o.fix)).toBe(true);
+      expect(o.text).not.toMatch(/[–—]/);
+    }
+  });
+
+  it('still work with no history file', () => {
+    const list = fixedChallenges(bare);
+    expect(list.length).toBeGreaterThanOrEqual(10);
+    for (const o of list) expect(verify(o, bare, say()).status).toBe('checked');
+  });
+
+  it('find where the plan is more hopeful than the file, biggest first', () => {
+    const g = historyGaps(ctx);
+    expect(g[0]!.name).toBe('Events');
+    expect(g[0]!.input).toBe('oppToWin');
+    for (let i = 1; i < g.length; i++) expect(g[i - 1]!.hope).toBeGreaterThanOrEqual(g[i]!.hope);
+    expect(historyGaps(bare)).toEqual([]);
+  });
+});
+
+describe('the sceptical CFO read', () => {
+  it('has three risky assumptions, history lines, a channel to fix first and three questions, all checked', () => {
+    const r = cfoRead(ctx);
+    expect(r.risky).toHaveLength(3);
+    expect(r.history.length).toBeGreaterThanOrEqual(1);
+    expect(r.hasHistory).toBe(true);
+    expect(r.fixFirst?.status).toBe('checked');
+    expect(r.questions).toHaveLength(3);
+    for (const v of [...r.risky, ...r.history, r.fixFirst!, ...r.questions.map((q) => q.a)]) expect(v.status, `${v.text} / ${v.why}`).toBe('checked');
+  });
+
+  it('says there is no history when there is none', () => {
+    const r = cfoRead(bare);
+    expect(r.hasHistory).toBe(false);
+    expect(r.history).toEqual([]);
+    expect(r.questions).toHaveLength(3);
+  });
+});
+
+describe('the evidence check', () => {
+  const o = (check: Objection['check'], text = 'A challenge.'): Objection => ({ persona: 'cfo', text, check });
+
+  it('checks a plan input, and calls a wrong one an opinion', () => {
+    expect(verify(o({ type: 'input', channel: 'events', input: 'oppToWin', value: 28 }), ctx, say()).status).toBe('checked');
+    expect(verify(o({ type: 'input', channel: 'events', input: 'oppToWin', value: 40 }), ctx, say()).status).toBe('opinion');
+    expect(verify(o({ type: 'input', channel: 'nowhere', input: 'oppToWin', value: 28 }), ctx, say()).status).toBe('opinion');
+  });
+
+  it('checks history against the file, and is an opinion with no file', () => {
+    const h = ctx.history['events']!;
+    const v = verify(o({ type: 'history', channel: 'events', input: 'oppToWin', value: Math.round(h.winRate! * 100) }), ctx, say());
+    expect(v.status).toBe('checked');
+    expect(v.evidence).toContain(`${h.won + h.lost} closed`);
+    expect(verify(o({ type: 'history', channel: 'events', input: 'oppToWin', value: 50 }), ctx, say()).status).toBe('opinion');
+    expect(verify(o({ type: 'history', channel: 'events', input: 'oppToWin', value: 19 }), bare, say()).why).toMatch(/no history/);
+  });
+
+  it('reruns a what-if to check the odds it quotes', () => {
+    const s = ctx.scenarios.find((x) => x.scenario.id === 'longer-cycle')!;
+    expect(verify(o({ type: 'scenario', scenario: 'longer-cycle', value: Math.round(s.result.pHit * 100) }), ctx, say()).status).toBe('checked');
+    expect(verify(o({ type: 'scenario', scenario: 'longer-cycle', value: Math.round(s.result.pHit * 100) + 9 }), ctx, say()).status).toBe('opinion');
+    expect(verify(o({ type: 'scenario', scenario: 'made-up', value: 10 }), ctx, say()).status).toBe('opinion');
+  });
+
+  it('checks results and drivers', () => {
+    expect(verify(o({ type: 'result', metric: 'p10', value: ctx.base.p10 }), ctx, say()).status).toBe('checked');
+    expect(verify(o({ type: 'result', metric: 'pHit', value: 99 }), ctx, say()).status).toBe('opinion');
+    const top = ctx.swings[0]!;
+    expect(verify(o({ type: 'driver', channel: top.channel, input: top.input }), ctx, say()).status).toBe('checked');
+    const low = ctx.swings[ctx.swings.length - 1]!;
+    expect(verify(o({ type: 'driver', channel: low.channel, input: low.input }), ctx, say()).status).toBe('opinion');
+  });
+
+  it('greys out a challenge with nothing to check, and drops one quoting a number not in the plan', () => {
+    expect(verify(o({ type: 'none' }, 'Feels optimistic.'), ctx, say()).status).toBe('opinion');
+    const d = verify(o({ type: 'result', metric: 'p10', value: ctx.base.p10 }, 'Your P10 is $1.1M.'), ctx, say());
+    expect(d.status).toBe('dropped');
+    expect(d.why).toContain('$1.1M');
+  });
+});
+
+describe('try the fix', () => {
+  it('changes only the assumption it targets, and reruns with the same random runs', () => {
+    const fix = { kind: 'range' as const, channel: 'events', input: 'oppToWin' as const, to: { low: 0.15, likely: 0.19, high: 0.23 } };
+    const { plan } = applyFix(ctx.plan, fix);
+    expect(plan.channels.find((c) => c.id === 'events')!.oppToWin).toEqual(fix.to);
+    expect(ctx.plan.channels.find((c) => c.id === 'events')!.oppToWin.likely).toBe(0.28);
+    const r = tryFix(ctx, fix);
+    expect(r.before).toBe(ctx.base);
+    expect(r.after.pHit).toBeLessThan(r.before.pHit);
+    expect(r.after.trials).toBe(ctx.base.trials);
+    // The same fix twice gives the same answer.
+    expect(tryFix(ctx, fix).after.pHit).toBe(r.after.pHit);
+  });
+
+  it('handles reps, target and what-if fixes, and keeps rates within 0 and 1', () => {
+    expect(tryFix(ctx, { kind: 'reps', reps: 11 }).after.pHit).toBeGreaterThan(ctx.base.pHit);
+    expect(tryFix(ctx, { kind: 'target', target: ctx.base.p10 }).after.pHit).toBeGreaterThan(0.85);
+    expect(tryFix(ctx, { kind: 'levers', levers: { cycleDays: 30 } }).after.pHit).toBeLessThan(ctx.base.pHit);
+    const { plan } = applyFix(ctx.plan, { kind: 'range', channel: 'events', input: 'oppToWin', to: { low: 0.5, likely: 2, high: -1 } });
+    expect(plan.channels.find((c) => c.id === 'events')!.oppToWin).toEqual({ low: 0, likely: 0.5, high: 1 });
+  });
+
+  it('refuses fixes that point at nothing', () => {
+    expect(fixIsValid(ctx.plan, { kind: 'range', channel: 'nowhere', input: 'leads', to: { low: 1, likely: 2, high: 3 } })).toBe(false);
+    expect(fixIsValid(ctx.plan, { kind: 'reps', reps: -2 })).toBe(false);
+    expect(fixIsValid(ctx.plan, { kind: 'target', target: 0 })).toBe(false);
+    expect(fixIsValid(ctx.plan, undefined)).toBe(false);
+  });
+});
+
+/** A stand-in AI reply: some lines good, one quoting a made-up number, one with no check, one broken. */
+function standIn(c: BoardContext): string {
+  const ev = c.history['events']!;
+  const item = (o: Record<string, unknown>) => ({
+    persona: 'cfo', text: '', check_type: 'none', channel: '', input: '', scenario: '', metric: '', value: 0,
+    fix_kind: 'none', fix_low: 0, fix_likely: 0, fix_high: 0, fix_reps: 0, fix_target: 0, fix_scenario: '', fix_label: '', ...o,
+  });
+  const pHit = Math.round(c.base.pHit * 100);
+  const longer = Math.round(c.scenarios.find((s) => s.scenario.id === 'longer-cycle')!.result.pHit * 100);
+  return JSON.stringify({
+    challenges: [
+      item({ persona: 'cfo', text: `Events wins ${Math.round(ev.winRate! * 100)}% in your file, not 28%.`, check_type: 'history', channel: 'events', input: 'oppToWin', value: Math.round(ev.winRate! * 100), fix_kind: 'range', fix_low: 15, fix_likely: 19, fix_high: 23, fix_label: 'Use your history' }),
+      item({ persona: 'sales', text: `With deals 30 days longer, the chance falls to ${longer}%.`, check_type: 'scenario', scenario: 'longer-cycle', value: longer, fix_kind: 'scenario', fix_scenario: 'longer-cycle', fix_label: 'Run it' }),
+      item({ persona: 'investor', text: 'Your P10 is $3.1M, far below target.', check_type: 'result', metric: 'p10', value: 3100000 }),
+      item({ persona: 'ceo', text: 'This feels optimistic for a slow market.', check_type: 'none' }),
+      item({ persona: 'buyer', text: `I doubt a ${pHit}% chance survives a price rise.`, check_type: 'result', metric: 'pHit', value: pHit }),
+      { text: 42 },
+    ],
+    cfo_risky: [item({ text: 'Deal size in Events matters most.', check_type: 'driver', channel: c.swings[0]!.channel, input: c.swings[0]!.input })],
+    cfo_history: [],
+    cfo_fix_first: item({ text: 'Fix Events first.', check_type: 'driver', channel: c.swings[0]!.channel, input: c.swings[0]!.input }),
+    cfo_questions: [{ q: 'How likely?', a: item({ text: `${pHit}% of runs hit the target.`, check_type: 'result', metric: 'pHit', value: pHit }) }],
+  });
+}
+
+describe('AI lines from a stand-in reply', () => {
+  it('reads the reply, keeps checked lines, greys opinions and drops made-up numbers', () => {
+    const r = parseBoard(`Here you go:\n\`\`\`json\n${standIn(ctx)}\n\`\`\``);
+    expect(r.challenges).toHaveLength(5);
+    const v = r.challenges.map((o) => verify(o, ctx, say()));
+    expect(v.map((x) => x.status)).toEqual(['checked', 'checked', 'dropped', 'opinion', 'checked']);
+    expect(v[2]!.why).toContain('$3.1M');
+    // Rates in fixes come back as shares.
+    expect(r.challenges[0]!.fix).toEqual({ kind: 'range', channel: 'events', input: 'oppToWin', to: { low: 0.15, likely: 0.19, high: 0.23 } });
+    expect(r.challenges[1]!.fix).toEqual({ kind: 'levers', levers: { cycleDays: 30 } });
+    expect(r.risky).toHaveLength(1);
+    expect(r.fixFirst?.text).toBe('Fix Events first.');
+    expect(r.questions).toHaveLength(1);
+  });
+
+  it('refuses a reply it cannot read, or one with no challenges', () => {
+    expect(() => parseBoard('no json here')).toThrow(/could not be read/);
+    expect(() => parseBoard('{"challenges": []}')).toThrow(/could not be read/);
+  });
+
+  it('never trusts odd fields', () => {
+    expect(toObjection({ text: 'x', persona: 'king', check_type: 'input', channel: 'events', input: 'oppToWin', value: 'lots' })).toEqual({ persona: 'cfo', text: 'x', check: { type: 'none' } });
+    expect(toObjection({ text: '' })).toBeNull();
+    expect(toObjection({ text: 'y', fix_kind: 'scenario', fix_scenario: 'made-up' })!.fix).toBeUndefined();
+  });
+
+  it('reads a reply to an answer back', () => {
+    const o = parseReply(JSON.stringify({ text: 'Fair, but check 28%.', check_type: 'input', channel: 'events', input: 'oppToWin', value: 28 }), 'ceo');
+    expect(o.persona).toBe('ceo');
+    expect(verify(o, ctx, say()).status).toBe('checked');
+  });
+
+  it('gives the AI every number it may quote, and the ids to point at', () => {
+    const sheet = factSheet(ctx, (v) => money(v));
+    for (const id of ['paid', 'events', 'partners', 'outbound', 'content', 'longer-cycle', 'best-dries-up']) expect(sheet).toContain(id);
+    expect(sheet).toContain("visitor's own CRM history");
+    const { system, user } = boardPrompt(ctx);
+    expect(system).toMatch(/never flattering/);
+    expect(user).toContain('two or three per persona');
+    // Every number in the fact sheet passes the number check.
+    expect(checkLine(sheet.replace(/\b(?:c\d+|20\d\d-\d\d)\b/g, ''), facts(ctx)).unknown).toEqual([]);
+  });
+});
+
+describe('the call to Anthropic', () => {
+  it('goes from the browser with the visitor key, the chosen model and a JSON schema', async () => {
+    const calls: Record<string, unknown>[] = [];
+    let options: Record<string, unknown> = {};
+    vi.doMock('@anthropic-ai/sdk', () => ({
+      default: class {
+        constructor(o: Record<string, unknown>) {
+          options = o;
+        }
+        messages = { create: async (p: Record<string, unknown>) => (calls.push(p), { stop_reason: 'end_turn', content: [{ type: 'text', text: standIn(ctx) }] }) };
+        beta = { messages: { create: async (p: Record<string, unknown>) => (calls.push(p), { stop_reason: 'end_turn', content: [{ type: 'text', text: standIn(ctx) }] }) } };
+      },
+    }));
+    const r = await aiBoard('  sk-test  ', 'claude-opus-5-5', ctx);
+    expect(r.challenges.length).toBe(5);
+    expect(options.apiKey).toBe('sk-test');
+    expect(calls[0]!.model).toBe('claude-opus-5-5');
+    expect(calls[0]!.output_config).toEqual({ effort: 'medium', format: { type: 'json_schema', schema: BOARD_SCHEMA } });
+    expect(calls[0]!.fallbacks).toBe('default');
+    await aiReply('sk-test', 'claude-haiku-5-5', ctx, 'buyer', 'A challenge', 'An answer').catch(() => null);
+    expect(calls[1]!.model).toBe('claude-haiku-5-5');
+    expect(calls[1]!.fallbacks).toBeUndefined();
+    vi.doUnmock('@anthropic-ai/sdk');
+  });
+
+  it('turns a refusal or a cut-off into a plain message', async () => {
+    vi.doMock('@anthropic-ai/sdk', () => ({
+      default: class {
+        messages = { create: async () => ({ stop_reason: 'max_tokens', content: [] }) };
+        beta = { messages: { create: async () => ({ stop_reason: 'refusal', content: [] }) } };
+      },
+    }));
+    await expect(aiBoard('k', 'claude-opus-5-5', ctx)).rejects.toThrow(/declined/);
+    await expect(aiBoard('k', 'claude-haiku-5-5', ctx)).rejects.toThrow(/cut off/);
+    vi.doUnmock('@anthropic-ai/sdk');
+  });
+});

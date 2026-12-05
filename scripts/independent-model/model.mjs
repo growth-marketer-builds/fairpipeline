@@ -14,6 +14,7 @@
 //   deals in progress     = when already running, leads from month m < 0 count if m + base lag >= 0;
 //                           they use plan values with no what-if except the longer cycle, and are always worked
 //   paid channels         = leads move with spend
+//   a slower channel      = its extra days add to the cycle of its deals, in progress or new
 //   "best" channel        = highest leads x lead-to-opp x win rate x deal size, using the averages of the ranges
 //   P10, P50, P90         = sorted results read between neighbours at (n - 1) x q
 
@@ -77,7 +78,7 @@ function quantileSorted(s, q) {
 }
 
 function combine(list) {
-  const out = { spendPct: 0, leadsPct: 0, dealSizePct: 0, winRatePct: 0, cycleDays: 0, extraReps: 0, pause: [] };
+  const out = { spendPct: 0, leadsPct: 0, dealSizePct: 0, winRatePct: 0, cycleDays: 0, extraReps: 0, pause: [], slower: [] };
   for (const l of list) {
     out.spendPct = (1 + out.spendPct) * (1 + (l.spendPct || 0)) - 1;
     out.leadsPct = (1 + out.leadsPct) * (1 + (l.leadsPct || 0)) - 1;
@@ -86,9 +87,12 @@ function combine(list) {
     out.cycleDays += l.cycleDays || 0;
     out.extraReps += l.extraReps || 0;
     out.pause.push(...(l.pause || []));
+    out.slower.push(...(l.slower || []));
   }
   return out;
 }
+
+const slowerDays = (levers, id) => levers.slower.filter((s) => s.channel === id).reduce((a, s) => a + s.days, 0);
 
 function pausedMonths(plan, levers) {
   const on = plan.channels.filter((c) => c.on !== false);
@@ -128,7 +132,7 @@ function oneRun(plan, levers, values, paused, count) {
     for (const c of on) {
       const v = values.get(c.id);
       const baseLag = lag(v.days);
-      const nowLag = lag(v.days + levers.cycleDays);
+      const nowLag = lag(v.days + levers.cycleDays + slowerDays(levers, c.id));
       let mean;
       let size;
       if (m < 0) {
@@ -234,7 +238,7 @@ export function exactMean(plan, leverList = []) {
         const x1 = d0 + ((d1 - d0) * (s + 1)) / steps;
         const p = triProb(c.daysToClose, x0, x1);
         if (!p) continue;
-        const nowLag = lag((x0 + x1) / 2 + levers.cycleDays);
+        const nowLag = lag((x0 + x1) / 2 + levers.cycleDays + slowerDays(levers, c.id));
         for (let m = -K; m < N; m++) {
           const land = m + nowLag;
           if (land < 0 || land >= N) continue;

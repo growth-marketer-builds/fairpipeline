@@ -63,6 +63,7 @@ export function stack(list: Levers[]): Levers {
     if (l.cycleDays) out.cycleDays = (out.cycleDays ?? 0) + l.cycleDays;
     if (l.extraReps) out.extraReps = (out.extraReps ?? 0) + l.extraReps;
     if (l.pause?.length) out.pause = [...(out.pause ?? []), ...l.pause];
+    if (l.slower?.length) out.slower = [...(out.slower ?? []), ...l.slower];
   }
   for (const k of Object.keys(out) as (keyof Levers)[]) if (out[k] === undefined) delete out[k];
   return out;
@@ -95,6 +96,7 @@ export function simulate(plan: Plan, levers: Levers = {}, opts: SimOptions = {})
   const dealMul = 1 + (levers.dealSizePct ?? 0);
   const winMul = 1 + (levers.winRatePct ?? 0);
   const extraDays = levers.cycleDays ?? 0;
+  const slowerBy = channels.map((c) => (levers.slower ?? []).filter((x) => x.channel === c.id).reduce((a, x) => a + x.days, 0));
   const reps = Math.max(0, plan.team.reps + (opts.repsDelta ?? 0));
   const extraReps = Math.max(0, levers.extraReps ?? 0);
   const perRep = plan.team.oppsPerRep;
@@ -133,7 +135,7 @@ export function simulate(plan: Plan, levers: Levers = {}, opts: SimOptions = {})
       deal[i] = draw('dealSize', c.dealSize);
       const days = draw('daysToClose', c.daysToClose);
       lagBase[i] = lagMonths(days);
-      lagNow[i] = lagMonths(days + extraDays);
+      lagNow[i] = lagMonths(days + extraDays + slowerBy[i]!);
     }
     let total = 0;
     for (let m = -K; m < N; m++) {
@@ -173,16 +175,16 @@ export function simulate(plan: Plan, levers: Levers = {}, opts: SimOptions = {})
         const wins = noise ? poissonInv(u, expected) : expected;
         if (!wins) continue;
         const rev = wins * size;
-        monthly[land]![t] += rev;
+        monthly[land]![t]! += rev;
         total += rev;
-        chRev[i] += rev;
-        chWins[i] += wins;
+        chRev[i]! += rev;
+        chWins[i]! += wins;
       }
     }
     for (let i = 0; i < C; i++) {
       let s = 0;
       for (let m = 0; m < N; m++) if (!paused[i]![m]) s += spend[i]! * spendMul;
-      chSpend[i] += s;
+      chSpend[i]! += s;
     }
     totals[t] = total;
     if (total >= plan.target) hits++;

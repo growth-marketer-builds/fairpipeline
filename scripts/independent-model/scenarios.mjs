@@ -68,6 +68,7 @@ export const CASES = [
   { id: 'one-cut', plan: one, levers: [B], hand: 440000, why: 'paid channel, so leads fall 20% with spend: 550,000 x 0.8' },
   { id: 'one-dry', plan: { ...one, alreadyRunning: true }, levers: [DRY], hand: 450000, why: 'no leads in January to March; deals already in progress still land in January' },
   { id: 'one-price', plan: one, levers: [PRICE], hand: 550000 * 1.1 * 0.95, why: 'deals worth 10% more, 5% fewer won' },
+  { id: 'one-slower', plan: { ...one, alreadyRunning: true }, levers: [{ slower: [{ channel: 'a', days: 30 }] }], hand: 550000, why: 'one channel 30 days slower acts like a longer cycle for that channel' },
   { id: 'orrinvale', plan: ORRINVALE, levers: [] },
   { id: 'orrinvale-cut', plan: ORRINVALE, levers: [B] },
   { id: 'orrinvale-dry', plan: ORRINVALE, levers: [DRY] },
@@ -81,6 +82,8 @@ export const CASES = [
   { id: 'no-limit-stacked', plan: noLimit, levers: [B, SMALL, DRY], exact: true },
   { id: 'quarter', plan: quarter, levers: [], exact: true },
   { id: 'quarter-longer', plan: quarter, levers: [LONG], exact: true },
+  { id: 'no-limit-slower', plan: noLimit, levers: [{ slower: [{ channel: 'partners', days: 29 }] }], exact: true },
+  { id: 'orrinvale-slower', plan: ORRINVALE, levers: [{ slower: [{ channel: 'events', days: 30 }] }] },
   { id: 'tight-team', plan: tight, levers: [] },
   { id: 'tight-team-reps', plan: tight, levers: [REPS] },
 ];

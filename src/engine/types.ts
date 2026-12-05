@@ -71,6 +71,8 @@ export interface Levers {
   winRatePct?: number;
   /** Extra days on every sales cycle, including deals already in progress. */
   cycleDays?: number;
+  /** Extra days on one channel's sales cycle, including its deals already in progress. */
+  slower?: { channel: string; days: number }[];
   /** Sales reps added at the start of the period. They work a full load after the ramp. */
   extraReps?: number;
   /** A channel that brings no leads for a while. 'best' means the channel that brings the most revenue. */
