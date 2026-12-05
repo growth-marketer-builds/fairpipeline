@@ -1,0 +1,12 @@
+node_modules/
+dist/
+site/build/
+.env
+.env.*
+*.local
+.private-terms
+coverage/
+.DS_Store
+
+# Local screenshots
+/*.png

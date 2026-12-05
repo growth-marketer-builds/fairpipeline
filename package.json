@@ -1,0 +1,33 @@
+{
+  "name": "fairpipeline",
+  "version": "0.1.0",
+  "description": "Plan your revenue pipeline with ranges, see the odds of hitting your target, and take a one-page plan to the board.",
+  "license": "SEE LICENSE IN LICENSE",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:site": "node scripts/build-site.mjs",
+    "build": "npm run build:site",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "independent": "tsx scripts/independent-model/compare.ts",
+    "scan": "bash scripts/scan.sh",
+    "lint": "tsc --noEmit && node scripts/lint-copy.mjs",
+    "check:demo": "npm run build:site && node scripts/check-demo.mjs",
+    "demo": "npm run build:site && node scripts/serve.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "axe-core": "^4.14.1",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0"
+  }
+}
