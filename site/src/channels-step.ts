@@ -3,6 +3,8 @@ import { channelTemplate, KIND_LABEL, planProblems } from '../../src/engine/plan
 import { rate } from '../../src/engine/format.js';
 import { type ChannelKind, type Lever, type Plan, type Range } from '../../src/engine/types.js';
 import { $, h } from './dom.js';
+import { LIMITS } from '../../src/engine/limits.js';
+import { checkBox, clearBadBoxes } from './boxes.js';
 import { state, nudge, plan, money, announce, setNudge, flow } from './state.js';
 
 // ---------- Step 2: channels ----------
@@ -52,6 +54,7 @@ const ROWS: Row[] = [
   { input: 'dealSize', label: 'Deal size', hint: 'First-year value of a won deal', unit: 'money' },
   { input: 'daysToClose', label: 'Days to close', hint: 'From new lead to signed deal', unit: 'days' },
 ];
+const maxOf = (unit: Row['unit']) => (unit === 'pct' ? 100 : unit === 'days' ? LIMITS.days : unit === 'count' ? LIMITS.count : LIMITS.money);
 const toShown = (unit: Row['unit'], v: number) => (unit === 'pct' ? +(v * 100).toFixed(2) : +v.toFixed(unit === 'money' ? 0 : 1));
 const fromShown = (unit: Row['unit'], v: number) => (unit === 'pct' ? v / 100 : v);
 
@@ -63,6 +66,7 @@ function channelSummary(c: Plan['channels'][number]) {
 
 export function renderChannels() {
   const p = plan();
+  clearBadBoxes();
   renderNudge();
   $<HTMLInputElement>('plan-name').value = p.name;
   const box = $('channels');
@@ -78,23 +82,22 @@ export function renderChannels() {
         const r: Range = c[row.input];
         const lab = h('span', { class: 'row-label', id: id(`${row.input}-l`) }, row.label, h('span', { class: 'hint' }, row.hint));
         grid.append(lab);
+        const rowInputs: HTMLInputElement[] = [];
+        const msg = h('p', { class: 'error box-error', role: 'alert', hidden: true, id: id(`${row.input}-error`) });
         for (const k of ['low', 'likely', 'high'] as const) {
           const input = h('input', {
             type: 'number',
             inputmode: 'decimal',
             min: '0',
+            max: String(maxOf(row.unit)),
             step: row.unit === 'pct' ? '0.5' : row.unit === 'money' ? '500' : '1',
             value: String(toShown(row.unit, r[k])),
             'aria-label': `${row.label}, ${k === 'low' ? 'lowest possible' : k === 'high' ? 'highest possible' : 'likely'}, ${c.name}`,
           });
+          rowInputs.push(input);
           input.addEventListener('change', () => {
-            const v = Number(input.value);
-            if (!Number.isFinite(v) || v < 0 || (row.unit === 'pct' && v > 100)) {
-              input.setAttribute('aria-invalid', 'true');
-              $('plan-problems').textContent = `${c.name}: ${row.label.toLowerCase()} needs a number${row.unit === 'pct' ? ' from 0 to 100' : ' of 0 or more'}.`;
-              return;
-            }
-            input.removeAttribute('aria-invalid');
+            const v = checkBox(input, 0, maxOf(row.unit), `${row.label.replace(/, %$/, '')}, ${k === 'low' ? 'lowest' : k === 'high' ? 'highest' : 'likely'}`, msg, rowInputs);
+            if (v === null) return;
             r[k] = fromShown(row.unit, v);
             sum.textContent = channelSummary(c);
             showProblems();
@@ -102,6 +105,7 @@ export function renderChannels() {
           });
           grid.append(input);
         }
+        grid.append(msg);
         const hist = state.byChannel[c.id];
         const fromFile = row.input === 'oppToWin' ? hist?.win : row.input === 'dealSize' ? hist?.deal : row.input === 'daysToClose' ? hist?.days : null;
         if (hist && fromFile && row.input !== 'spend') {
@@ -147,13 +151,8 @@ export function renderChannels() {
       // Optional: a channel that is still growing brings a little more each month.
       const growth = h('input', { id: id('growth'), type: 'number', inputmode: 'decimal', min: '-20', max: '20', step: '0.5', value: String(+((c.growth ?? 0) * 100).toFixed(2)), 'aria-describedby': id('growth-h') });
       growth.addEventListener('change', () => {
-        const v = Number(growth.value);
-        if (!Number.isFinite(v) || v < -20 || v > 20) {
-          growth.setAttribute('aria-invalid', 'true');
-          $('plan-problems').textContent = `${c.name}: lead growth needs a number from -20 to 20.`;
-          return;
-        }
-        growth.removeAttribute('aria-invalid');
+        const v = checkBox(growth, -20, 20, 'Lead growth');
+        if (v === null) return;
         if (v) c.growth = v / 100;
         else delete c.growth;
         showProblems();

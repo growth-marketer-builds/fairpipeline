@@ -3,6 +3,7 @@ import { currencySymbol, paybackMonths, pct } from '../../src/engine/format.js';
 import { type Lever, type SimResult, type Swing } from '../../src/engine/types.js';
 import { $, h } from './dom.js';
 import { landingChart, movesList, spreadChart } from './charts.js';
+import { resultIsFinite } from '../../src/engine/limits.js';
 import { margin, teamCost, state, plan, money, say } from './state.js';
 
 // ---------- Step 3: odds ----------
@@ -19,6 +20,7 @@ export function renderOdds() {
   const b = state.base;
   if (!b) return;
   const p = plan();
+  if (!resultIsFinite(b)) return showTooBig();
   $('odds').replaceChildren(
     h(
       'div',
@@ -101,6 +103,14 @@ export function showTargetError() {
   const why = state.targetError;
   if (!why) return;
   $('odds').replaceChildren(h('p', { class: 'odds-warn', role: 'alert' }, h('b', {}, 'No result. '), `${why} The odds come back when the target is a number above zero.`));
+  $('landing').replaceChildren();
+  $('spread').replaceChildren();
+  $('moves').replaceChildren();
+}
+
+/** The numbers are so big that a result cannot be worked out: say so instead of drawing a broken chart. */
+function showTooBig() {
+  $('odds').replaceChildren(h('p', { class: 'odds-warn', role: 'alert' }, h('b', {}, 'No result. '), 'Some numbers in the plan are too big to work out. Lower the biggest ones on the Channels step.'));
   $('landing').replaceChildren();
   $('spread').replaceChildren();
   $('moves').replaceChildren();

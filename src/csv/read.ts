@@ -97,16 +97,20 @@ const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', '
 export function parseDate(raw: string, order: DateOrder = 'MDY'): Date | null {
   const s = raw.trim();
   if (!s) return null;
-  const make = (y: number, m: number, d: number) => {
-    if (y < 100) y += 2000;
+  const make = (y: number, m: number, d: number, wide = false) => {
+    // Two-digit years mean 20xx; a four-digit year such as 0001 is kept as written.
+    if (y < 100 && !wide) y += 2000;
     if (m < 1 || m > 12 || d < 1 || d > 31) return null;
     const dt = new Date(Date.UTC(y, m - 1, d));
     return dt.getUTCMonth() === m - 1 ? dt : null;
   };
   let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[ T].*)?$/);
-  if (m) return make(+m[1]!, +m[2]!, +m[3]!);
+  if (m) return make(+m[1]!, +m[2]!, +m[3]!, true);
   m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})(?:[ T,].*)?$/);
-  if (m) return order === 'MDY' ? make(+m[3]!, +m[1]!, +m[2]!) : make(+m[3]!, +m[2]!, +m[1]!);
+  if (m) {
+    const wide = m[3]!.length === 4;
+    return order === 'MDY' ? make(+m[3]!, +m[1]!, +m[2]!, wide) : make(+m[3]!, +m[2]!, +m[1]!, wide);
+  }
   m = s.match(/^(\d{1,2})[ -]([A-Za-z]{3,9})\.?[ ,-]*(\d{2,4})/);
   if (m) {
     const mi = MONTHS.indexOf(m[2]!.slice(0, 3).toLowerCase());

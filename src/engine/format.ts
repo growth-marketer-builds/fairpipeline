@@ -5,11 +5,14 @@ const SYMBOL: Record<Plan['currency'], string> = { USD: '$', GBP: 'Â£', EUR: 'â‚
 
 export const currencySymbol = (c: Plan['currency']) => SYMBOL[c];
 
-/** Short money, one style throughout: $1.2B, $4.2M, $850K, $8.5K, $950. */
+/** Short money, one style throughout: $1.2T, $1.2B, $4.2M, $850K, $8.5K, $950. */
 export function money(v: number, currency: Plan['currency'] = 'USD'): string {
   const s = SYMBOL[currency];
   const a = Math.abs(v);
   const sign = v < 0 ? '-' : '';
+  // Never exponent notation, never "NaN" or "Infinity": anything past a thousand trillion reads as "999T+".
+  if (!Number.isFinite(a) || a >= 999_950_000_000_000_000) return `${sign}${s}999T+`;
+  if (a >= 999_950_000_000) return `${sign}${s}${trim((a / 1e12).toFixed(a >= 1e13 ? 1 : 2))}T`;
   if (a >= 999_950_000) return `${sign}${s}${trim((a / 1e9).toFixed(a >= 1e10 ? 1 : 2))}B`;
   if (a >= 999_500) return `${sign}${s}${trim((a / 1e6).toFixed(a >= 1e7 ? 1 : 2))}M`;
   if (a >= 9_950) return `${sign}${s}${Math.round(a / 1e3)}K`;
@@ -18,7 +21,8 @@ export function money(v: number, currency: Plan['currency'] = 'USD'): string {
 }
 
 /** Full money: $4,213,400. */
-export const moneyFull = (v: number, currency: Plan['currency'] = 'USD') => `${v < 0 ? '-' : ''}${SYMBOL[currency]}${Math.round(Math.abs(v)).toLocaleString('en-US')}`;
+export const moneyFull = (v: number, currency: Plan['currency'] = 'USD') =>
+  Number.isFinite(v) && Math.abs(v) < 1e21 ? `${v < 0 ? '-' : ''}${SYMBOL[currency]}${Math.round(Math.abs(v)).toLocaleString('en-US')}` : `${SYMBOL[currency]}999T+`;
 
 const trim = (s: string) => (s.includes('.') ? s.replace(/0+$/, '').replace(/\.$/, '') : s);
 

@@ -7,6 +7,9 @@ import { orrinvaleDealsCsv } from '../../src/samples/deals.js';
 import { readTarget } from '../../src/board/display.js';
 import { DEFAULT_MODEL, MODELS } from '../../src/board/ai.js';
 import { $, download, h, store, stored } from './dom.js';
+import { snapshot, warnBeforeLeaving } from '../../src/engine/unsaved.js';
+import { LIMITS } from '../../src/engine/limits.js';
+import { checkBox, firstBadBox } from './boxes.js';
 import { NARROW } from './charts.js';
 import { aiKey, plan, money, announce, setAiKey, state } from './state.js';
 import { renderStepper, go, renderPlanBar, setPlan, changed, refresh } from './steps.js';
@@ -52,15 +55,11 @@ function wire() {
     renderPlanBar();
   });
   $('add-channel').addEventListener('click', addChannel);
-  const team = (id: string, k: 'reps' | 'oppsPerRep' | 'rampMonths' | 'costPerRep') =>
+  const team = (id: string, k: 'reps' | 'oppsPerRep' | 'rampMonths' | 'costPerRep', max: number, name: string) =>
     $(id).addEventListener('change', (e) => {
       const el = e.target as HTMLInputElement;
-      const v = Number(el.value);
-      if (!Number.isFinite(v) || v < 0) {
-        el.setAttribute('aria-invalid', 'true');
-        return;
-      }
-      el.removeAttribute('aria-invalid');
+      const v = checkBox(el, 0, max, name);
+      if (v === null) return;
       plan().team[k] = k === 'oppsPerRep' || k === 'costPerRep' ? v : Math.round(v);
       // Reps and ramp months are whole numbers: the box shows the number the plan uses.
       if ((k === 'reps' || k === 'rampMonths') && !Number.isInteger(v)) {
@@ -69,20 +68,14 @@ function wire() {
       }
       changed();
     });
-  team('t-reps', 'reps');
-  team('t-per', 'oppsPerRep');
-  team('t-ramp', 'rampMonths');
-  team('t-cost', 'costPerRep');
+  team('t-reps', 'reps', LIMITS.reps, 'Sales reps');
+  team('t-per', 'oppsPerRep', LIMITS.oppsPerRep, 'Opportunities one rep can work');
+  team('t-ramp', 'rampMonths', LIMITS.rampMonths, 'Ramp months');
+  team('t-cost', 'costPerRep', LIMITS.repCost, 'What one rep costs');
   $('t-margin').addEventListener('change', (e) => {
     const el = e.target as HTMLInputElement;
-    const v = el.value.trim() === '' ? 0 : Number(el.value);
-    if (!Number.isFinite(v) || v < 0 || v > 100) {
-      el.setAttribute('aria-invalid', 'true');
-      $('plan-problems').textContent = 'Gross margin needs a number from 0 to 100, or leave it empty.';
-      return;
-    }
-    el.removeAttribute('aria-invalid');
-    $('plan-problems').textContent = '';
+    const v = checkBox(el, 0, 100, 'Gross margin');
+    if (v === null) return;
     if (v) plan().grossMargin = v / 100;
     else delete plan().grossMargin;
     changed();
@@ -92,12 +85,8 @@ function wire() {
   for (const k of ['low', 'likely', 'high'] as const)
     $(`m-loss-${k}`).addEventListener('change', (e) => {
       const el = e.target as HTMLInputElement;
-      const v = Number(el.value);
-      if (!Number.isFinite(v) || v < 0 || v > 500) {
-        el.setAttribute('aria-invalid', 'true');
-        return;
-      }
-      el.removeAttribute('aria-invalid');
+      const v = checkBox(el, 0, 500, `Price loss, ${k}`);
+      if (v === null) return;
       const cur = plan().priceLoss ?? { low: 0.5, likely: 1, high: 1.5 };
       const next = { ...cur, [k]: v / 100 };
       const [low, likely, high] = [next.low, next.likely, next.high].sort((a, b) => a - b) as [number, number, number];
@@ -105,7 +94,8 @@ function wire() {
       changed();
     });
   $('to-3').addEventListener('click', () => {
-    if (showProblems()) void go(3);
+    if (firstBadBox()) void go(3);
+    else if (showProblems()) void go(3);
     else $('plan-problems').focus();
   });
 
@@ -118,6 +108,7 @@ function wire() {
       state.targetError = r.why;
       state.resultsFor = '';
       showTargetError();
+      setTimeout(() => el.focus(), 0);
       return;
     }
     el.removeAttribute('aria-invalid');
@@ -177,6 +168,8 @@ function wire() {
     $('ai-status').textContent = 'Your key is forgotten on this device.';
   });
 
+  // Leaving or refreshing asks first, but only when the plan has changes that are not saved.
+  window.addEventListener('beforeunload', (e) => void warnBeforeLeaving(e, snapshot(state.plan, state.custom), state.saved));
   window.matchMedia(NARROW).addEventListener('change', renderOdds);
   renderStepper();
   void go(1, false);

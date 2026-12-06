@@ -1,6 +1,7 @@
 // From a CRM export to what really happened per channel: win rates, deal sizes, sales cycles and
 // opportunities per month, as low / likely / high ranges the plan can use.
 import { channelTemplate, KIND_LABEL } from "../engine/plan.js";
+import { LIMITS } from "../engine/limits.js";
 import { endsFor, quantile } from "../engine/random.js";
 import type { Channel, ChannelKind, Plan, Range } from "../engine/types.js";
 import {
@@ -293,11 +294,18 @@ export function currencyOf(amounts: string[]): ReadResult["currency"] {
   return count > 0 && count >= marked.length / 2 ? best : null;
 }
 
+/** The first year a deal date can be, and how far past today it can be: a year. Dates outside are mistakes. */
+export const FIRST_DEAL_YEAR = 1990;
+const OUT_OF_RANGE = "date out of range";
+const outOfRange = (d: Date | null, today: Date) =>
+  !!d && (d.getUTCFullYear() < FIRST_DEAL_YEAR || d.getTime() > today.getTime() + 366 * 86_400_000);
+
 /** Turns rows into deals with the chosen columns. Rows with nothing usable are skipped and counted. */
 export function readDeals(
   rows: string[][],
   mapping: Mapping,
   dateOrder?: DateOrder,
+  today: Date = new Date(),
 ): ReadResult {
   const [, ...body] = rows;
   const blank = (r: string[]) => r.every((c) => c.trim() === "");
@@ -333,6 +341,11 @@ export function readDeals(
           : "no date created",
       });
     }
+    // A date before 1990 or over a year ahead is a typing or export mistake: the row is left out, so it cannot
+    // set days to close, a target or the plan's numbers.
+    for (const [d, f] of [[created, "created"], [closed, "closed"]] as const)
+      if (outOfRange(d, today))
+        return skipped.push({ row: i + 2, why: `${OUT_OF_RANGE}: "${col(r, f).trim().slice(0, 20)}"` });
     // A deal with an amount we cannot read still counts for win rates and cycle length, just not for deal size.
     if (
       amountRaw.trim() &&
@@ -343,12 +356,17 @@ export function readDeals(
         row: i + 2,
         why: `amount "${amountRaw.slice(0, 20)}" is not a number, so it is left out of deal sizes`,
       });
+    if (amount !== null && amount > LIMITS.money)
+      notes.push({
+        row: i + 2,
+        why: `amount "${amountRaw.slice(0, 20)}" is over 1 trillion, so it is left out of deal sizes`,
+      });
     deals.push({
       name: col(r, "name"),
       source: source || "No source",
       created,
       closed,
-      amount: amount !== null && amount >= 0 ? amount : null,
+      amount: amount !== null && amount >= 0 && amount <= LIMITS.money ? amount : null,
       outcome,
     });
   });

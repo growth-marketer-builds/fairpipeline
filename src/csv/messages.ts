@@ -12,6 +12,8 @@ export interface ImportNotes {
   rowsNote: string;
   /** Why rows with a date that could not be read were skipped, and what formats work. Null when none were. */
   dateHelp: string | null;
+  /** Why rows with a date before 1990 or over a year ahead were left out. Null when none were. */
+  rangeHelp: string | null;
   /** A warning about rows that repeat an earlier row exactly. Null when none do. */
   duplicateWarning: string | null;
   /** A plain statement that nothing can be used, or null when there is something to use. */
@@ -27,20 +29,24 @@ export function importNotes(read: ReadResult): ImportNotes {
   const unread = read.skipped.filter((x) => x.why === 'nothing to read in this row').length;
   const noDate = read.skipped.filter((x) => x.why === 'no date created').length;
   const badDate = read.skipped.filter((x) => x.why.startsWith('date created not read'));
+  const outOfRange = read.skipped.filter((x) => x.why.startsWith('date out of range'));
   const rowsNote = [
     unread ? `, ${rows(unread)} left out because the columns you picked held nothing we could read` : '',
     noDate ? `, ${rows(noDate)} skipped with the date created empty` : '',
     badDate.length ? `, ${rows(badDate.length)} skipped because the date created could not be read` : '',
+    outOfRange.length ? `, ${rows(outOfRange.length)} left out because a date was before 1990 or more than a year after today` : '',
   ].join('');
   const example = badDate[0]?.why.match(/"(.*)"/)?.[1];
   const dateHelp = badDate.length ? `Dates we can read look like ${DATE_EXAMPLES}.${example ? ` For example, "${example}" in row ${badDate[0]!.row} was not read.` : ''} Change those dates in your file, or pick another column.` : null;
+  const rangeExample = outOfRange[0]?.why.match(/"(.*)"/)?.[1];
+  const rangeHelp = outOfRange.length ? `${rows(outOfRange.length)} ${outOfRange.length === 1 ? 'was' : 'were'} left out because a date was before 1990 or more than a year after today. Those dates are usually typing mistakes.${rangeExample ? ` For example, "${rangeExample}" in row ${outOfRange[0]!.row}.` : ''} Fix them in your file if the deals are real.` : null;
   const duplicateWarning = read.duplicates ? `${rows(read.duplicates)} ${read.duplicates === 1 ? 'is' : 'are'} an exact copy of another row. Each one is counted as a separate deal, so repeats make win rates look more certain than they are. Remove them from your file if they are not real.` : null;
   const won = read.deals.filter((d) => d.outcome === 'won').length;
   const lost = read.deals.filter((d) => d.outcome === 'lost').length;
   let nothingToUse: string | null = null;
   if (!read.deals.length) nothingToUse = 'No deals could be read from this file, so there is nothing to use. Check the columns above, then try again.';
   else if (won + lost === 0) nothingToUse = `0 won and 0 lost deals were read, so there are no win rates or deal sizes to use. We read won and lost from words such as Won, Lost, Closed Won and Closed Lost, in English only. Pick the column that holds the result, or change the words in your file.`;
-  return { rowsNote, dateHelp, duplicateWarning, nothingToUse, canFill: won + lost > 0, canCompare: read.deals.length > 0 };
+  return { rowsNote, dateHelp, rangeHelp, duplicateWarning, nothingToUse, canFill: won + lost > 0, canCompare: read.deals.length > 0 };
 }
 
 /** The line under the sources table about thin sources. Null when there are no sources at all. */

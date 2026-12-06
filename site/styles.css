@@ -349,6 +349,23 @@ a {
     display: none;
   }
 }
+/* On the narrowest phones both buttons show their icon only. The words stay for screen readers and the title. */
+@media (max-width: 400px) {
+  #comfort > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .top-actions {
+    flex: none;
+  }
+  .comfort {
+    padding-inline: 12px;
+  }
+}
 
 /* Stepper */
 .steps {
@@ -1888,4 +1905,16 @@ th.num {
   display: block;
   min-height: 2.4em;
   border-bottom: 1px solid var(--rule-strong);
+}
+
+/* The message beside a number box that holds a bad number. */
+.box-error {
+  margin: 4px 0 0;
+  font-size: 0.9375rem;
+}
+.ranges .box-error {
+  grid-column: 1 / -1;
+}
+.box-error[hidden] {
+  display: none;
 }

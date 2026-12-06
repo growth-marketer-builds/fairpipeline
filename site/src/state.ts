@@ -40,8 +40,10 @@ export interface State {
   aiFor: string;
   /** Why the target box cannot be used, or null. While set, no result is shown. */
   targetError: string | null;
+  /** The plan and what-ifs as last saved, opened or started from, as JSON. Null when there is nothing to compare with. */
+  saved: string | null;
 }
-export const state: State = { plan: null, step: 1, base: null, scenarios: null, swings: null, resultsFor: '', history: [], targets: {}, byChannel: {}, selected: new Set(), custom: [], ai: null, aiFor: '', targetError: null };
+export const state: State = { plan: null, step: 1, base: null, scenarios: null, swings: null, resultsFor: '', history: [], targets: {}, byChannel: {}, selected: new Set(), custom: [], ai: null, aiFor: '', targetError: null, saved: null };
 
 /**
  * A file fills the channels but not the target or the team. After an import onto the starter plan, step 2 says so

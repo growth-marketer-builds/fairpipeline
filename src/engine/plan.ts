@@ -1,4 +1,5 @@
 // Making, checking and tidying plans: new channels from a template, and a loaded file brought into shape.
+import { LIMITS, rangeMessage } from './limits.js';
 import type { Channel, ChannelKind, Plan, Range } from './types.js';
 
 export const KIND_LABEL: Record<ChannelKind, string> = {
@@ -48,7 +49,7 @@ function nextJanuary(now = new Date()): string {
 const num = (x: unknown, fallback: number): number => (typeof x === 'number' && Number.isFinite(x) ? x : typeof x === 'string' && x.trim() && Number.isFinite(Number(x)) ? Number(x) : fallback);
 
 /** Puts the three numbers in order and keeps them in bounds. */
-export function tidyRange(x: unknown, fallback: Range, min = 0, max = Infinity): Range {
+export function tidyRange(x: unknown, fallback: Range, min = 0, max: number = LIMITS.money): Range {
   const o = (x ?? {}) as Partial<Record<keyof Range, unknown>>;
   const vals = [num(o.low, fallback.low), num(o.likely, fallback.likely), num(o.high, fallback.high)].map((v) => Math.min(max, Math.max(min, v)));
   const [low, likely, high] = vals.sort((a, b) => a - b) as [number, number, number];
@@ -73,6 +74,14 @@ export function planProblems(plan: Plan): string[] {
     }
     if (c.growth !== undefined && Math.abs(c.growth) > 0.2) out.push(`${c.name}: monthly growth needs to be between -20% and 20%.`);
   }
+  const big = (v: number | undefined, max: number) => v !== undefined && !(v <= max);
+  const t = plan.team;
+  if (big(plan.target, LIMITS.money)) out.push(`The target is too big. ${rangeMessage(0, LIMITS.money)}`);
+  if (big(t.reps, LIMITS.reps) || big(t.oppsPerRep, LIMITS.oppsPerRep) || big(t.rampMonths, LIMITS.rampMonths) || big(t.costPerRep, LIMITS.repCost)) out.push('A sales team number is too big. Check the team boxes.');
+  for (const c of plan.channels.filter((x) => x.on)) {
+    const over = ([['spend', LIMITS.money], ['leads', LIMITS.count], ['dealSize', LIMITS.money], ['daysToClose', LIMITS.days]] as const).some(([k, max]) => big(c[k].high, max));
+    if (over) out.push(`${c.name}: a number is too big. Check the spend, leads, deal size and days to close.`);
+  }
   if (plan.team.reps <= 0 && plan.team.oppsPerRep > 0) out.push('Add at least one sales rep, or set opportunities per rep to 0 for no limit.');
   return out;
 }
@@ -88,7 +97,7 @@ export function readPlan(json: unknown): Plan {
   const channels = (o.channels as unknown[]).slice(0, 20).map((x, i): Channel => {
     const c = (x ?? {}) as Record<string, unknown>;
     const kind = kinds.includes(c.kind as ChannelKind) ? (c.kind as ChannelKind) : 'custom';
-    const t = channelTemplate(kind, typeof c.id === 'string' && c.id ? c.id : `c${i + 1}`);
+    const t = channelTemplate(kind, typeof c.id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(c.id) ? c.id : `c${i + 1}`);
     return {
       id: t.id,
       name: typeof c.name === 'string' && c.name.trim() ? c.name.trim().slice(0, 60) : t.name,
@@ -96,11 +105,11 @@ export function readPlan(json: unknown): Plan {
       on: c.on !== false,
       paid: typeof c.paid === 'boolean' ? c.paid : t.paid,
       spend: tidyRange(c.spend, t.spend),
-      leads: tidyRange(c.leads, t.leads),
+      leads: tidyRange(c.leads, t.leads, 0, LIMITS.count),
       leadToOpp: tidyRange(c.leadToOpp, t.leadToOpp, 0, 1),
       oppToWin: tidyRange(c.oppToWin, t.oppToWin, 0, 1),
       dealSize: tidyRange(c.dealSize, t.dealSize),
-      daysToClose: tidyRange(c.daysToClose, t.daysToClose, 0, 1000),
+      daysToClose: tidyRange(c.daysToClose, t.daysToClose, 0, LIMITS.days),
       ...(c.growth !== undefined && num(c.growth, 0) !== 0 ? { growth: Math.min(0.2, Math.max(-0.2, num(c.growth, 0))) } : {}),
     };
   });
@@ -117,16 +126,16 @@ export function readPlan(json: unknown): Plan {
     currency,
     startMonth: typeof o.startMonth === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(o.startMonth) ? o.startMonth : b.startMonth,
     months: Math.round(Math.min(36, Math.max(1, num(o.months, b.months)))),
-    target: Math.max(0, num(o.target, b.target)),
+    target: Math.min(LIMITS.money, Math.max(0, num(o.target, b.target))),
     alreadyRunning: o.alreadyRunning !== false,
     ...(o.grossMargin !== undefined && num(o.grossMargin, 0) > 0 ? { grossMargin: Math.min(1, num(o.grossMargin, 0)) } : {}),
     market: Math.min(0.9, Math.max(0, num(o.market, 0.5))),
     priceLoss: tidyRange(o.priceLoss, { low: 0.5, likely: 1, high: 1.5 }, 0, 5),
     team: {
-      reps: Math.round(Math.max(0, num(team.reps, b.team.reps))),
-      oppsPerRep: Math.max(0, num(team.oppsPerRep, b.team.oppsPerRep)),
-      rampMonths: Math.round(Math.max(0, num(team.rampMonths, b.team.rampMonths))),
-      ...(team.costPerRep !== undefined ? { costPerRep: Math.max(0, num(team.costPerRep, 0)) } : {}),
+      reps: Math.round(Math.min(LIMITS.reps, Math.max(0, num(team.reps, b.team.reps)))),
+      oppsPerRep: Math.min(LIMITS.oppsPerRep, Math.max(0, num(team.oppsPerRep, b.team.oppsPerRep))),
+      rampMonths: Math.round(Math.min(LIMITS.rampMonths, Math.max(0, num(team.rampMonths, b.team.rampMonths)))),
+      ...(team.costPerRep !== undefined ? { costPerRep: Math.min(LIMITS.repCost, Math.max(0, num(team.costPerRep, 0))) } : {}),
     },
     channels,
   };

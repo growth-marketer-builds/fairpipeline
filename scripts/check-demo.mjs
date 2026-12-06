@@ -341,6 +341,50 @@ for (const [name, viewport] of SIZES) {
   await ctx.close();
   console.log(`Checked ${where}.`);
 }
+
+// The narrowest phone (320px): every step fits without sideways scrolling and "Reading settings" is not cut off.
+// A bad number shows its message beside its box, focus goes there, and "See the odds" waits. The page warns
+// before leaving only when the plan has unsaved changes.
+{
+  const where = 'narrow phone';
+  const ctx = await browser.newContext({ viewport: { width: 320, height: 700 } });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => problems.push(`${where}: page error ${e.message}`));
+  await page.goto(url);
+  await page.waitForSelector('#start-example');
+  const leave = () => page.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
+  const fits = async (label) => {
+    if (await wide(page)) problems.push(`${where}: ${label} scrolls sideways`);
+    const r = await page.$eval('#reading summary', (el) => el.getBoundingClientRect().right);
+    if (r > 320) problems.push(`${where}: Reading settings is cut off on ${label}`);
+  };
+  await fits('step 1');
+  if (await leave()) problems.push(`${where}: the page warns about leaving before any change`);
+  await page.click('#start-example');
+  await waitOdds(page);
+  if (await leave()) problems.push(`${where}: the page warns about leaving with nothing changed`);
+  for (const n of [2, 3, 4, 5, 6]) {
+    await nav(page, n);
+    await page.waitForTimeout(600);
+    await fits(`step ${n}`);
+  }
+  await nav(page, 2);
+  const win = page.locator('input[aria-label^="Win rate"]').first();
+  await win.fill('-5');
+  await win.dispatchEvent('change');
+  await page.waitForTimeout(100);
+  if (!(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')?.startsWith('Win rate')))) problems.push(`${where}: focus did not move to the bad box`);
+  if (!(await page.locator('.box-error:not([hidden])').count())) problems.push(`${where}: no message beside the bad box`);
+  await page.click('#to-3');
+  await page.waitForTimeout(500);
+  if ((await step(page)) !== '2') problems.push(`${where}: "See the odds" ran with a bad number`);
+  await win.fill('20');
+  await win.dispatchEvent('change');
+  if (!(await leave())) problems.push(`${where}: no warning about leaving with an unsaved change`);
+  await page.click('#save-plan').catch(() => {});
+  await ctx.close();
+  console.log(`Checked ${where}.`);
+}
 await browser.close();
 server.close();
 

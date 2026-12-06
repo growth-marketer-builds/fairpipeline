@@ -1,6 +1,7 @@
 // How a checked line is shown, kept apart from the page so it can be tested. A line carries a label saying who
 // wrote it, never a stamp on the whole sentence. On a checked AI line only the checked number is marked.
 import { money } from '../engine/format.js';
+import { LIMITS } from '../engine/limits.js';
 import type { Plan } from '../engine/types.js';
 import { parseMoney } from '../csv/read.js';
 import type { BoardContext } from './context.js';
@@ -34,5 +35,6 @@ export function readTarget(raw: string): TargetRead {
   const v = parseMoney(text);
   if (v === null || !Number.isFinite(v)) return { ok: false, why: `"${text.slice(0, 20)}" is not a number. ${ask}` };
   if (v <= 0) return { ok: false, why: `The target must be more than zero. ${ask}` };
+  if (v > LIMITS.money) return { ok: false, why: 'The target is too big. Type a number up to 1,000,000,000,000 (1 trillion), such as 2.5M or 800000.' };
   return { ok: true, value: v };
 }

@@ -3,6 +3,7 @@ import { customScenario } from '../../src/engine/scenarios.js';
 import { readPlan } from '../../src/engine/plan.js';
 import { type Levers, type Scenario } from '../../src/engine/types.js';
 import { $, download } from './dom.js';
+import { snapshot } from '../../src/engine/unsaved.js';
 import { state, plan, announce } from './state.js';
 import { go, setPlan } from './steps.js';
 
@@ -12,6 +13,7 @@ export function savePlan() {
   const file = { app: 'FairPipeline', version: 1, plan: p, whatIfs: state.custom };
   const name = `${(p.name || 'plan').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'plan'}.json`;
   download(name, JSON.stringify(file, null, 2), 'application/json');
+  state.saved = snapshot(p, state.custom);
   announce(`Saved ${name} to your downloads.`);
 }
 
@@ -26,6 +28,7 @@ export async function openPlan(input: HTMLInputElement, statusId: string) {
     setPlan(p);
     if (Array.isArray(data.whatIfs))
       state.custom = (data.whatIfs as Scenario[]).slice(0, 20).flatMap((w, i) => (w && typeof w.label === 'string' && w.levers && typeof w.levers === 'object' ? [{ ...customScenario(w.label.slice(0, 40), sanitizeLevers(w.levers)), id: `custom-open-${i}` }] : []));
+    state.saved = snapshot(p, state.custom);
     announce(`Opened ${p.name}.`);
     void go(3);
   } catch (e) {

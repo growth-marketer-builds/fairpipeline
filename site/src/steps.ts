@@ -8,6 +8,8 @@ import { type Plan } from '../../src/engine/types.js';
 import { $, h, tick } from './dom.js';
 import { TRIALS, SENS_TRIALS, state, plan, money, announce, setNudge, allScenarios, flow } from './state.js';
 import { renderChannels, showProblems } from './channels-step.js';
+import { firstBadBox } from './boxes.js';
+import { snapshot } from '../../src/engine/unsaved.js';
 import { renderTargetFields, renderOdds, showTargetError } from './odds-step.js';
 import { renderWhatIfs } from './whatifs-step.js';
 import { renderBoard } from './board-room.js';
@@ -37,6 +39,13 @@ export function renderStepper() {
 
 export async function go(step: number, focus = true) {
   if (step > 1 && !state.plan) step = 1;
+  // A box with a bad number holds the page on the Channels step: the old number is never worked out as if it were new.
+  const badBox = step >= 3 && state.step === 2 ? firstBadBox() : null;
+  if (badBox) {
+    announce('One number needs fixing before the odds can be worked out.');
+    badBox.focus();
+    return;
+  }
   if (step >= 3 && state.plan && planProblems(plan()).length) {
     step = 2;
     showProblems();
@@ -77,6 +86,7 @@ export function setPlan(p: Plan, opts: { keepHistory?: boolean } = {}) {
   state.ai = null;
   state.targetError = null;
   state.resultsFor = '';
+  state.saved = snapshot(p, state.custom);
   if (!opts.keepHistory) {
     setNudge(null);
     state.history = [];
@@ -84,6 +94,11 @@ export function setPlan(p: Plan, opts: { keepHistory?: boolean } = {}) {
     state.byChannel = {};
   }
 }
+
+/** Counts the plan as unsaved, such as after a file has filled it in. */
+export const markUnsaved = () => {
+  state.saved = null;
+};
 
 export function changed() {
   state.resultsFor = '';

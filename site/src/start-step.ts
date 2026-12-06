@@ -10,7 +10,7 @@ import { parseCsv, type DateOrder } from '../../src/csv/read.js';
 import { applyHistory, attachHistory, defaultTargets, FIELD_LABEL, guessColumns, readDeals, summarise, type Field, type Mapping } from '../../src/csv/history.js';
 import { $, h } from './dom.js';
 import { state, plan, money, announce, setNudge } from './state.js';
-import { go, setPlan } from './steps.js';
+import { go, markUnsaved, setPlan } from './steps.js';
 import { lastYearWon } from './channels-step.js';
 
 // ---------- Step 1: start ----------
@@ -81,7 +81,7 @@ function renderImport() {
   $('import-summary').textContent = `${p.name}: ${read.deals.length.toLocaleString('en-US')} deals read${rowsNote}.${openNote} ${
     notes.nothingToUse ? '' : unsure.size || askDates ? 'Look at the items marked "Please check" below before you go on.' : 'Every column matched a known export. Have a look before you go on.'
   }`.trim();
-  $('import-warnings').replaceChildren(...[notes.nothingToUse, notes.duplicateWarning, notes.dateHelp].filter((t): t is string => !!t).map((t) => h('p', { class: 'odds-warn', role: 'alert' }, t)));
+  $('import-warnings').replaceChildren(...[notes.nothingToUse, notes.duplicateWarning, notes.dateHelp, notes.rangeHelp].filter((t): t is string => !!t).map((t) => h('p', { class: 'odds-warn', role: 'alert' }, t)));
   // Won or lost can be read from the stage ("Closed Won"), so a file with a stage and no status column is fine.
   const sure = (f: Field) => p.mapping.columns[f] !== null && !unsure.has(f);
   const tagFor = (f: Field) => {
@@ -212,6 +212,7 @@ export function useImport(fill: boolean) {
     const zeroSpend = r.plan.channels.filter((c) => c.on && r.byChannel[c.id] && c.spend.likely === 0).map((c) => c.name);
     const keep = { history: state.history, targets: { ...state.targets } };
     setPlan(r.plan, { keepHistory: true });
+    markUnsaved();
     state.history = keep.history;
     // New channels now have ids: point their sources at them.
     for (const [src, to] of Object.entries(keep.targets)) {

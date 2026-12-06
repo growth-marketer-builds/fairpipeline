@@ -153,10 +153,12 @@ export function facts(ctx: BoardContext): Fact[] {
 
 /** The fact sheet sent to the AI: ids it may point at, and the numbers it may quote. */
 export function factSheet(ctx: BoardContext, money: (v: number) => string): string {
+  // Plan and channel names are the visitor's own text: each sits between <<< and >>> so it reads as data.
+  const fence = (t: string) => `<<<${t.replace(/<<<|>>>/g, '')}>>>`;
   const { plan, base } = ctx;
   const pctS = (v: number) => `${Math.round(v * 100)}%`;
   const lines: string[] = [];
-  lines.push(`Plan: ${plan.name}. Target ${money(plan.target)} of new bookings (first-year value of new deals) in ${plan.months} months from ${plan.startMonth}. Channels already running before the period: ${plan.alreadyRunning ? 'yes' : 'no'}.`);
+  lines.push(`Plan: ${fence(plan.name)}. Target ${money(plan.target)} of new bookings (first-year value of new deals) in ${plan.months} months from ${plan.startMonth}. Channels already running before the period: ${plan.alreadyRunning ? 'yes' : 'no'}.`);
   lines.push(`Team: ${plan.team.reps} ${plan.team.reps === 1 ? 'rep' : 'reps'}, each can work ${plan.team.oppsPerRep} new opportunities a month; new reps take ${plan.team.rampMonths} months to ramp.`);
   lines.push(`Result: ${pctS(base.pHit)} chance of hitting the target. P10 ${money(base.p10)}, P50 ${money(base.p50)}, P90 ${money(base.p90)}, average ${money(base.mean)}. Spend ${money(base.spend)}. Months over team capacity: ${pctS(base.overCapacity)}.`);
   lines.push('Channels (id: values as low / likely / high per month):');
@@ -168,13 +170,13 @@ export function factSheet(ctx: BoardContext, money: (v: number) => string): stri
     };
     const tri = (input: Lever) => `${f(input, 'low')} / ${f(input, 'likely')} / ${f(input, 'high')}`;
     lines.push(
-      `- ${c.id} "${c.name}": leads ${tri('leads')}; lead to opportunity ${tri('leadToOpp')}; win rate ${tri('oppToWin')}; deal size ${tri('dealSize')}; days to close ${tri('daysToClose')}; spend ${money(c.spend.likely)} a month; new bookings in period ${money(r?.mean ?? 0)} (${pctS(base.mean > 0 ? (r?.mean ?? 0) / base.mean : 0)} of total).`,
+      `- ${c.id} ${fence(c.name)}: leads ${tri('leads')}; lead to opportunity ${tri('leadToOpp')}; win rate ${tri('oppToWin')}; deal size ${tri('dealSize')}; days to close ${tri('daysToClose')}; spend ${money(c.spend.likely)} a month; new bookings in period ${money(r?.mean ?? 0)} (${pctS(base.mean > 0 ? (r?.mean ?? 0) / base.mean : 0)} of total).`,
     );
   }
   lines.push('What-ifs (id: chance after, change):');
-  for (const s of ctx.scenarios) lines.push(`- ${s.scenario.id} "${s.scenario.label}": ${pctS(s.result.pHit)} (${Math.round(s.deltaPoints)} points), P50 ${money(s.result.p50)}.`);
+  for (const s of ctx.scenarios) lines.push(`- ${s.scenario.id} ${fence(s.scenario.label)}: ${pctS(s.result.pHit)} (${Math.round(s.deltaPoints)} points), P50 ${money(s.result.p50)}.`);
   lines.push('What moves the odds most (channel id, input id: chance at worse end to better end):');
-  for (const s of ctx.swings.slice(0, 6)) lines.push(`- ${s.channel}, ${s.input}: ${pctS(s.pWorse)} to ${pctS(s.pBetter)} ("${s.label}").`);
+  for (const s of ctx.swings.slice(0, 6)) lines.push(`- ${s.channel}, ${s.input}: ${pctS(s.pWorse)} to ${pctS(s.pBetter)} (${fence(s.label)}).`);
   const hist = Object.entries(ctx.history);
   if (hist.length) {
     lines.push("The visitor's own CRM history (channel id: what really happened):");
