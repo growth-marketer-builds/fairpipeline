@@ -31,7 +31,7 @@ _The company and deals in the examples are invented, so no real company's plan i
 **[Try the live demo](https://growth-marketer-builds.github.io/fairpipeline/)**. No sign-up, and nothing
 you type leaves your browser unless you choose to use your own Anthropic key for the board room.
 
-![FairPipeline stepping through the example company: the odds of hitting $7.2M with a bad year, the middle and a good year, the channels, the running total of when the money lands passing the target in November, what moves the odds most, two what-ifs stacked with the chance before and after, a board room challenge tried with one click, and the one-page board page](docs/images/showcase.gif)
+![FairPipeline stepping through the example company: the start page, the odds of hitting $7.2M with a bad year, the middle and a good year, the channels, the running total of when the money lands passing the target in November, what moves the odds most, two what-ifs stacked with the chance before and after, a board room challenge tried with one click, and the one-page board page](docs/images/showcase.gif)
 
 - **The odds, not one number.** Give each channel a lowest possible, likely and highest possible value.
   FairPipeline plays out 4,000 scenarios for the year, with one shared market mood per scenario so a bad year hits every channel at once, and

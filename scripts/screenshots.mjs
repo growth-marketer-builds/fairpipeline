@@ -182,7 +182,7 @@ async function boardRoom(page) {
   if (!done) console.error('The start page hero did not fit the social card.');
 }
 
-// The showcase loop for the README, under the logo: the odds first, then the channels, when the money lands, what moves them, two
+// The showcase loop for the README: the start page as the cover, then under the logo the odds, then the channels, when the money lands, what moves them, two
 // what-ifs stacked, a board room fix tried and the top of the board page. Each frame is sized to its panels; ffmpeg
 // centres them on one canvas in the page's own colour and joins them into a GIF at the page's own size.
 {
@@ -196,17 +196,20 @@ async function boardRoom(page) {
   });
   // The logo sits above every frame, as in the other tools' loops.
   await page.locator('.topbar .brand').screenshot({ path: join(frames, 'brand.png') });
+  const brandH = Math.round((await page.locator('.topbar .brand').boundingBox()).height * 2) + 56;
   const held = [];
-  const frame = async (seconds, sels, drop = []) => {
+  const frame = async (seconds, sels, drop = [], brand = true) => {
     await frameOn(page, sels, drop);
     const name = `f${held.length + 1}.png`;
     const clip = await clipShot(page, join(frames, name), sels);
-    held.push({ name, seconds, w: Math.round(clip.width * 2), h: Math.round(clip.height * 2) });
+    held.push({ name, seconds, brand, w: Math.round(clip.width * 2), h: Math.round(clip.height * 2) });
     await reset(page);
   };
   const head = (n) => [`#s${n}-h`];
   await page.waitForSelector('#preview', { timeout: 30000 });
   await page.waitForTimeout(500);
+  // The cover: the real start page with its own top bar, the headline, the example's odds and the ways to start.
+  await frame(3, ['.topbar-inner', '.hero h1', '.panel.preview', '#start-h', 'ul.starts'], ['.hero .lede'], false);
   await page.click('#start-example');
   await page.waitForSelector('#moves ol.moves li', { timeout: 30000 });
   await goStep(page, 3, '#moves ol.moves li');
@@ -231,11 +234,13 @@ async function boardRoom(page) {
   await frame(3, [...head(6), '#sheet'], ['.step[data-step="6"] div.no-print > :not(h1)', '#sheet > .sheet-cols.top ~ *']);
   await ctx.close();
   const W = Math.max(...held.map((f) => f.w)) + 2;
-  const H = Math.max(...held.map((f) => f.h)) + 2;
+  const H = Math.max(...held.map((f) => f.h + (f.brand ? brandH : 0))) + 2;
   const even = (n) => n + ((4 - (n % 4)) % 4);
   for (const f of held) {
     // The page colour is read from the frame's own corner, which is always padding.
-    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', join(frames, f.name), '-i', join(frames, 'brand.png'), '-filter_complex', `[0]pad=${even(W)}:${even(H)}:(ow-iw)/2:0:color=${ground}[f];[1]pad=${even(W)}:ih+56:48:40:color=${ground}[b];[b][f]vstack,scale=${even(W) / 2}:-1:flags=lanczos`, join(frames, `g-${f.name}`)]);
+    const out = join(frames, `g-${f.name}`);
+    if (!f.brand) execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', join(frames, f.name), '-vf', `pad=${even(W)}:${even(H)}:(ow-iw)/2:0:color=${ground},scale=${even(W) / 2}:-1:flags=lanczos`, out]);
+    else execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', join(frames, f.name), '-i', join(frames, 'brand.png'), '-filter_complex', `[0]pad=${even(W)}:${even(H) - brandH}:(ow-iw)/2:0:color=${ground}[f];[1]pad=${even(W)}:${brandH}:48:40:color=${ground}[b];[b][f]vstack,scale=${even(W) / 2}:-1:flags=lanczos`, out]);
   }
   const list = [...held.map((f) => `file 'g-${f.name}'\nduration ${f.seconds}`), `file 'g-${held.at(-1).name}'`].join('\n');
   writeFileSync(join(frames, 'list.txt'), `${list}\n`);
