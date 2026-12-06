@@ -110,7 +110,7 @@ describe('import messages', () => {
   });
 
   it('says 0 won and 0 lost plainly when outcome words are not recognised, and offers no fill', () => {
-    const r = read(HEAD + 'A,Events,2026-01-05,2026-02-05,1000,Gewonnen\nB,Events,2026-01-06,2026-02-06,2000,Verloren\n');
+    const r = read(HEAD + 'A,Events,2026-01-05,2026-02-05,1000,Booked\nB,Events,2026-01-06,2026-02-06,2000,Parked\n');
     const n = importNotes(r);
     expect(r.deals).toHaveLength(2);
     expect(n.nothingToUse).toMatch(/0 won and 0 lost/);
