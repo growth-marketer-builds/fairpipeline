@@ -5,6 +5,13 @@
 See the odds of hitting your new bookings target, find the assumption that matters most, and take a
 one-page plan to the board.
 
+| | |
+| --- | --- |
+| **Who it is for** | Marketing, revenue and sales leaders who set a new bookings target and have to defend it. |
+| **The job** | Turn the plan into odds, show which assumption moves them most, and challenge the plan with your own deals file before the board does. |
+| **The proof** | Two separate simulations that tests require to agree, and the headline numbers in this README are checked by tests. |
+| **What it does not do** | It gives a scenario, not a forecast. It does not read your open pipeline stage by stage, has no seasonality, and treats currency as a label ([known simplifications](#known-simplifications)). |
+
 **In 30 seconds, with a made-up software company:**
 
 1. **The plan.** Orrinvale wants $7.2M of new bookings next year from five channels. Each number gets a
