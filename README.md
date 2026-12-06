@@ -9,8 +9,9 @@ one-page plan to the board.
 
 1. **The plan.** Orrinvale wants $7.2M of new bookings next year from five channels. Each number gets a
    low, a likely and a high, not one guess.
-2. **The odds.** FairPipeline runs the plan 4,000 times: 75% of runs hit $7.2M, a bad year (P10) brings
-   $6.4M, and the middle run passes the target in November.
+2. **The odds.** FairPipeline plays next year out 4,000 times, each time with every number picked from
+   its range. 75% of those 4,000 years hit $7.2M, a bad year (P10) brings $6.4M, and the middle year
+   passes the target in November.
 3. **The challenge.** The CFO reads Orrinvale's own deals file: "You plan 80 days to close Partners deals.
    Your won deals took 115 days in the middle." One click runs the plan at 115 days and shows the chance
    before and after. Set both numbers the file disagrees with to its history, Partners' cycle and the
@@ -23,10 +24,18 @@ you type leaves your browser unless you choose to use your own Anthropic key for
 
 ![FairPipeline stepping through the example company: the start page, the odds of hitting $7.2M with a bad year, the middle and a good year, the running total of when the money lands passing the target in November, what moves the odds most, two what-ifs stacked with the chance before and after, a board room challenge tried with one click, and the one-page board page](docs/images/showcase.gif)
 
-- **The odds, not one number.** Give each channel a low, likely and high value. FairPipeline runs the plan
-  4,000 times, with one shared market mood per run so a bad year hits every channel at once, and shows
-  the chance of hitting the target, a bad year (P10), the middle (P50), a good year (P90) and when the
-  money lands.
+- **The odds, not one number.** Give each channel a low, likely and high value. FairPipeline plays the
+  year out 4,000 times, with one shared market mood per run so a bad year hits every channel at once, and
+  shows the chance of hitting the target, a bad year (P10), the middle (P50), a good year (P90) and when
+  the money lands.
+
+**What "4,000 runs" means.** They are not tests, scenarios or people. One run is one possible next year:
+the page picks a value for every number from your low, likely and high (more often near the likely one),
+adds up what lands month by month, and notes the total. It does that 4,000 times. The chance you see is
+the share of those 4,000 years that reach the target. Sort the 4,000 totals from worst to best and
+P10 is the one 10% of the way up (a bad year: 1 in 10 is lower), P50 is the middle, and P90 is the one
+90% of the way up (a good year: only 1 in 10 is higher). More runs would barely move the answer: 40,000
+read 74% where 4,000 read 75%. This way of working out odds is called a Monte Carlo simulation.
 - **The assumption that matters most.** Each input is held at the P10 of its range, then its P90, and
   the longest bars are the ones to check before anyone else does. What-ifs stack: budget cut, best
   channel dries up, two more reps, slower deals, smaller deals, a price rise, or your own.

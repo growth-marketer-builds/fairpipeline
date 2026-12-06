@@ -23,7 +23,7 @@ export function renderOdds() {
     h(
       'div',
       { class: 'odds' },
-      h('div', {}, h('p', { class: 'odds-big' }, pct(b.pHit)), h('p', { class: 'odds-label' }, `chance of hitting ${money(p.target)}`), h('p', { class: 'odds-runs' }, `${b.trials.toLocaleString('en-US')} runs of your plan, each with numbers picked from your ranges. A fresh set of random draws would usually land within ${margin(b)} of this.`)),
+      h('div', {}, h('p', { class: 'odds-big' }, pct(b.pHit)), h('p', { class: 'odds-label' }, `chance of hitting ${money(p.target)}`), h('p', { class: 'odds-runs' }, `${b.trials.toLocaleString('en-US')} possible years from your plan, each with numbers picked from your ranges. A fresh set of random draws would usually land within ${margin(b)} of this.`)),
       h(
         'ul',
         { class: 'bands' },

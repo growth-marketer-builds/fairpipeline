@@ -45,9 +45,13 @@ Open deals in the file count toward opportunities a month, not win rates, deal s
 
 ## Reading the odds
 
-- **The chance of hitting the target** is the share of 4,000 runs that reach it. Under the big number,
+- **The chance of hitting the target** is the share of 4,000 runs that reach it. A run is one possible
+  next year: every number picked from its range, the bookings added up month by month. They are not
+  tests or scenarios, just 4,000 ways the same plan could play out. Under the big number,
   the page says how far a fresh set of random draws could move it: under 2 points.
-- **A bad year, the middle and a good year** are the P10, P50 and P90 of those runs.
+- **A bad year, the middle and a good year** are the P10, P50 and P90 of those runs. Line the 4,000
+  totals up from worst to best: P10 is the one a tenth of the way up, so 1 run in 10 is lower; P50 is
+  the middle; P90 is the one nine tenths of the way up, so only 1 run in 10 is higher.
 - **When the money lands** is a running total. The line is the middle run, the band the bad to good runs,
   and the green marker the month the middle run passes the target. Bars underneath show each month on
   its own.

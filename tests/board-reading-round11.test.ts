@@ -621,7 +621,7 @@ describe('the README headline numbers', () => {
     expect(say.money(base.p10)).toBe('$6.4M');
     const passes = base.monthly.find((m) => m.soFar.p50 >= plan.target)!;
     expect(new Date(`${passes.month}-01T00:00:00Z`).toLocaleString('en-US', { month: 'long', timeZone: 'UTC' })).toBe('November');
-    expect(readme).toContain('75% of runs hit $7.2M, a bad year (P10) brings\n   $6.4M, and the middle run passes the target in November.');
+    expect(readme).toContain('75% of those 4,000 years hit $7.2M, a bad year (P10) brings $6.4M, and the middle year\n   passes the target in November.');
   });
   it('both history fixes take the plan to 49%', () => {
     const own = onOwnHistory(ctx)!;
