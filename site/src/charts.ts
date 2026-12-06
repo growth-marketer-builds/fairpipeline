@@ -175,7 +175,7 @@ export function spreadChart(sorted: Float64Array, target: number, money: (v: num
   const svg = s('svg', { class: 'chart', viewBox: `0 0 ${W} ${H}`, role: 'img' });
   const below = sorted.findIndex((v) => v >= target);
   const share = below < 0 ? 0 : (n - below) / n;
-  svg.setAttribute('aria-label', `Spread of ${n.toLocaleString('en-US')} runs from about ${money(lo)} to ${money(hi)}. ${Math.round(share * 100)}% of runs reach the target of ${money(target)}.`);
+  svg.setAttribute('aria-label', `Spread of ${n.toLocaleString('en-US')} possible years from about ${money(lo)} to ${money(hi)}. ${Math.round(share * 100)}% of them reach the target of ${money(target)}.`);
   svg.append(s('line', { class: 'axis', x1: 8, x2: W - 8, y1: y(0), y2: y(0) }));
   counts.forEach((c, i) => {
     if (!c) return;
@@ -186,7 +186,7 @@ export function spreadChart(sorted: Float64Array, target: number, money: (v: num
     const top0 = y(c);
     const d = y(0) - top0 > r ? `M${x0},${y(0)}V${top0 + r}a${r},${r} 0 0 1 ${r},-${r}h${x1 - x0 - 2 * r}a${r},${r} 0 0 1 ${r},${r}V${y(0)}Z` : `M${x0},${y(0)}H${x1}V${top0}H${x0}Z`;
     const bar = s('path', { class: mid < target ? 'bar-worse' : 'bar', d });
-    const say = `${c.toLocaleString('en-US')} runs between ${money(minX + i * width)} and ${money(minX + (i + 1) * width)}.`;
+    const say = `${c.toLocaleString('en-US')} possible years between ${money(minX + i * width)} and ${money(minX + (i + 1) * width)}.`;
     bar.addEventListener('mousemove', (e) => showTip(e, say));
     bar.addEventListener('mouseleave', hideTip);
     svg.append(bar);
@@ -198,7 +198,7 @@ export function spreadChart(sorted: Float64Array, target: number, money: (v: num
   // The end bars also hold the few runs past the edges, so their labels say so.
   const edge = (v: number) => (v === minX && (sorted[0] ?? v) < minX ? `${money(v)} and below` : v === maxX && (sorted[n - 1] ?? v) > maxX ? `${money(v)} and above` : money(v));
   for (const v of [minX, (minX + maxX) / 2, maxX]) svg.append(s('text', { x: x(v), y: H - 8, 'text-anchor': v === minX ? 'start' : v === maxX ? 'end' : 'middle' }, edge(v)));
-  const key = h('ul', { class: 'chart-key' }, h('li', {}, h('i', { class: 'key-worse' }), 'Runs that miss the target'), h('li', {}, h('i', { class: 'key-plan' }), 'Runs that hit it'), h('li', {}, h('i', { class: 'key-target' }), 'Your target'));
+  const key = h('ul', { class: 'chart-key' }, h('li', {}, h('i', { class: 'key-worse' }), 'Years that miss the target'), h('li', {}, h('i', { class: 'key-plan' }), 'Years that hit it'), h('li', {}, h('i', { class: 'key-target' }), 'Your target'));
   return h('div', {}, svg, key);
 }
 

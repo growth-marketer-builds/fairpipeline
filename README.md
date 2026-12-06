@@ -12,7 +12,9 @@ one-page plan to the board.
 | **The proof** | Two separate simulations that tests require to agree, and the headline numbers in this README are checked by tests. |
 | **What it does not do** | It gives a scenario, not a forecast. It does not read your open pipeline stage by stage, has no seasonality, and treats currency as a label ([known simplifications](#known-simplifications)). |
 
-**In 30 seconds, with a made-up software company:**
+_The company and deals in the examples are invented, so no real company's plan is shown._
+
+**In 30 seconds, with an example software company:**
 
 1. **The plan.** Orrinvale wants $7.2M of new bookings next year from five channels. Each number gets a
    lowest possible, a likely and a highest possible value, not one guess.
@@ -32,7 +34,7 @@ you type leaves your browser unless you choose to use your own Anthropic key for
 ![FairPipeline stepping through the example company: the start page, the channels, the odds of hitting $7.2M with a bad year, the middle and a good year, the running total of when the money lands passing the target in November, what moves the odds most, two what-ifs stacked with the chance before and after, a board room challenge tried with one click, and the one-page board page](docs/images/showcase.gif)
 
 - **The odds, not one number.** Give each channel a lowest possible, likely and highest possible value.
-  FairPipeline plays the year out as 4,000 possible years, with one shared market mood per run so a bad year hits every channel at once, and
+  FairPipeline plays the year out as 4,000 possible years, with one shared market mood per possible year so a bad year hits every channel at once, and
   shows the chance of hitting the target, a bad year (P10), the middle (P50), a good year (P90) and when
   the money lands.
 
@@ -55,7 +57,7 @@ happen. If the ranges are too hopeful or too narrow, the odds will be too.
 - **A board room that has to show its working.** The CFO, the CEO, the Head of Sales, a sceptical investor
   and a buyer challenge the plan from your own numbers and your deals file, and every challenge carries
   the change it implies, such as "Use your history: 115 days", with the chance before and after.
-- **One page for the meeting.** A commit number (80% of runs reach it), the target and a stretch, the
+- **One page for the meeting.** A commit number (80% of the 4,000 possible years reach it), the target and a stretch, the
   decision you need, and the questions to expect. Print it or save it as a PDF.
 
 Built in TypeScript with no framework (esbuild, Vitest, Playwright and axe). The board room can use Claude
@@ -68,7 +70,22 @@ counted.
 It is free to use and change under the [PolyForm Shield License](LICENSE), which only rules out building a
 competing product with it.
 
-**On this page:** [Who it is for](#who-it-is-for) · [Try it](#try-it) · [The board room](#the-board-room) · [How it works](#how-it-works) · [Known simplifications](#known-simplifications) · [Tests](#tests) · [Privacy](#privacy)
+**On this page:** [What is different](#what-is-different) · [Who it is for](#who-it-is-for) · [Try it](#try-it) · [The board room](#the-board-room) · [How it works](#how-it-works) · [Known simplifications](#known-simplifications) · [Tests](#tests) · [Privacy](#privacy)
+
+## What is different
+
+Most revenue forecasting tools sit inside a paid CRM, and the free simulators we found explain little of what
+their odds mean. FairPipeline is built for the person who has to stand behind the number:
+
+- **Every number says what it means.** The chance is the share of 4,000 possible years that hit the target,
+  and P10, P50 and P90 are spelled out as a bad year, the middle and a good year.
+- **It names the assumption that matters most.** Each input is moved from the low end of its range to the
+  high end, and the ones that swing the odds most are listed first, so you know which number to defend.
+- **Your own history argues back.** Load a deals export and the board room points to where your plan and
+  your past disagree, such as days to close, then runs the plan again on your history with one click.
+- **The AI has to show its working.** When Claude writes the board room's challenges, the code checks every
+  number it quotes against your plan, and only a number that matches gets a tick.
+- **Free, with no sign-up.** It runs in your browser, so your plan stays on your machine.
 
 ## Who it is for
 
@@ -168,8 +185,8 @@ life, so know them before you rely on the number. The rules are in [docs/method.
 
 - **Ranges, not one number.** A plan with one number per input has one answer and no odds. Three numbers
   per input are quick to fill in, and the spread between them is the honest part of the plan.
-- **One market mood per run.** A bad year rarely hits one channel alone, so every channel shares one draw
-  per run. Without it the channels would cancel each other out and the odds would look safer than they
+- **One market mood per possible year.** A bad year rarely hits one channel alone, so every channel shares one draw
+  per possible year. Without it the channels would cancel each other out and the odds would look safer than they
   are.
 - **The board room has to show its working.** AI personas flatter and make numbers up, so the numbers in
   a challenge are read back and checked against your plan, and a line that quotes a number the plan does
@@ -247,7 +264,7 @@ npm run demo        # builds the page and serves it at http://localhost:4173
 | `tests/` | The tests |
 | `docs/` | The guide, the method, the results, the research and the pictures |
 
-Every company and deal in the examples is made up.
+Every company and deal in the examples is invented, so no real company's plan is shown.
 
 ## How it was built
 
