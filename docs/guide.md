@@ -55,8 +55,8 @@ Open deals in the file count toward opportunities a month, not win rates, deal s
 - **A bad year, the middle and a good year** are the P10, P50 and P90 of those runs. Line the 4,000
   totals up from worst to best: P10 is the one a tenth of the way up, so 1 run in 10 is lower; P50 is
   the middle; P90 is the one nine tenths of the way up, so only 1 run in 10 is higher.
-- **When the money lands** is a running total. The line is the middle run, the band the bad to good runs,
-  and the green marker the month the middle run passes the target. Bars underneath show each month on
+- **When the money lands** is a running total. The line is the middle year, the band the bad to good years,
+  and the green marker the month the middle year passes the target. Bars underneath show each month on
   its own.
 - **What moves the odds most** holds each input at the worse and better end of its range. The longest
   bars are the numbers to check before anyone else does.
@@ -95,9 +95,9 @@ is marked with a tick and "matches your plan". The tick is for that number, not 
 
 The Board page is one sheet:
 
-- **Commit:** the amount 80% of runs reach. A number you can promise.
+- **Commit:** the amount 80% of the possible years reach. A number you can promise.
 - **Target:** your number, with its chance, and on your own history when you brought a file.
-- **Stretch:** the amount 20% of runs reach.
+- **Stretch:** the amount 20% of the possible years reach.
 - **The decision you need,** the riskiest assumptions, the two what-ifs that hurt most, three questions to
   expect with answers, and the assumptions table.
 

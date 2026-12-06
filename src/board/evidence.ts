@@ -869,7 +869,7 @@ const PLAIN = words(
 );
 /** Words a figure of each kind is said with. */
 const KIND_WORDS: Record<string, Set<string>> = {
-  chance: words('chance chances odds probability likelihood likely shot confidence percent cent time times trials trial success simulated bet wager proposition futures worlds draws ran above past beyond'),
+  chance: words('chance chances odds probability likelihood likely shot confidence percent cent time times trials trial success simulated possible bet wager proposition futures worlds draws ran above past beyond'),
   capacity: words('capacity over overloaded swamped stretched maxed flat past exceeded exceeds breaks limit team sales reps opportunities opps work can handle bites runs out months time share more than there go goes'),
   money: words('bookings revenue sales arr business new customer total book books booked booking brings bring delivers deliver produces produce generates generate lands against p10 p20 p50 p80 p90 percentile room headroom'),
   p10: words('bad worst downside pessimistic low poor weak tough lean bottom end lowest tenth badly things go goes went wrong miss misses missing floor cash around live survive'),

@@ -72,7 +72,7 @@ export function landingChart(months: MonthBand[], money: (v: number) => string, 
   const peak = months.reduce((a, m) => (m.p50 > a.p50 ? m : a), months[0]!);
   svg.setAttribute(
     'aria-label',
-    `New bookings landed so far, month by month. ${passes >= 0 ? `The middle run passes the ${money(target)} target in ${monthName(months[passes]!.month)}` : `The middle run ends at ${money(last.soFar.p50)}, short of the ${money(target)} target`}. By ${monthName(last.month)} a bad run has landed ${money(last.soFar.p10)} and a good run ${money(last.soFar.p90)}. The biggest single month is ${monthName(peak.month)} at ${money(peak.p50)}. The table below has every month.`,
+    `New bookings landed so far, month by month. ${passes >= 0 ? `The middle year passes the ${money(target)} target in ${monthName(months[passes]!.month)}` : `The middle year ends at ${money(last.soFar.p50)}, short of the ${money(target)} target`}. By ${monthName(last.month)} a bad year has landed ${money(last.soFar.p10)} and a good year ${money(last.soFar.p90)}. The biggest single month is ${monthName(peak.month)} at ${money(peak.p50)}. The table below has every month.`,
   );
   const id = `land-fill-${++gradients}`;
   svg.append(
@@ -112,7 +112,7 @@ export function landingChart(months: MonthBand[], money: (v: number) => string, 
   if (ends[2]!.at - ends[1]!.at < gap) ends[2]!.at = ends[1]!.at + gap;
   for (const e of ends) svg.append(s('text', { class: e.cls, x: ex, y: e.at, 'text-anchor': 'start' }, money(e.v)));
   // What lands in each month on its own, as a quiet strip under the running total.
-  svg.append(s('text', { class: 'strip-label', x: L, y: stripT - 12, 'text-anchor': 'start' }, compact ? 'Landing each month (middle)' : 'Landing in each month (middle run)'));
+  svg.append(s('text', { class: 'strip-label', x: L, y: stripT - 12, 'text-anchor': 'start' }, compact ? 'Landing each month (middle)' : 'Landing in each month (middle year)'));
   svg.append(s('line', { class: 'axis', x1: L, x2: W - R, y1: stripB, y2: stripB }));
   const bw = Math.max(3, Math.min(24, slot * 0.6));
   const every = Math.max(1, Math.ceil(34 / slot));
@@ -126,7 +126,7 @@ export function landingChart(months: MonthBand[], money: (v: number) => string, 
     const always = i === passes || i === n - 1;
     g.append(s('circle', { class: `run-dot${always ? ' shown' : ''}${i === passes ? ' pass-dot' : ''}`, cx: xEnd(i), cy: y(m.soFar.p50), r: always ? 5 : 4 }));
     const hit = s('rect', { class: 'hit', x: L + slot * i, y: T, width: slot, height: stripB - T });
-    const say = `${monthName(m.month)}: ${money(m.soFar.p50)} landed so far in the middle run (bad run ${money(m.soFar.p10)}, good run ${money(m.soFar.p90)}). ${money(m.p50)} lands in this month.`;
+    const say = `${monthName(m.month)}: ${money(m.soFar.p50)} landed so far in the middle year (bad year ${money(m.soFar.p10)}, good year ${money(m.soFar.p90)}). ${money(m.p50)} lands in this month.`;
     hit.addEventListener('mousemove', (e) => (g.classList.add('hover'), showTip(e, say)));
     hit.addEventListener('mouseleave', () => (g.classList.remove('hover'), hideTip()));
     g.append(hit);
@@ -136,8 +136,8 @@ export function landingChart(months: MonthBand[], money: (v: number) => string, 
   const key = h(
     'ul',
     { class: 'chart-key' },
-    h('li', {}, h('i', { class: 'key-line' }), 'Middle run, landed so far'),
-    h('li', {}, h('i', { class: 'key-band' }), 'Bad to good run (P10 to P90)'),
+    h('li', {}, h('i', { class: 'key-line' }), 'Middle year, landed so far'),
+    h('li', {}, h('i', { class: 'key-band' }), 'Bad to good year (P10 to P90)'),
     h('li', {}, h('i', { class: 'key-target' }), 'Your target'),
     passes >= 0 ? h('li', {}, h('i', { class: 'key-pass' }), 'The month it passes the target') : '',
   );
@@ -148,7 +148,7 @@ export function landingChart(months: MonthBand[], money: (v: number) => string, 
     key,
     table(
       'New bookings by month',
-      ['Month', 'Lands this month (middle)', 'Landed so far: bad run (P10)', 'Middle (P50)', 'Good run (P90)'],
+      ['Month', 'Lands this month (middle)', 'Landed so far: bad year (P10)', 'Middle (P50)', 'Good year (P90)'],
       months.map((m) => [monthName(m.month), money(m.p50), money(m.soFar.p10), money(m.soFar.p50), money(m.soFar.p90)]),
     ),
   );

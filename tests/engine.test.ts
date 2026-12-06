@@ -352,8 +352,8 @@ describe('plan problems', () => {
 
 describe('saying a change in the chance', () => {
   it('names the middle when every run or no run hits before and after', () => {
-    expect(chanceShift({ pHit: 1, p50: 8e6 }, { pHit: 0.999, p50: 8.6e6 }, (v) => money(v))).toBe('every run still hits the target (a 100% chance), and the middle (P50) goes from $8M to $8.6M');
-    expect(chanceShift({ pHit: 0, p50: 3e6 }, { pHit: 0.001, p50: 2.5e6 }, (v) => money(v))).toMatch(/^still no run hits the target \(a 0% chance\)/);
+    expect(chanceShift({ pHit: 1, p50: 8e6 }, { pHit: 0.999, p50: 8.6e6 }, (v) => money(v))).toBe('every possible year still hits the target (a 100% chance), and the middle (P50) goes from $8M to $8.6M');
+    expect(chanceShift({ pHit: 0, p50: 3e6 }, { pHit: 0.001, p50: 2.5e6 }, (v) => money(v))).toMatch(/^still no possible year hits the target \(a 0% chance\)/);
     expect(chanceShift({ pHit: 0.74, p50: 8e6 }, { pHit: 0.51, p50: 7e6 }, (v) => money(v))).toBe('your chance goes from 74% to 51%');
   });
   it('raises a change only at 3 points or 3% of the middle', () => {

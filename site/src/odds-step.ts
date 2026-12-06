@@ -29,9 +29,9 @@ export function renderOdds() {
       h(
         'ul',
         { class: 'bands' },
-        h('li', {}, h('span', { class: 'b-label' }, 'A bad year'), h('span', { class: 'b-value' }, money(b.p10)), h('span', { class: 'b-what' }, 'P10: 1 run in 10 is lower')),
+        h('li', {}, h('span', { class: 'b-label' }, 'A bad year'), h('span', { class: 'b-value' }, money(b.p10)), h('span', { class: 'b-what' }, 'P10: 1 possible year in 10 is lower')),
         h('li', {}, h('span', { class: 'b-label' }, 'The middle'), h('span', { class: 'b-value' }, money(b.p50)), h('span', { class: 'b-what' }, 'P50: half are lower, half higher')),
-        h('li', {}, h('span', { class: 'b-label' }, 'A good year'), h('span', { class: 'b-value' }, money(b.p90)), h('span', { class: 'b-what' }, 'P90: 1 run in 10 is higher')),
+        h('li', {}, h('span', { class: 'b-label' }, 'A good year'), h('span', { class: 'b-value' }, money(b.p90)), h('span', { class: 'b-what' }, 'P90: 1 possible year in 10 is higher')),
       ),
       b.overCapacity > 0.25
         ? h('p', { class: 'odds-warn' }, h('b', {}, 'Your team is the limit. '), `In ${pct(b.overCapacity)} of months there are more opportunities than ${p.team.reps} ${p.team.reps === 1 ? 'rep' : 'reps'} can work, and an opportunity nobody works is counted as lost. Add reps on the Channels step, or try "Hire two more sales reps" on the next step.`)
@@ -67,7 +67,7 @@ function returnsTable(r: SimResult): HTMLElement {
     'section',
     { class: 'returns' },
     h('h2', { id: 'returns-h' }, 'What each channel returns'),
-    h('p', { class: 'hint' }, `Averages across the runs, for the whole period. Spend per won deal is your marketing cost to win a customer (CAC), before sales salaries. Add what a rep costs on the Channels step to see the cost with the team.${gm ? ` Payback is the months of gross profit, at your ${Math.round(gm * 100)}% margin, that the new deals take to cover the spend that won them.` : ' Add your gross margin there to see payback.'}`),
+    h('p', { class: 'hint' }, `Averages across the possible years, for the whole period. Spend per won deal is your marketing cost to win a customer (CAC), before sales salaries. Add what a rep costs on the Channels step to see the cost with the team.${gm ? ` Payback is the months of gross profit, at your ${Math.round(gm * 100)}% margin, that the new deals take to cover the spend that won them.` : ' Add your gross margin there to see payback.'}`),
     h('p', { class: 'hint scroll-hint' }, 'This table is wider than the screen. Swipe it sideways to see every column.'),
     h(
       'div',

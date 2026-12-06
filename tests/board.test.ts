@@ -136,7 +136,7 @@ describe('fixed challenges (no key)', () => {
       const base = simulate(plan, {}, { trials: 1500 });
       const c: BoardContext = { plan, base, scenarios: runEach(plan, PRESETS, base), swings: sensitivity(plan, base, 400), history: {} };
       const ceo = fixedChallenges(c).filter((o) => o.persona === 'ceo');
-      expect(ceo[0]!.text).toMatch(mult < 1 ? /too low/ : /^No run hits/);
+      expect(ceo[0]!.text).toMatch(mult < 1 ? /too low/ : /^No possible year hits/);
       for (const o of fixedChallenges(c)) {
         const v = verify(o, c, sayFor(plan));
         expect(v.status, `${o.text} / ${v.why}`).toBe('checked');

@@ -309,7 +309,7 @@ Per source, the file gives:
   95th percentile of every won cycle in the file, or 90 days when the file has fewer than five. Newer deals
   are left out and counted as "too recent", because lost deals tend to go quiet sooner than won ones
   close, so in recent months the losses show and the slow wins do not yet. A seeded test in
-  `tests/csv.test.ts` builds 120 made-up sources whose true win rates are known: this reading is off by 0.2
+  `tests/csv.test.ts` builds 120 invented sources whose true win rates are known: this reading is off by 0.2
   points on average, where counting every closed deal reads about 1.3 points low.
 - **Win rate:** won deals over closed deals, with an 80% Wilson interval as the range, which stays sensible
   with few deals (3 won of 3 gives about 65% to 100%, not 100% to 100%).

@@ -62,7 +62,7 @@ export interface Outcome {
 export function chanceShift(from: Outcome, to: Outcome, m: (v: number) => string): string {
   const a = Math.round(from.pHit * 100);
   const b = Math.round(to.pHit * 100);
-  if (a === b && (a === 0 || a === 100)) return `${a ? 'every run still hits the target' : 'still no run hits the target'} (a ${a}% chance), and the middle (P50) goes from ${m(from.p50)} to ${m(to.p50)}`;
+  if (a === b && (a === 0 || a === 100)) return `${a ? 'every possible year still hits the target' : 'still no possible year hits the target'} (a ${a}% chance), and the middle (P50) goes from ${m(from.p50)} to ${m(to.p50)}`;
   return a === b ? `your chance stays at ${a}%` : `your chance goes from ${a}% to ${b}%`;
 }
 

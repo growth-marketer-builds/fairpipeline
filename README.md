@@ -148,7 +148,7 @@ Claude Haiku 5.5 is there as a cheaper option.
 ## CSV import
 
 The import matches column headers by name, using the names that HubSpot, Salesforce, Pipedrive and Close
-exports use, and spreadsheets with similar columns. It has been tested on made-up files, not on real
+exports use, and spreadsheets with similar columns. It has been tested on example files written to match those exports, not on real
 exports from those tools. It copes with messy files: currency signs, thousands written as `4,500` or `4.500`, `12k` and
 `1.2M`, amounts in brackets, day-first or month-first dates, Excel date numbers, blank rows and rows with
 gaps. Each source maps to a channel on the confirm screen. A total contract value or ARR column is
@@ -177,7 +177,7 @@ life, so know them before you rely on the number. The rules are in [docs/method.
 - Each simulated year draws one value per input, so a win rate or deal size holds for the whole year.
 - There is one market factor, and it moves win rate, lead to opportunity, deal size and days to close together.
 - Currency is a label only. Nothing is converted, and a file with mixed currencies is not flagged.
-- CSV headers are matched by name and tested on made-up files, not on real exports.
+- CSV headers are matched by name and tested on example files written to match them, not on real exports.
 - There is no seasonality: a month is not busier or slower because of the time of year.
 - Dates written like "5th Jan 2026" are skipped, and the import says why and shows formats that work.
 
@@ -218,10 +218,10 @@ npm run check:demo     # the demo in a real browser (needs Playwright with Chrom
   method; the exact averages and hand-worked cases cover that.
 - **CSV reading.** Column names from HubSpot, Salesforce, Pipedrive and Close, a home-made sheet, messy
   amounts and dates, a messy Salesforce-style file end to end, and the example file read with no rows
-  skipped and all five sources found. A seeded test builds 120 made-up sources with known win rates and
+  skipped and all five sources found. A seeded test builds 120 invented sources with known win rates and
   checks the file's reading has no lean either way.
 - **The number check and the board room.** Every built-in challenge passes, a stand-in AI reply with a
-  made-up number has that line dropped, a true number borrowed for a measure or channel the line does not
+  number that is not in the plan has that line dropped, a true number borrowed for a measure or channel the line does not
   name is not marked (one borrowed in other words can still pass), lines the reviewers in each round wrote by hand are tests (a false line loses the tick when the words touching
   its number are not ones the check knows or make it another kind of figure, and keeps it on the number
   alone when the false words sit further away; honest lines keep it; the counts are in
@@ -258,7 +258,7 @@ npm run demo        # builds the page and serves it at http://localhost:4173
 | `src/engine/` | The simulation, what-ifs, what moves the odds, plan files and number formats |
 | `src/csv/` | Reading CSV files and turning deals into ranges |
 | `src/board/` | The board room: facts, the number check, evidence checks, fixes, built-in challenges and the AI call |
-| `src/samples/` | Orrinvale, the made-up example company, and its made-up deals |
+| `src/samples/` | Orrinvale, the example company (invented, so no real firm is shown), and its example deals |
 | `site/` | The demo page |
 | `scripts/independent-model/` | The independent second model and its cases |
 | `tests/` | The tests |
