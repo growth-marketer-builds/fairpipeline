@@ -164,7 +164,8 @@ describe('a messy Salesforce-style file, end to end', () => {
     expect(r.dateOrder).toBe('DMY');
     expect(r.dateOrderSure).toBe(true);
     expect(r.deals).toHaveLength(6);
-    expect(r.skipped).toEqual([{ row: 7, why: 'no date created' }]);
+    // Updated: an unreadable date now says so, with the text, instead of "no date created".
+    expect(r.skipped).toEqual([{ row: 7, why: 'date created not read: "not a date"' }]);
     expect(r.notes[0]!.why).toMatch(/twelve/);
     expect(r.deals[0]!.amount).toBe(12500);
     expect(ymd(r.deals[0]!.closed)).toBe('2026-04-28');

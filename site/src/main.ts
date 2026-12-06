@@ -4,15 +4,15 @@
 import { blankPlan } from '../../src/engine/plan.js';
 import { type Plan } from '../../src/engine/types.js';
 import { orrinvaleDealsCsv } from '../../src/samples/deals.js';
-import { parseMoney } from '../../src/csv/read.js';
+import { readTarget } from '../../src/board/display.js';
 import { DEFAULT_MODEL, MODELS } from '../../src/board/ai.js';
 import { $, download, h, store, stored } from './dom.js';
 import { NARROW } from './charts.js';
-import { aiKey, plan, money, announce, setAiKey } from './state.js';
+import { aiKey, plan, money, announce, setAiKey, state } from './state.js';
 import { renderStepper, go, renderPlanBar, setPlan, changed, refresh } from './steps.js';
 import { renderPreview, startExample, startImport, useImport, setPending } from './start-step.js';
 import { showProblems, addChannel } from './channels-step.js';
-import { renderTargetFields, renderOdds } from './odds-step.js';
+import { renderTargetFields, renderOdds, showTargetError } from './odds-step.js';
 import { addCustom, renderPauseOptions } from './whatifs-step.js';
 import { runAi } from './board-room.js';
 import { savePlan, openPlan } from './save-open.js';
@@ -44,7 +44,7 @@ function wire() {
     $('import').hidden = true;
   });
   // A second button to compare only, next to "use".
-  $('import-use').after(h('button', { type: 'button', class: 'button secondary', onclick: () => useImport(false) }, 'Only compare with my plan'));
+  $('import-use').after(h('button', { type: 'button', class: 'button secondary', id: 'import-compare', onclick: () => useImport(false) }, 'Only compare with my plan'));
   $('import-use').textContent = 'Fill my plan from this history';
 
   $('plan-name').addEventListener('input', (e) => {
@@ -111,15 +111,19 @@ function wire() {
 
   $('p-target').addEventListener('change', (e) => {
     const el = e.target as HTMLInputElement;
-    const v = parseMoney(el.value);
-    if (v === null || v <= 0) {
+    const r = readTarget(el.value);
+    if (!r.ok) {
       el.setAttribute('aria-invalid', 'true');
-      $('p-target-hint').textContent = 'Type the target as a number, such as 2.5M or 800000.';
+      $('p-target-hint').textContent = r.why;
+      state.targetError = r.why;
+      state.resultsFor = '';
+      showTargetError();
       return;
     }
     el.removeAttribute('aria-invalid');
-    $('p-target-hint').textContent = `Read as ${money(v)}.`;
-    plan().target = v;
+    state.targetError = null;
+    $('p-target-hint').textContent = `Read as ${money(r.value)}.`;
+    plan().target = r.value;
     changed();
     void refresh();
   });

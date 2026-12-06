@@ -73,7 +73,7 @@ export function renderChannels() {
       const id = (k: string) => `ch-${ci}-${k}`;
       const sum = h('span', { class: 'ch-sum' }, channelSummary(c));
       const name = h('span', { class: 'ch-name' }, c.name);
-      const grid = h('div', { class: 'ranges', role: 'group', 'aria-label': `${c.name} numbers` }, h('span', { class: 'corner' }), ...['Low', 'Likely', 'High'].map((x) => h('span', { class: 'head', 'aria-hidden': 'true' }, x)));
+      const grid = h('div', { class: 'ranges', role: 'group', 'aria-label': `${c.name} numbers` }, h('span', { class: 'corner' }), ...['Lowest', 'Likely', 'Highest'].map((x) => h('span', { class: 'head', 'aria-hidden': 'true' }, x)));
       for (const row of ROWS) {
         const r: Range = c[row.input];
         const lab = h('span', { class: 'row-label', id: id(`${row.input}-l`) }, row.label, h('span', { class: 'hint' }, row.hint));
@@ -85,7 +85,7 @@ export function renderChannels() {
             min: '0',
             step: row.unit === 'pct' ? '0.5' : row.unit === 'money' ? '500' : '1',
             value: String(toShown(row.unit, r[k])),
-            'aria-label': `${row.label}, ${k}, ${c.name}`,
+            'aria-label': `${row.label}, ${k === 'low' ? 'lowest possible' : k === 'high' ? 'highest possible' : 'likely'}, ${c.name}`,
           });
           input.addEventListener('change', () => {
             const v = Number(input.value);

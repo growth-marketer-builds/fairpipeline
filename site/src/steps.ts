@@ -8,7 +8,7 @@ import { type Plan } from '../../src/engine/types.js';
 import { $, h, tick } from './dom.js';
 import { TRIALS, SENS_TRIALS, state, plan, money, announce, setNudge, allScenarios, flow } from './state.js';
 import { renderChannels, showProblems } from './channels-step.js';
-import { renderTargetFields, renderOdds } from './odds-step.js';
+import { renderTargetFields, renderOdds, showTargetError } from './odds-step.js';
 import { renderWhatIfs } from './whatifs-step.js';
 import { renderBoard } from './board-room.js';
 import { renderSheet } from './board-page.js';
@@ -41,6 +41,7 @@ export async function go(step: number, focus = true) {
     step = 2;
     showProblems();
   }
+  if (step >= 4 && state.targetError) step = 3;
   state.step = step;
   for (const s of document.querySelectorAll<HTMLElement>('section.step')) s.hidden = s.dataset.step !== String(step);
   $('steps-nav').hidden = !state.plan;
@@ -74,6 +75,7 @@ export function setPlan(p: Plan, opts: { keepHistory?: boolean } = {}) {
   state.custom = [];
   state.selected = new Set();
   state.ai = null;
+  state.targetError = null;
   state.resultsFor = '';
   if (!opts.keepHistory) {
     setNudge(null);
@@ -93,6 +95,7 @@ let generation = 0;
 
 export async function refresh() {
   if (!state.plan || planProblems(plan()).length) return;
+  if (state.targetError) return showTargetError();
   const key = JSON.stringify(plan());
   const gen = ++generation;
   if (state.resultsFor !== key) {

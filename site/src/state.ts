@@ -6,7 +6,7 @@ import { type ChannelHistory } from '../../src/csv/history.js';
 import { type Objection } from '../../src/board/evidence.js';
 import { sayFor } from '../../src/board/fixed.js';
 import { $ } from './dom.js';
-import { money as fmtMoney } from '../../src/engine/format.js';
+import { moneyUi } from '../../src/board/display.js';
 
 
 export const TRIALS = 4000;
@@ -38,8 +38,10 @@ export interface State {
   custom: Scenario[];
   ai: { challenges: Objection[]; risky: Objection[]; history: Objection[]; fixFirst: Objection | null; questions: { q: string; a: Objection }[] } | null;
   aiFor: string;
+  /** Why the target box cannot be used, or null. While set, no result is shown. */
+  targetError: string | null;
 }
-export const state: State = { plan: null, step: 1, base: null, scenarios: null, swings: null, resultsFor: '', history: [], targets: {}, byChannel: {}, selected: new Set(), custom: [], ai: null, aiFor: '' };
+export const state: State = { plan: null, step: 1, base: null, scenarios: null, swings: null, resultsFor: '', history: [], targets: {}, byChannel: {}, selected: new Set(), custom: [], ai: null, aiFor: '', targetError: null };
 
 /**
  * A file fills the channels but not the target or the team. After an import onto the starter plan, step 2 says so
@@ -53,7 +55,7 @@ export let aiKey = '';
 export const setAiKey = (v: string) => { aiKey = v; };
 
 export const plan = () => state.plan!;
-export const money = (v: number) => fmtMoney(v, state.plan?.currency ?? 'USD');
+export const money = (v: number) => moneyUi(v, state.plan?.currency ?? 'USD');
 export const say = () => sayFor(plan());
 export const announce = (t: string) => {
   const el = $('announce');

@@ -8,7 +8,7 @@ import { margin, teamCost, state, plan, money, say } from './state.js';
 // ---------- Step 3: odds ----------
 export function renderTargetFields() {
   const p = plan();
-  $<HTMLInputElement>('p-target').value = money(p.target).replace(/^[$£€]/, '');
+  if (!state.targetError) $<HTMLInputElement>('p-target').value = money(p.target).replace(/^[$£€]/, '');
   $<HTMLInputElement>('p-start').value = p.startMonth;
   $<HTMLSelectElement>('p-months').value = String(p.months);
   if (![...$<HTMLSelectElement>('p-months').options].some((o) => o.value === String(p.months))) $<HTMLSelectElement>('p-months').append(h('option', { value: String(p.months), selected: true }, `${p.months} months`));
@@ -66,6 +66,7 @@ function returnsTable(r: SimResult): HTMLElement {
     { class: 'returns' },
     h('h2', { id: 'returns-h' }, 'What each channel returns'),
     h('p', { class: 'hint' }, `Averages across the runs, for the whole period. Spend per won deal is your marketing cost to win a customer (CAC), before sales salaries. Add what a rep costs on the Channels step to see the cost with the team.${gm ? ` Payback is the months of gross profit, at your ${Math.round(gm * 100)}% margin, that the new deals take to cover the spend that won them.` : ' Add your gross margin there to see payback.'}`),
+    h('p', { class: 'hint scroll-hint' }, 'This table is wider than the screen. Swipe it sideways to see every column.'),
     h(
       'div',
       { class: 'table-wrap', tabindex: 0, role: 'region', 'aria-labelledby': 'returns-h' },
@@ -93,4 +94,14 @@ function returnsTable(r: SimResult): HTMLElement {
       ),
     ),
   );
+}
+
+/** The target box cannot be used: take the old result off the page and say why, so nothing stale is read. */
+export function showTargetError() {
+  const why = state.targetError;
+  if (!why) return;
+  $('odds').replaceChildren(h('p', { class: 'odds-warn', role: 'alert' }, h('b', {}, 'No result. '), `${why} The odds come back when the target is a number above zero.`));
+  $('landing').replaceChildren();
+  $('spread').replaceChildren();
+  $('moves').replaceChildren();
 }

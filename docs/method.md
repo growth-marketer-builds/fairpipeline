@@ -31,7 +31,7 @@ a full load. Setting opportunities per rep to 0 leaves the team out.
 ## One run
 
 Each run picks one value for every input of every channel from its range, using a triangular spread: the
-likely value is the most common, and nothing falls outside low and high. Those values hold for the whole
+likely value is the most common, and nothing falls outside low and high, which are the lowest and highest values you think are possible. Those values hold for the whole
 run, the way a real year has one win rate, not a new one each month.
 
 **The market.** A bad year rarely hits one channel alone. Each run also draws one shared market value m

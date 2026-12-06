@@ -40,7 +40,7 @@ each thread, so read them as leads, not as counted evidence.
 - **Quarter-end swings.** Forecasts move late because buyers go quiet and procurement steps show up
   late.
 
-## Open source and free options found
+## Free options found
 
 | Project | What it is | What it does not cover for a marketing lead |
 | --- | --- | --- |

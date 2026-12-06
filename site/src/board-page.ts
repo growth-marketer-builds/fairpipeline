@@ -120,7 +120,15 @@ export function renderSheet() {
         h('h3', {}, 'What moves the odds most'),
         moves.length ? h('ul', {}, moves.map((m) => h('li', {}, pct(m.pWorse) === pct(m.pBetter) ? `${m.label}: the middle result goes from ${money(m.p50Worse)} to ${money(m.p50Better)}` : `${m.label}: ${pct(m.pWorse)} to ${pct(m.pBetter)}`))) : h('p', { class: 'hint' }, 'Still working this out.'),
         h('h3', {}, 'Questions to expect'),
-        h('ul', {}, qs.map((q) => h('li', {}, h('b', {}, q.q), ' ', q.a.text))),
+        h(
+          'ul',
+          {},
+          qs.map((q) =>
+            q.prompt
+              ? h('li', { class: 'to-fill' }, h('b', {}, q.q), ' ', h('span', { class: 'to-fill-tag' }, 'To fill in before the meeting, not our answer:'), ' ', q.a.text, h('span', { class: 'to-fill-line' }, ' '))
+              : h('li', {}, h('b', {}, q.q), ' ', q.a.text),
+          ),
+        ),
       ),
     ),
     h('h3', {}, 'Assumptions (likely values per month)'),

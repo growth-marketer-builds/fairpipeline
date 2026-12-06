@@ -1737,6 +1737,17 @@ th.num {
   border-radius: var(--radius-sm);
 }
 
+/* A hint that a table scrolls sideways, shown only on narrow screens */
+.scroll-hint {
+  display: none;
+  font-weight: 700;
+}
+@media (max-width: 560px) {
+  .scroll-hint {
+    display: block;
+  }
+}
+
 /* What each channel returns */
 .returns {
   margin-top: 20px;
@@ -1860,4 +1871,21 @@ th.num {
   flex-wrap: wrap;
   gap: 8px 16px;
   align-items: center;
+}
+
+/* A question the page leaves for you to answer: marked, with a line to write on when printed */
+.to-fill {
+  list-style: none;
+  border: 1px dashed var(--rule-strong);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+}
+.to-fill-tag {
+  font-weight: 700;
+  color: var(--worse);
+}
+.to-fill-line {
+  display: block;
+  min-height: 2.4em;
+  border-bottom: 1px solid var(--rule-strong);
 }

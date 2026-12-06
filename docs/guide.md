@@ -19,14 +19,17 @@ You need three things, and a fourth makes it much better:
 
 ## Filling in the ranges
 
-Each input takes a low, a likely and a high. They are not a best case and a worst case that never happen:
-the low is a bad month you would not be surprised by, the high a good one.
+Each input takes a low, a likely and a high. The low is the lowest value you think is possible and the
+high is the highest value you think is possible. They are hard edges: the plan never picks a number
+outside them, and it picks most often near the likely value. So do not type a "bad month" and a "good
+month" here. If you do, the plan will look more certain than you are. Give the full spread you would not
+be shocked to see over the whole period.
 
 - **Start from what happened.** Last year's numbers are the likely value unless something real has
   changed, such as a new channel, a price change or a bigger team.
 - **A wide range is honest.** If you do not know a number, say so with a wide range. FairPipeline will
   show whether it matters; most inputs do not.
-- **Days to close runs from new lead to signed deal,** not from first meeting. Most plans set it too short.
+- **Days to close runs from new lead to signed deal,** not from first meeting. A short figure here makes the odds look better than they are.
 - **Growth is optional.** A channel you are scaling can grow its leads a set share each month.
 - **Already running** is on by default: deals started before the period still close in it. Turn it off
   for a new company or a new channel.
@@ -57,6 +60,9 @@ Open deals in the file count toward opportunities a month, not win rates, deal s
   its own.
 - **What moves the odds most** holds each input at the worse and better end of its range. The longest
   bars are the numbers to check before anyone else does.
+  Two notes. The market setting is a big driver of the odds: it is how much a good or bad year moves
+  every channel together (0, 0.5 or 0.8, with 0.5 as the default). The 0.5 is a judgement, not a measured
+  number, so try the other settings. And spend changes cost only, not bookings, unless a what-if moves it.
 - **What each channel returns** gives spend per won deal and bookings per 1 of spend. Add a rep's cost to
   see the cost with the team, and a gross margin to see payback in months.
 
@@ -76,7 +82,7 @@ Every challenge is tied to your numbers and carries a button that runs the chang
 chance before and after.
 
 - **Without a key,** the page writes the challenges from your numbers. You can answer back, and the page
-  checks every number in your answer against the plan.
+  checks the numbers in your answer against the plan. The wording is not checked.
 - **With your own Anthropic key,** Claude writes sharper challenges and replies, and every line goes
   through the same number check. A line that quotes a number from outside your plan is dropped and listed
   under "Lines we dropped".

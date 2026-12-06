@@ -73,7 +73,7 @@ wrongly in the method. The hand-worked plans and the exact averages cover that.
 
 ## Reviews
 
-Eleven rounds of review by AI agents playing a recruiter, a head of growth, a CRO, a senior engineer and a
+Fourteen rounds of review by AI agents playing a recruiter, a head of growth, a CRO, a senior engineer and a
 sceptic on X, each scoring out of 10 and quoting the line behind every point lost. Each round's findings
 were fixed before the next. What they changed, among other things:
 

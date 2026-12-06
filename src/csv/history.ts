@@ -116,7 +116,7 @@ export function readOutcome(status: string, stage: string): Outcome {
 /** Which kind of channel a source name means. Anything unknown becomes its own custom channel. */
 export function channelKindFor(source: string): ChannelKind {
   const s = source.toLowerCase();
-  if (/paid|ppc|cpc|adwords|google ads|bing|search ads|sem\b|paid search|paid social|linkedin ads|ads?\b/.test(s)) return 'paid-search';
+  if (/paid|ppc|cpc|adwords|google ads|bing|search ads|sem\b|paid search|paid social|linkedin ads|\bads?\b/.test(s)) return 'paid-search';
   if (/event|webinar|conference|trade ?show|booth|summit|meetup|field/.test(s)) return 'events';
   if (/partner|referral|reseller|affiliate|channel partner|alliance/.test(s)) return 'partners';
   if (/outbound|sdr|bdr|cold|prospect|sales sourced|sales-sourced/.test(s)) return 'outbound';
@@ -132,6 +132,8 @@ export interface ReadResult {
   notes: { row: number; why: string }[];
   dateOrder: DateOrder;
   dateOrderSure: boolean;
+  /** Rows that repeat an earlier row exactly. They are still read as separate deals, so the confirm screen warns. */
+  duplicates: number;
   /** The currency the amounts are written in, when most of them say so ("£", "EUR"). Null when none do. */
   currency: 'USD' | 'GBP' | 'EUR' | null;
 }
@@ -160,8 +162,13 @@ export function readDeals(rows: string[][], mapping: Mapping, dateOrder?: DateOr
   const deals: Deal[] = [];
   const skipped: { row: number; why: string }[] = [];
   const notes: { row: number; why: string }[] = [];
+  const seen = new Set<string>();
+  let duplicates = 0;
   body.forEach((r, i) => {
     if (blank(r)) return;
+    const key = JSON.stringify(r.map((c) => c.trim()));
+    if (seen.has(key)) duplicates++;
+    else seen.add(key);
     const source = col(r, 'source').trim();
     const created = parseDate(col(r, 'created'), order);
     const closed = parseDate(col(r, 'closed'), order);
@@ -169,12 +176,15 @@ export function readDeals(rows: string[][], mapping: Mapping, dateOrder?: DateOr
     const amount = parseMoney(amountRaw);
     const outcome = readOutcome(col(r, 'outcome'), col(r, 'stage'));
     if (!source && !created && amount === null) return skipped.push({ row: i + 2, why: 'nothing to read in this row' });
-    if (!created) return skipped.push({ row: i + 2, why: 'no date created' });
+    if (!created) {
+      const raw = col(r, 'created').trim();
+      return skipped.push({ row: i + 2, why: raw ? `date created not read: "${raw.slice(0, 20)}"` : 'no date created' });
+    }
     // A deal with an amount we cannot read still counts for win rates and cycle length, just not for deal size.
     if (amountRaw.trim() && amount === null && !/^(n\/?a|null|none|tbd|-+)$/i.test(amountRaw.trim())) notes.push({ row: i + 2, why: `amount "${amountRaw.slice(0, 20)}" is not a number, so it is left out of deal sizes` });
     deals.push({ name: col(r, 'name'), source: source || 'No source', created, closed, amount: amount !== null && amount >= 0 ? amount : null, outcome });
   });
-  return { deals, skipped, notes, dateOrder: order, dateOrderSure: dateOrder !== undefined || detected.sure, currency: currencyOf(body.map((r) => col(r, 'amount'))) };
+  return { deals, skipped, notes, dateOrder: order, dateOrderSure: dateOrder !== undefined || detected.sure, duplicates, currency: currencyOf(body.map((r) => col(r, 'amount'))) };
 }
 
 export interface ChannelHistory {

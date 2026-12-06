@@ -63,8 +63,8 @@ function countOutsideQuotes(line: string, d: string): number {
 export function parseMoney(raw: string): number | null {
   let s = raw.replace(/[  ]/g, ' ').trim();
   if (!s || /^(n\/?a|null|none|-+)$/i.test(s)) return null;
-  const negative = /^\(.*\)$/.test(s) || /^-/.test(s) || /-\s*$/.test(s);
-  s = s.replace(/[()]/g, '').replace(/\b(USD|GBP|EUR|CAD|AUD|US\$)\b/gi, '').replace(/[$£€¥]/g, '').replace(/^-|-$/g, '').trim();
+  const negative = /^\(.*\)$/.test(s) || /^[^\d(]*-/.test(s) || /-\s*$/.test(s);
+  s = s.replace(/[()]/g, '').replace(/\b(USD|GBP|EUR|CAD|AUD|US\$)\b/gi, '').replace(/[$£€¥]/g, '').replace(/^\s*-|-\s*$/g, '').trim();
   const m = s.match(/^([\d.,' ]+)\s*([kKmM])?$/);
   if (!m) return null;
   let digits = m[1]!.replace(/[' ]/g, '');

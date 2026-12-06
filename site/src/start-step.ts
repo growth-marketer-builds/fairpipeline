@@ -1,5 +1,6 @@
 // Step 1: start from the example or import a file of past deals.
 import { simulate } from '../../src/engine/simulate.js';
+import { importNotes, thinNote } from '../../src/csv/messages.js';
 import { blankPlan, KIND_LABEL } from '../../src/engine/plan.js';
 import { pct, rate, money as fmtMoney } from '../../src/engine/format.js';
 import { type ChannelKind, type Plan } from '../../src/engine/types.js';
@@ -69,19 +70,18 @@ function renderImport() {
   const read = readDeals(p.rows, p.mapping, p.dateOrder);
   const unsure = new Set(p.mapping.unsure);
   const need: Field[] = ['source', 'created', 'closed', 'amount', 'stage', 'outcome', 'name'];
-  // Blank rows are left out quietly; rows with something in them but no usable date are counted apart.
-  const blank = read.skipped.filter((x) => x.why === 'nothing to read in this row').length;
-  const other = read.skipped.length - blank;
+  const notes = importNotes(read);
   const askDates = !read.dateOrderSure || !!p.dateOrder;
-  const rowsNote = `${blank ? `, ${blank.toLocaleString('en-US')} blank ${blank === 1 ? 'row' : 'rows'} left out` : ''}${other ? `, ${other.toLocaleString('en-US')} ${other === 1 ? 'row' : 'rows'} skipped with no date created` : ''}`;
+  const rowsNote = notes.rowsNote;
   // Open deals are read, but they only count toward opportunities a month, so the summary says so.
   const openN = read.deals.filter((d) => d.outcome === 'open').length;
   const openNote = openN
     ? ` ${openN.toLocaleString('en-US')} ${openN === 1 ? 'deal is' : 'deals are'} still open: ${openN === 1 ? 'it counts' : 'they count'} toward opportunities a month, not toward win rates, deal sizes or days to close. Deals already in progress are covered by the "already running" switch on the Channels step.`
     : '';
   $('import-summary').textContent = `${p.name}: ${read.deals.length.toLocaleString('en-US')} deals read${rowsNote}.${openNote} ${
-    unsure.size || askDates ? 'Look at the items marked "Please check" below before you go on.' : 'Every column matched a known export. Have a look before you go on.'
-  }`;
+    notes.nothingToUse ? '' : unsure.size || askDates ? 'Look at the items marked "Please check" below before you go on.' : 'Every column matched a known export. Have a look before you go on.'
+  }`.trim();
+  $('import-warnings').replaceChildren(...[notes.nothingToUse, notes.duplicateWarning, notes.dateHelp].filter((t): t is string => !!t).map((t) => h('p', { class: 'odds-warn', role: 'alert' }, t)));
   // Won or lost can be read from the stage ("Closed Won"), so a file with a stage and no status column is fine.
   const sure = (f: Field) => p.mapping.columns[f] !== null && !unsure.has(f);
   const tagFor = (f: Field) => {
@@ -188,18 +188,11 @@ function renderImport() {
       ),
     ),
   );
-  const thin = hs.filter((x) => x.won + x.lost < 10).map((x) => x.source);
-  $('import-sources').append(
-    h(
-      'p',
-      { class: 'hint' },
-      thin.length
-        ? `${thin.join(', ')} ${thin.length === 1 ? 'has' : 'have'} fewer than 10 closed deals, so ${thin.length === 1 ? 'its' : 'their'} win rate and deal size are a rough guide. The ranges taken from them are kept wide for that reason.`
-        : 'Every source has at least 10 closed deals.',
-    ),
-  );
+  const thin = thinNote(hs);
+  if (thin) $('import-sources').append(h('p', { class: 'hint' }, thin));
   state.history = hs;
-  $<HTMLButtonElement>('import-use').disabled = !read.deals.length || p.mapping.columns.created === null;
+  $<HTMLButtonElement>('import-use').disabled = !notes.canFill || p.mapping.columns.created === null;
+  $<HTMLButtonElement>('import-compare').disabled = !notes.canCompare || p.mapping.columns.created === null;
   $('import-status').textContent = p.mapping.columns.created === null ? 'Pick the column with the date each deal was created.' : '';
 }
 

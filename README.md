@@ -8,14 +8,14 @@ one-page plan to the board.
 **In 30 seconds, with a made-up software company:**
 
 1. **The plan.** Orrinvale wants $7.2M of new bookings next year from five channels. Each number gets a
-   low, a likely and a high, not one guess.
-2. **The odds.** FairPipeline plays next year out 4,000 times, each time with every number picked from
-   its range. 75% of those 4,000 years hit $7.2M, a bad year (P10) brings $6.4M, and the middle year
+   lowest possible, a likely and a highest possible value, not one guess.
+2. **The odds.** FairPipeline plays next year out as 4,000 possible years, each with every number picked
+   from its range. 75% of those 4,000 years hit $7.2M, a bad year (P10) brings $6.4M, and the middle year
    passes the target in November.
 3. **The challenge.** The CFO reads Orrinvale's own deals file: "You plan 80 days to close Partners deals.
    Your won deals took 115 days in the middle." One click runs the plan at 115 days and shows the chance
-   before and after. Set both numbers the file disagrees with to its history, Partners' cycle and the
-   Events win rate, and the plan reads 49%, not 75%.
+   before and after. Set every number the file disagrees with to its history (Partners' cycle, the
+   Events win rate and new opportunities a month in four channels) and the plan reads 18%, not 75%.
 
 ![The board room for Orrinvale. The CFO's first challenge, marked From your numbers, reads: You plan 80 days to close Partners deals. Your won deals took 115 days in the middle. Below it, the check against the file and the button Use your history: 115 days, which runs the plan again and shows the chance before and after](docs/images/board-room.png)
 
@@ -24,18 +24,24 @@ you type leaves your browser unless you choose to use your own Anthropic key for
 
 ![FairPipeline stepping through the example company: the start page, the odds of hitting $7.2M with a bad year, the middle and a good year, the running total of when the money lands passing the target in November, what moves the odds most, two what-ifs stacked with the chance before and after, a board room challenge tried with one click, and the one-page board page](docs/images/showcase.gif)
 
-- **The odds, not one number.** Give each channel a low, likely and high value. FairPipeline plays the
-  year out 4,000 times, with one shared market mood per run so a bad year hits every channel at once, and
+- **The odds, not one number.** Give each channel a lowest possible, likely and highest possible value.
+  FairPipeline plays the year out as 4,000 possible years, with one shared market mood per run so a bad year hits every channel at once, and
   shows the chance of hitting the target, a bad year (P10), the middle (P50), a good year (P90) and when
   the money lands.
 
-**What "4,000 runs" means.** They are not tests, scenarios or people. One run is one possible next year:
-the page picks a value for every number from your low, likely and high (more often near the likely one),
-adds up what lands month by month, and notes the total. It does that 4,000 times. The chance you see is
-the share of those 4,000 years that reach the target. Sort the 4,000 totals from worst to best and
-P10 is the one 10% of the way up (a bad year: 1 in 10 is lower), P50 is the middle, and P90 is the one
-90% of the way up (a good year: only 1 in 10 is higher). More runs would barely move the answer: 40,000
-read 74% where 4,000 read 75%. This way of working out odds is called a Monte Carlo simulation.
+**What "4,000 runs" means.** It means 4,000 possible years. They are not tests, scenarios or people. One
+run is one possible next year: the page picks a value for every number from your lowest, likely and
+highest (more often near the likely one), adds up what lands month by month, and notes the total. It does
+that 4,000 times. The chance you see is the share of those 4,000 years that reach the target. This way of
+working out odds is called a Monte Carlo simulation: many random possible years, then a count.
+
+**P10, P50 and P90 in plain words.** Sort the 4,000 yearly totals from worst to best. P10 is a bad year:
+1 year in 10 comes in lower than this. P50 is the middle: half the years are lower and half are higher.
+P90 is a good year: only 1 year in 10 comes in higher. More runs would barely move the answer: 40,000
+read 74% where 4,000 read 75%.
+
+**A scenario, not a forecast.** The odds say what your own ranges add up to. They do not say what will
+happen. If the ranges are too hopeful or too narrow, the odds will be too.
 - **The assumption that matters most.** Each input is held at the P10 of its range, then its P90, and
   the longest bars are the ones to check before anyone else does. What-ifs stack: budget cut, best
   channel dries up, two more reps, slower deals, smaller deals, a price rise, or your own.
@@ -55,7 +61,7 @@ counted.
 It is free to use and change under the [PolyForm Shield License](LICENSE), which only rules out building a
 competing product with it.
 
-**On this page:** [Who it is for](#who-it-is-for) · [Try it](#try-it) · [The board room](#the-board-room) · [How it works](#how-it-works) · [Tests](#tests) · [Privacy](#privacy)
+**On this page:** [Who it is for](#who-it-is-for) · [Try it](#try-it) · [The board room](#the-board-room) · [How it works](#how-it-works) · [Known simplifications](#known-simplifications) · [Tests](#tests) · [Privacy](#privacy)
 
 ## Who it is for
 
@@ -69,7 +75,7 @@ contacts, send anything or connect to your CRM; you export a file and it reads t
 
 1. **Start.** Open the example company, type your own numbers into five common channels, or start from a
    CRM export.
-2. **Channels.** Low, likely and high for each input; your sales team (reps, the opportunities one rep can
+2. **Channels.** Lowest possible, likely and highest possible for each input; your sales team (reps, the opportunities one rep can
    work a month, the months a new rep takes to ramp, and if you like what a rep costs and your gross
    margin); and the market (how much a bad year moves every channel together, and how many wins a price
    rise costs).
@@ -117,8 +123,9 @@ Claude Haiku 5.5 is there as a cheaper option.
 
 ## CSV import
 
-The import reads exports from HubSpot, Salesforce, Pipedrive and Close, and spreadsheets with similar
-columns. It copes with messy files: currency signs, thousands written as `4,500` or `4.500`, `12k` and
+The import matches column headers by name, using the names that HubSpot, Salesforce, Pipedrive and Close
+exports use, and spreadsheets with similar columns. It has been tested on made-up files, not on real
+exports from those tools. It copes with messy files: currency signs, thousands written as `4,500` or `4.500`, `12k` and
 `1.2M`, amounts in brackets, day-first or month-first dates, Excel date numbers, blank rows and rows with
 gaps. Each source maps to a channel on the confirm screen. A total contract value or ARR column is
 marked "Please check", because the target counts first-year value only, and the screen says how many deals
@@ -136,6 +143,20 @@ The rules are in [docs/method.md](docs/method.md): how a run picks values, when 
 limit, deals already in progress, how the what-ifs change the plan, how the board room checks each line,
 and how a CSV becomes ranges. The research behind the design is in [docs/research.md](docs/research.md).
 
+## Known simplifications
+
+These are choices the model makes to stay simple. Each one can make the odds look better or worse than real
+life, so know them before you rely on the number. The rules are in [docs/method.md](docs/method.md).
+
+- Opportunities your team cannot work are lost; there is no backlog that carries into the next month.
+- Deals already open when the period starts use the plan's steady-state values, not the open deals in your file.
+- Each simulated year draws one value per input, so a win rate or deal size holds for the whole year.
+- There is one market factor, and it moves win rate, lead to opportunity, deal size and days to close together.
+- Currency is a label only. Nothing is converted, and a file with mixed currencies is not flagged.
+- CSV headers are matched by name and tested on made-up files, not on real exports.
+- There is no seasonality: a month is not busier or slower because of the time of year.
+- Dates written like "5th Jan 2026" are skipped, and the import says why and shows formats that work.
+
 ## What I decided, and why
 
 - **Ranges, not one number.** A plan with one number per input has one answer and no odds. Three numbers
@@ -143,9 +164,9 @@ and how a CSV becomes ranges. The research behind the design is in [docs/researc
 - **One market mood per run.** A bad year rarely hits one channel alone, so every channel shares one draw
   per run. Without it the channels would cancel each other out and the odds would look safer than they
   are.
-- **The board room has to show its working.** AI personas flatter and make numbers up, so every number in
-  a challenge is read back and matched to your plan, and a line that quotes anything else is dropped and
-  listed. Without a key, the page writes the challenges itself from your numbers.
+- **The board room has to show its working.** AI personas flatter and make numbers up, so the numbers in
+  a challenge are read back and checked against your plan, and a line that quotes a number the plan does
+  not have is dropped and listed. The wording around the numbers is not checked. Without a key, the page writes the challenges itself from your numbers.
 - **Your own history beats a benchmark.** Industry averages are not your buyers. When you bring a deals
   file, the challenges compare the plan with it, and each one offers the change it implies.
 - **Private by default.** No server, no account, no tracking. The plan lives in your browser and in the
@@ -158,7 +179,7 @@ npm install
 npm test               # engine, import and board room tests
 npm run independent    # the engine next to a second implementation
 npm run lint           # type check and the house style
-npm run check:demo     # the demo in a real browser (needs Playwright with Chromium)
+npm run check:demo     # the demo in a real browser (needs Playwright with Chromium; takes a few minutes)
 ```
 
 - **Hand-worked plans.** A one-channel plan with no randomness whose totals are worked out on paper
@@ -192,9 +213,9 @@ are right; only your own history can do that.
 
 ## Accessibility and reading settings
 
-Built to WCAG 2.2 AA, with no axe violations on any step at desktop, laptop and phone sizes in light and
-dark. That is an automated check, not a manual audit with assistive technology, which has not been done
-yet. Larger text, a dark background, an easy-reading font and calm
+Checked with axe (its WCAG 2.2 A and AA rules) on every step at desktop, laptop and phone sizes in light and
+dark, with no violations found. That is an automated check, not a manual audit with assistive technology,
+which has not been done yet. Larger text, a dark background, an easy-reading font and calm
 colours are one click away and remembered on this device. Every chart has a plain-words summary for screen
 readers, the month chart has a table view, and what moves the odds is a list with the numbers written
 out. Nothing moves on its own.
@@ -225,8 +246,9 @@ Every company and deal in the examples is made up.
 
 Built with [Claude Code](https://claude.com/claude-code) in December 2026. The maintainer set the problem,
 the method and the bar for every claim, and reviewed each change; Claude Code wrote most of the code and
-first drafts. Reviews by AI agents playing a recruiter, a head of growth, a CRO, a senior engineer and a
-sceptic found the gaps fixed since the first version. No finance professional has reviewed the method yet.
+first drafts. The maintainer also asked AI agents to play a recruiter, a head of growth, a CRO, a senior engineer and a
+sceptic, and fixed what they raised. Those reviews were run and scored inside this project, so they are
+not an independent audit. No finance professional has reviewed the method yet.
 
 ## Privacy
 
@@ -253,6 +275,6 @@ License 1.0.0.
 
 ## Licence
 
-FairPipeline is source-available, not open source: it is free to use, change and share under the
+FairPipeline is source-available. It is free to use, change and share under the
 [PolyForm Shield License 1.0.0](LICENSE), which only rules out using it to build a competing product. See
 [NOTICE](NOTICE) and [CONTRIBUTING.md](CONTRIBUTING.md).

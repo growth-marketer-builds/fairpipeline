@@ -6,7 +6,7 @@
     <title>FairPipeline: the odds of hitting your new bookings target</title>
     <meta
       name="description"
-      content="Plan your pipeline channel by channel with low, likely and high numbers. FairPipeline plays your year out 4,000 times and shows the chance of hitting your target, when the money lands and which assumption matters most. Runs in your browser."
+      content="Plan your pipeline channel by channel with a lowest, a likely and a highest number. FairPipeline plays your year out 4,000 times and shows the chance of hitting your target, when the money lands and which assumption matters most. Runs in your browser."
     />
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://api.anthropic.com; object-src 'none'; base-uri 'self'; form-action 'none'" />
     <meta name="referrer" content="no-referrer" />
@@ -92,7 +92,7 @@
       <section class="step" data-step="1" aria-labelledby="s1-h">
         <div class="hero">
           <h1 id="s1-h" tabindex="-1">See the odds of hitting your new bookings target.</h1>
-          <p class="lede">Plan each channel with a low, a likely and a high number. FairPipeline plays your year out 4,000 times, each with numbers picked from your ranges, and shows the chance of hitting the target, the month the money lands, and which assumption matters most.</p>
+          <p class="lede">Plan each channel with a lowest possible, a likely and a highest possible number. FairPipeline plays your year out 4,000 times, each with numbers picked from your ranges, and shows the chance of hitting the target, the month the money lands, and which assumption matters most.</p>
         </div>
         <section class="panel preview" aria-labelledby="preview-h">
           <h2 class="small-h" id="preview-h">What you get, for a made-up company</h2>
@@ -133,6 +133,7 @@
         <section class="panel import" id="import" aria-labelledby="import-h" hidden>
           <h2 id="import-h" tabindex="-1">Check what we read from your file</h2>
           <p class="hint" id="import-summary"></p>
+          <div id="import-warnings"></div>
           <div id="import-columns"></div>
           <div id="import-dates"></div>
           <div id="import-preview"></div>
@@ -147,7 +148,7 @@
         </section>
 
         <ol class="how">
-          <li><b>Put in ranges.</b> For each channel: spend, leads, conversion rates, deal size and days to close, as low, likely and high.</li>
+          <li><b>Put in ranges.</b> For each channel: spend, leads, conversion rates, deal size and days to close, as the lowest you think possible, your best guess and the highest you think possible.</li>
           <li><b>See the odds.</b> Your plan plays out as 4,000 possible years. You see how many of them hit the target and when the money lands.</li>
           <li><b>Test it.</b> Try a budget cut or a slower sales cycle, hear the board's challenges, then print one page for the meeting.</li>
         </ol>
@@ -157,7 +158,7 @@
       <section class="step" data-step="2" aria-labelledby="s2-h" hidden>
         <p class="step-of">Step 2 of 6</p>
         <h1 id="s2-h" tabindex="-1">Your channels</h1>
-        <p class="lede">For each number, give your lowest likely value, your best guess and your highest. A wide range is fine: it is honest.</p>
+        <p class="lede">For each number, give the lowest value you think is possible, your best guess, and the highest value you think is possible. The plan never picks a number outside those two edges, so do not type a bad month or a good month here. A wide range is fine: it is honest.</p>
         <section class="panel nudge" id="import-nudge" aria-labelledby="nudge-h" hidden></section>
         <div class="field basics">
           <label for="plan-name">Plan name</label>
@@ -196,10 +197,10 @@
             <label for="m-market">How much a good or bad year moves every channel together</label>
             <select id="m-market" aria-describedby="m-market-hint">
               <option value="0">Not at all: each channel has its own luck</option>
-              <option value="0.5">Some (the default)</option>
+              <option value="0.5">Some (the default, 0.5)</option>
               <option value="0.8">A lot: one market sets every channel</option>
             </select>
-            <p class="hint" id="m-market-hint">In a bad year, win rates, deal sizes and lead to opportunity fall, and deals take longer, in every channel at once. Without this, channels cancel each other out and the spread looks narrower than it is.</p>
+            <p class="hint" id="m-market-hint">In a bad year, win rates, deal sizes and lead to opportunity fall, and deals take longer, in every channel at once. Without this, channels cancel each other out and the spread looks narrower than it is. The setting is 0 for none, 0.5 for some and 0.8 for a lot. The default of 0.5 is a judgement, not a measured number.</p>
           </div>
           <fieldset class="field loss">
             <legend>If you raise prices, the share of the rise you lose in wins</legend>
@@ -256,6 +257,7 @@
         <section class="panel" aria-labelledby="moves-h">
           <h2 id="moves-h">What moves the odds most</h2>
           <p class="hint">We held each number near its low end (its P10), then near its high end (its P90), and ran the plan again. The longest bars are the assumptions worth checking first.</p>
+          <p class="hint">Two things to know. The market mood is a big driver too, and it is set by "The market" setting on the Channels step (0.5 by default: some of a good or bad year is shared by every channel). That default is a judgement, not a measured number, so try the other settings. And spend changes cost only, not bookings, unless a what-if moves it: the plan does not assume more spend brings more leads.</p>
           <div id="moves"><p class="status">Working this out…</p></div>
         </section>
         <div class="actions">

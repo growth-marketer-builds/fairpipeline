@@ -623,10 +623,10 @@ describe('the README headline numbers', () => {
     expect(new Date(`${passes.month}-01T00:00:00Z`).toLocaleString('en-US', { month: 'long', timeZone: 'UTC' })).toBe('November');
     expect(readme).toContain('75% of those 4,000 years hit $7.2M, a bad year (P10) brings $6.4M, and the middle year\n   passes the target in November.');
   });
-  it('both history fixes take the plan to 49%', () => {
+  it('every history fix, volume included, takes the plan to 18%', () => {
     const own = onOwnHistory(ctx)!;
-    expect(own.changed).toBe(2);
-    expect(Math.round(own.result.pHit * 100)).toBe(49);
-    expect(readme).toContain('the plan reads 49%, not 75%.');
+    expect(own.changed).toBe(6);
+    expect(Math.round(own.result.pHit * 100)).toBe(18);
+    expect(readme).toContain('the plan reads 18%, not 75%.');
   });
 });
