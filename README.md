@@ -7,7 +7,7 @@ and CRO pull the plan apart with your own deals, and take a one-page plan to the
 
 | | |
 | --- | --- |
-| **Who it is for** | Marketing, revenue and sales leaders who set a new bookings target and have to defend it. |
+| **Who it is for** | CMOs, CROs, CFOs and founders who set a new bookings target and have to defend it. |
 | **The job** | Turn the plan into odds, show which assumption moves them most, and challenge the plan with your own deals file before the board does. |
 | **The proof** | Two separate simulations that tests require to agree, and the headline numbers in this README are checked by tests. |
 | **What it does not do** | It shows what your assumptions add up to, not a forecast. It does not read your open pipeline stage by stage, has no seasonality, and treats currency as a label ([known simplifications](#known-simplifications)). |
@@ -31,7 +31,7 @@ _The company and deals in the examples are invented, so no real company's plan i
 **[Try the live demo](https://growth-marketer-builds.github.io/fairpipeline/)**. No sign-up, and nothing
 you type leaves your browser unless you choose to use your own Anthropic key for the board room.
 
-![FairPipeline stepping through the example company: the start page, the channels, the odds of hitting $7.2M with a bad year, the middle and a good year, the running total of when the money lands passing the target in November, what moves the odds most, two what-ifs stacked with the chance before and after, a board room challenge tried with one click, and the one-page board page](docs/images/showcase.gif)
+![FairPipeline stepping through the example company: the odds of hitting $7.2M with a bad year, the middle and a good year, the channels, the running total of when the money lands passing the target in November, what moves the odds most, two what-ifs stacked with the chance before and after, a board room challenge tried with one click, and the one-page board page](docs/images/showcase.gif)
 
 - **The odds, not one number.** Give each channel a lowest possible, likely and highest possible value.
   FairPipeline plays out 4,000 scenarios for the year, with one shared market mood per scenario so a bad year hits every channel at once, and
@@ -74,7 +74,7 @@ competing product with it.
 
 ## What is different
 
-Most revenue forecasting tools sit inside a paid CRM, and the free simulators we found explain little of what
+Most revenue forecasting tools sit inside a paid CRM, and the free simulators I found explain little of what
 their odds mean. FairPipeline is built for the person who has to stand behind the number:
 
 - **Every number says what it means.** The chance is the share of 4,000 scenarios that hit the target,
@@ -128,14 +128,11 @@ AI personas tend to flatter, and they make numbers up. Here each line is held to
 | AI's view, with a ticked number | Written by the AI. When the check passes, the line names what was checked (the channel and input, or the result), and quotes the checked number as that kind of figure, that number alone is marked "✓ matches your plan". The tick sits on the number, not the sentence |
 | Opinion | Nothing the code could check. Weigh it yourself |
 
-The check reads numbers in digits and in words, each must match a number in your plan about the same
-thing the line talks about, and a number about something outside the plan gets the line dropped. The tick
-vouches for the number it marks and nothing else: the words in the number's own clause must be ones the
-check knows for that kind of figure (a phrase that only sets the scene, such as "With 11 reps", is skipped),
-and a chance must be a chance of hitting the target, so "Our burn in a bad year is $6.4M" and "a 75% chance
-of missing" lose it, while words in another clause are the AI's. The lists of known words were built from lines reviewers wrote, so a fresh wording can still
-keep or lose the tick when it should not; the rules and reasons are in
-[docs/method.md](docs/method.md#the-board-room) and the counts in [docs/results.md](docs/results.md).
+The check reads every number the AI quotes, in digits or in words, and ticks it only when it matches the
+same figure in your plan. A number about something the plan does not have gets the line dropped. The tick
+covers that number, not the words around it, and a chance must be a chance of hitting the target, so "a 75%
+chance of missing" loses it. The check uses lists of known words, so a fresh wording can still slip past; the
+rules are in [docs/method.md](docs/method.md#the-board-room) and the counts in [docs/results.md](docs/results.md).
 
 Without a key, the challenges are written by the page from your numbers. With your own Anthropic key,
 Claude writes sharper ones and every line goes through the same checks. You can answer back to any
@@ -268,11 +265,11 @@ Every company and deal in the examples is invented, so no real company's plan is
 
 ## How it was built
 
-Built with [Claude Code](https://claude.com/claude-code) in December 2026. The maintainer set the problem,
-the method and the bar for every claim, and reviewed each change; Claude Code wrote most of the code and
-first drafts. The maintainer also asked AI agents to play a recruiter, a head of growth, a CRO, a senior engineer and a
-sceptic, and fixed what they raised. Those reviews were run and scored inside this project, so they are
-not an independent audit. No finance professional has reviewed the method yet.
+Built with [Claude Code](https://claude.com/claude-code) in December 2026. I set the problem, the method
+and the bar for every claim, and reviewed each change; Claude Code wrote most of the code and first drafts.
+AI reviewers playing a CFO, a CRO, a senior engineer and a sceptic read every round, and I fixed what they
+raised. Those reviews ran inside this project, so they are not an independent audit. No finance
+professional has reviewed the method yet.
 
 ## Privacy
 
