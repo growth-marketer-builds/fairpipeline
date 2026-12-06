@@ -105,8 +105,8 @@ export function quotedNumbers(text: string): Quoted[] {
   });
 
   // "$6.4-10.2M": a range written once with its sign and scale, so both ends are money.
-  s = s.replace(/([$£€])(\d+(?:\.\d+)?)\s?-\s?(\d+(?:\.\d+)?)\s?(M|m|k|K|bn|million|thousand)\b/g, (m: string, cur: string, a: string, b: string, sc: string, at: number) => {
-    const mult = /^(?:bn)$/i.test(sc) ? 1e9 : /^(?:k|thousand)$/i.test(sc) ? 1e3 : 1e6;
+  s = s.replace(/([$£€])(\d+(?:\.\d+)?)\s?-\s?(\d+(?:\.\d+)?)\s?(M|m|k|K|bn|B|b|million|thousand)\b/g, (m: string, cur: string, a: string, b: string, sc: string, at: number) => {
+    const mult = /^(?:bn|b)$/i.test(sc) ? 1e9 : /^(?:k|thousand)$/i.test(sc) ? 1e3 : 1e6;
     const bAt = at + m.indexOf(b, cur.length + a.length);
     out.push({ raw: `${cur}${a}`, value: Number(a) * mult, unit: 'money', halfStep: halfStepOf(a, mult), at, cur: CUR[cur] });
     out.push({ raw: text.slice(bAt, at + m.length), value: Number(b) * mult, unit: 'money', halfStep: halfStepOf(b, mult), at: bAt, cur: CUR[cur] });
@@ -122,7 +122,7 @@ export function quotedNumbers(text: string): Quoted[] {
   // A currency before the figure ("$", "¥", "C$", "CHF") or written after it ("euros", "GBP", "Swiss francs").
   const re = new RegExp(
     String.raw`((?:\bUS|\b[CA])?[$£€¥₹]|\b(?:USD|GBP|EUR|JPY|INR|CHF|CAD|AUD)\s?)?(-?\d(?:[\d,]*\d)?(?:\.\d+)?)\s*` +
-      String.raw`(%|[\s-]?(?:per\s?cent|pct)\b|[\s-]?(?:points?|pts|percentage points)\b|\s?(?:million|mil|mm|mn|m|bn|k|thousand)\b` +
+      String.raw`(%|[\s-]?(?:per\s?cent|pct)\b|[\s-]?(?:points?|pts|percentage points)\b|\s?(?:million|mil|mm|mn|m|bn|b|k|thousand)\b` +
       String.raw`|[\s-]?(?:calendar\s+)?days?\b|[\s-]?(?:months?|weeks?)\b|\s?(?:x|times)\b)?` +
       String.raw`(\s*(?:(?:US|Swiss|Canadian|Australian|Hong\s+Kong|Singapore|New\s+Zealand)\s+)?(?:dollars?|bucks|euros?|pounds|quid|yen|rupees|francs|USD|GBP|EUR|JPY|INR|CHF|CAD|AUD)\b)?`,
     'gi',
@@ -136,12 +136,12 @@ export function quotedNumbers(text: string): Quoted[] {
     const at = m.index;
     const minusAt = at + m[0].indexOf(m[2]!);
     const end = at + m[0].trimEnd().length;
-    const afterFigure = (i: number) => /(?:\d|%|\d\s?(?:[mk]|mm|bn|million|thousand|days?|points?))\s*$/i.test(s.slice(0, i));
+    const afterFigure = (i: number) => /(?:\d|%|\d\s?(?:[mkb]|mm|bn|million|thousand|days?|points?))\s*$/i.test(s.slice(0, i));
     const negative = m[2]!.startsWith('-') && (!!m[1] || !afterFigure(minusAt));
     const signBefore = /-\s*$/.test(s.slice(0, at)) && !afterFigure(s.slice(0, at).lastIndexOf('-'));
     // "Minus 75%", "a loss of $6.4M", "75% negative", "$8.2M in the red": a sign said in words, touching the figure.
     // "Loses $6.4M", "a $6.4M loss", "$6.4M in debt", "$6.4M (negative)" are signs in words too.
-    const money = /^\s*(?:million|mil|mm|mn|m|bn|k|thousand)?\s*$/i.test(m[3] ?? '') && (!!m[1] || /^(?:million|mil|mm|mn|m|bn|k|thousand)$/i.test((m[3] ?? '').trim()));
+    const money = /^\s*(?:million|mil|mm|mn|m|bn|b|k|thousand)?\s*$/i.test(m[3] ?? '') && (!!m[1] || /^(?:million|mil|mm|mn|m|bn|b|k|thousand)$/i.test((m[3] ?? '').trim()));
     const signWord =
       /\b(?:minus|negative|(?:a\s+|net\s+)?loss(?:es)?\s+of|deficit\s+of)\s+$/i.test(s.slice(0, at)) ||
       // "Loses $6.4M" is a loss of money; "lost 110 deals" and "loses 22% of the deals" are counts and shares.
@@ -157,7 +157,7 @@ export function quotedNumbers(text: string): Quoted[] {
     let mult = 1;
     let unit: Quoted['unit'] = m[1] || m[4] ? 'money' : 'plain';
     if (/^(million|mil|mm|mn|m)$/.test(tail)) [mult, unit] = [1e6, 'money'];
-    else if (tail === 'bn') [mult, unit] = [1e9, 'money'];
+    else if (tail === 'bn' || tail === 'b') [mult, unit] = [1e9, 'money'];
     else if (/^(k|thousand)$/.test(tail)) [mult, unit] = [1e3, 'money'];
     else if (tail === '%' || /^-?(?:per\s?cent|pct)$/.test(tail)) unit = 'pct';
     else if (/point|pts/.test(tail)) unit = 'points';

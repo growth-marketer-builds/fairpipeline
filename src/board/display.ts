@@ -1,6 +1,6 @@
 // How a checked line is shown, kept apart from the page so it can be tested. A line carries a label saying who
 // wrote it, never a stamp on the whole sentence. On a checked AI line only the checked number is marked.
-import { currencySymbol, money } from '../engine/format.js';
+import { money } from '../engine/format.js';
 import type { Plan } from '../engine/types.js';
 import { parseMoney } from '../csv/read.js';
 import type { BoardContext } from './context.js';
@@ -21,15 +21,8 @@ export function lineParts(v: Verified, ctx: BoardContext): { before: string; mar
   return { before: v.text.slice(0, at.start), mark: v.text.slice(at.start, at.end), after: v.text.slice(at.end) };
 }
 
-/** Money for the page: the engine's short style, with billions as "$1B" and not "$1000M". */
-export function moneyUi(v: number, currency: Plan['currency'] = 'USD'): string {
-  const a = Math.abs(v);
-  if (a < 999_950_000) return money(v, currency);
-  const s = currencySymbol(currency);
-  const b = a / 1e9;
-  const text = (b >= 10 ? b.toFixed(1) : b.toFixed(2)).replace(/\.?0+$/, '');
-  return `${v < 0 ? '-' : ''}${s}${text}B`;
-}
+/** Money for the page: the engine's short style, which writes billions as "$1B". */
+export const moneyUi = (v: number, currency: Plan['currency'] = 'USD'): string => money(v, currency);
 
 export type TargetRead = { ok: true; value: number } | { ok: false; why: string };
 

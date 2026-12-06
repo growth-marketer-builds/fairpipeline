@@ -65,7 +65,7 @@ export function parseMoney(raw: string): number | null {
   if (!s || /^(n\/?a|null|none|-+)$/i.test(s)) return null;
   const negative = /^\(.*\)$/.test(s) || /^[^\d(]*-/.test(s) || /-\s*$/.test(s);
   s = s.replace(/[()]/g, '').replace(/\b(USD|GBP|EUR|CAD|AUD|US\$)\b/gi, '').replace(/[$£€¥]/g, '').replace(/^\s*-|-\s*$/g, '').trim();
-  const m = s.match(/^([\d.,' ]+)\s*([kKmM])?$/);
+  const m = s.match(/^([\d.,' ]+)\s*([kKmMbB])?$/);
   if (!m) return null;
   let digits = m[1]!.replace(/[' ]/g, '');
   const lastComma = digits.lastIndexOf(',');
@@ -85,6 +85,7 @@ export function parseMoney(raw: string): number | null {
   const unit = m[2]?.toLowerCase();
   if (unit === 'k') v *= 1e3;
   if (unit === 'm') v *= 1e6;
+  if (unit === 'b') v *= 1e9;
   return negative ? -v : v;
 }
 
