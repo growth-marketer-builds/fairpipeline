@@ -20,7 +20,7 @@ export type PersonaId = 'cfo' | 'ceo' | 'sales' | 'investor' | 'buyer';
 export const PERSONAS: { id: PersonaId; name: string; cares: string }[] = [
   { id: 'cfo', name: 'CFO', cares: 'Cash, risk and whether the numbers match what really happened.' },
   { id: 'ceo', name: 'CEO', cares: 'Whether the plan is safe to commit to, and what it leans on.' },
-  { id: 'sales', name: 'Head of Sales', cares: 'Whether the team can work the deals, and how long deals take.' },
+  { id: 'sales', name: 'CRO', cares: 'Whether the team can work the deals, and how long deals take.' },
   { id: 'investor', name: 'Sceptical investor', cares: 'The bad year, and what one surprise would do.' },
   { id: 'buyer', name: 'The buyer', cares: 'Price, and how long it really takes to sign.' },
 ];

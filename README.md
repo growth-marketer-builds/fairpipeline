@@ -3,7 +3,7 @@
 [![Tests](https://github.com/growth-marketer-builds/fairpipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/growth-marketer-builds/fairpipeline/actions/workflows/ci.yml) [![Licence: PolyForm Shield 1.0.0](https://img.shields.io/badge/licence-PolyForm%20Shield%201.0.0-1f3a8a)](LICENSE)
 
 See the odds of hitting your new bookings target across 4,000 scenarios for the year, let a simulated CFO, CEO
-and Head of Sales pull the plan apart with your own deals, and take a one-page plan to the board.
+and CRO pull the plan apart with your own deals, and take a one-page plan to the board.
 
 | | |
 | --- | --- |
@@ -40,7 +40,7 @@ you type leaves your browser unless you choose to use your own Anthropic key for
 - **The assumption that matters most.** Each input is held at the P10 of its range, then its P90, and
   the longest bars are the ones to check before anyone else does. What-ifs stack: budget cut, best
   channel dries up, two more reps, slower deals, smaller deals, a price rise, or your own.
-- **A board room that has to show its working.** The CFO, the CEO, the Head of Sales, a sceptical investor
+- **A board room that has to show its working.** The CFO, the CEO, the CRO, a sceptical investor
   and a buyer challenge the plan from your own numbers and your deals file, and every challenge carries
   the change it implies, such as "Use your history: 115 days", with the chance before and after.
 - **One page for the meeting.** A commit number (80% of the 4,000 scenarios reach it), the target and a stretch, the

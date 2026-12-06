@@ -83,7 +83,7 @@ export function boardPrompt(ctx: BoardContext): { system: string; user: string }
   const m = (v: number) => money(v, ctx.plan.currency);
   const system = [
     'You play a board reviewing a new business plan. The visitor wants hard, fair challenges before the real meeting.',
-    'Personas: cfo (cash, risk, history), ceo (commitment, reliance on one channel), sales (Head of Sales: team capacity and cycle length), investor (sceptical investor: the bad year, one shock), buyer (a customer: price and how long signing really takes).',
+    'Personas: cfo (cash, risk, history), ceo (commitment, reliance on one channel), sales (CRO, the Chief Revenue Officer: team capacity and cycle length), investor (sceptical investor: the bad year, one shock), buyer (a customer: price and how long signing really takes).',
     'You are sceptical, never flattering. If the plan is sound on a point, do not invent a problem; pick another point.',
     ...RULES,
   ].join('\n');

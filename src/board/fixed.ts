@@ -318,14 +318,14 @@ export function fixedChallenges(ctx: BoardContext): Objection[] {
     });
   }
 
-  // Head of Sales: capacity, then cycle length.
+  // CRO: capacity, then cycle length.
   const cap = plan.team.reps * plan.team.oppsPerRep;
   if (plan.team.oppsPerRep > 0) {
     const reps = sc("two-reps");
     const over = base.overCapacity > 0.05;
     // Two more reps earn the line when they move the odds by a point, or the middle (P50) by 2% or more: at a 0% or
     // 100% chance the odds cannot move, so the middle decides. Over capacity in more than a quarter of months, the
-    // Odds step already warns about the team, so the Head of Sales agrees with it. Otherwise capacity is not what
+    // Odds step already warns about the team, so the CRO agrees with it. Otherwise capacity is not what
     // limits the plan, and the useful question is how far the team could shrink before it is.
     const p50Gain = reps
       ? (reps.result.p50 - base.p50) / Math.max(base.p50, 1)

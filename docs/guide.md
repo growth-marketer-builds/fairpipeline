@@ -77,7 +77,7 @@ your own. Each shows the chance and the middle result before and after.
 
 ## The board room
 
-Five personas push on the plan: the CFO, the CEO, the Head of Sales, a sceptical investor and a buyer.
+Five personas push on the plan: the CFO, the CEO, the CRO, a sceptical investor and a buyer.
 Every challenge is tied to your numbers and carries a button that runs the change it implies, with the
 chance before and after.
 

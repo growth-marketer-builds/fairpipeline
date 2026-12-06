@@ -41,7 +41,7 @@ describe('"What are you doing about it?"', () => {
   });
 });
 
-describe('the Head of Sales line follows the capacity share', () => {
+describe('the CRO line follows the capacity share', () => {
   const roomy = { ...ORRINVALE_PLAN, team: { ...ORRINVALE_PLAN.team, reps: 30 } };
   const line = (over: number) => {
     const base = { ...simulate(roomy, {}, { trials: 600 }), overCapacity: over };
