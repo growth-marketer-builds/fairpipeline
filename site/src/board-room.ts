@@ -3,7 +3,7 @@ import { customScenario, runEach } from '../../src/engine/scenarios.js';
 import { chanceShift } from '../../src/engine/format.js';
 import { type BoardContext } from '../../src/board/context.js';
 import { PERSONAS, checkKey, fixIsValid, tryFix, verify, type Objection, type PersonaId, type Verified } from '../../src/board/evidence.js';
-import { answerCheck, cfoRead, fixedChallenges } from '../../src/board/fixed.js';
+import { answerCheck, cfoRead, fixedChallenges, relabelRisky } from '../../src/board/fixed.js';
 import { lineParts, tagOf } from '../../src/board/display.js';
 import { $, h, store } from './dom.js';
 import { State, state, aiKey, plan, money, say, announce, setAiKey, boardCtx, flow } from './state.js';
@@ -41,6 +41,7 @@ export function renderBoard() {
   const dropped = verified.filter((v) => v.status === 'dropped');
   // When the AI gave a persona nothing that survived the checks, that persona keeps the page's own challenges.
   const own = useAi ? fixedChallenges(ctx).map((o) => verify(o, ctx, say())) : [];
+  const shown: Verified[] = [];
   $('board').replaceChildren(
     h('p', { class: 'hint' }, useAi ? `Challenges from the AI board. ${dropped.length ? `${dropped.length} line${dropped.length === 1 ? ' was' : 's were'} dropped for quoting a number not in your plan.` : 'No lines were dropped.'}` : 'Challenges written from your numbers. Add an AI key above for sharper ones.'),
     h(
@@ -49,6 +50,7 @@ export function renderBoard() {
       PERSONAS.map((p) => {
         const fromAi = verified.filter((v) => v.persona === p.id && v.status !== 'dropped');
         const mine = (fromAi.length ? fromAi : own.filter((v) => v.persona === p.id && v.status !== 'dropped')).filter(once);
+        shown.push(...mine);
         return h(
           'section',
           { class: 'persona', 'aria-labelledby': `p-${p.id}` },
@@ -61,6 +63,10 @@ export function renderBoard() {
     dropped.length ? h('details', { class: 'dropped' }, h('summary', {}, `Lines we dropped (${dropped.length})`), h('ul', {}, dropped.map((d) => h('li', {}, `"${d.text}" ${d.why ?? ''}`)))) : '',
   );
   renderCfo(ctx, useAi ? state.ai : null, seen);
+  // The example in the key above the board is a button this board really shows, so the two always agree.
+  const labels = shown.filter((v) => v.fix).map((v) => v.fixLabel ?? '').filter(Boolean);
+  const example = labels.find((l) => l.startsWith('Use your history:')) ?? labels[0];
+  if (example) $('legend-fix').textContent = example;
 }
 
 const markAi = (o: Objection): Objection => ({ ...o, ai: true });
@@ -191,7 +197,8 @@ function renderCfo(ctx: BoardContext, ai: State['ai'], shown = new Set<string>()
   // A line the board already showed, or the channel to fix first, is not listed again.
   const skip = new Set([...shown, ...(fixFirst ? [checkKey(fixFirst.check)] : [])]);
   const fresh = (xs: Verified[]) => xs.filter((x) => !checkKey(x.check) || !skip.has(checkKey(x.check)));
-  const risky = fresh(ai?.risky.length ? keepGood(ai.risky.map(v)) : fixed.risky);
+  // The labels are set after the filter, so the first line shown always says "Riskiest:".
+  const risky = relabelRisky(fresh(ai?.risky.length ? keepGood(ai.risky.map(v)) : fixed.risky));
   const history = fresh(ai?.history.length ? keepGood(ai.history.map(v)) : fixed.history);
   const qsAi = ai?.questions.map((q) => ({ q: q.q, a: v(q.a) })).filter((q) => q.a.status !== 'dropped') ?? [];
   const qs = qsAi.length === 3 ? qsAi : fixed.questions;

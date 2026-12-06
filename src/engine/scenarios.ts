@@ -40,7 +40,7 @@ export const PRESETS: Scenario[] = [
   {
     id: 'price-up',
     label: 'Price up 10%',
-    says: 'Deals are worth 10% more, and you win fewer of them. How many fewer is your price loss on the Channels step, which by default about breaks even.',
+    says: 'Deals are worth 10% more, and you win fewer of them. You set how many fewer on the Channels step, under The market. By default you win 10% fewer deals, so bookings stay about the same.',
     levers: { priceRise: 0.1 },
   },
 ];

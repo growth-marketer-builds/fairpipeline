@@ -192,7 +192,8 @@ export function spreadChart(sorted: Float64Array, target: number, money: (v: num
     svg.append(bar);
   });
   const tx = x(target);
-  svg.append(s('line', { class: 'target-line', x1: tx, x2: tx, y1: 10, y2: y(0) }));
+  // The dashed line starts under its label, so the two never cross.
+  svg.append(s('line', { class: 'target-line', x1: tx, x2: tx, y1: 21, y2: y(0) }));
   const anchor = tx > W * 0.8 ? 'end' : tx < W * 0.2 ? 'start' : 'middle';
   svg.append(s('text', { class: 'target-label', x: tx, y: 14, 'text-anchor': anchor }, `Target ${money(target)}`));
   // The end bars also hold the few runs past the edges, so their labels say so.

@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { checkLine, quotedNumbers, type Fact } from '../src/board/numbers.js';
 import { facts, factSheet, type BoardContext } from '../src/board/context.js';
 import { applyFix, checkedAt, fixIsValid, tryFix, verify, type Objection } from '../src/board/evidence.js';
-import { answerCheck, cfoRead, fixedChallenges, historyGaps, onOwnHistory, sayFor } from '../src/board/fixed.js';
+import { answerCheck, cfoRead, fixedChallenges, historyGaps, onOwnHistory, relabelRisky, sayFor } from '../src/board/fixed.js';
 import { aiBoard, aiReply, BOARD_SCHEMA, boardPrompt, parseBoard, parseReply, toObjection } from '../src/board/ai.js';
 import { guessColumns, readDeals, summarise, defaultTargets } from '../src/csv/history.js';
 import { parseCsv } from '../src/csv/read.js';
@@ -179,6 +179,16 @@ describe('the sceptical CFO read', () => {
     expect(r.fixFirst?.status).toBe('checked');
     expect(r.questions).toHaveLength(3);
     for (const v of [...r.risky, ...r.history, r.fixFirst!, ...r.questions.map((q) => q.a)]) expect(v.status, `${v.text} / ${v.why}`).toBe('checked');
+  });
+
+  it('starts with "Riskiest:" even when the first risky line was already shown and left out', () => {
+    const r = cfoRead(ctx);
+    expect(r.risky[0]!.text.startsWith('Riskiest: ')).toBe(true);
+    const rest = relabelRisky(r.risky.slice(1));
+    expect(rest[0]!.text.startsWith('Riskiest: ')).toBe(true);
+    for (const v of rest.slice(1)) expect(v.text.startsWith('Also risky: ')).toBe(true);
+    expect(rest[0]!.text.replace(/^Riskiest: /, '')).toBe(r.risky[1]!.text.replace(/^Also risky: /, ''));
+    expect(relabelRisky([{ text: 'No lead here.' }])[0]!.text).toBe('No lead here.');
   });
 
   it('says there is no history when there is none', () => {

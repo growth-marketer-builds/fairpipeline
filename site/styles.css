@@ -505,6 +505,10 @@ h3 {
   font-weight: 700;
   margin: 28px 0 12px;
 }
+/* At the top of a panel the panel's own padding is space enough. */
+.panel > .small-h:first-child {
+  margin-top: 0;
+}
 .lede {
   font-size: 1.1875rem;
   color: var(--ink-2);
@@ -1002,6 +1006,26 @@ th.num {
 .target-grid {
   margin-top: 8px;
 }
+/* The sales team: the three working numbers on one row and the two optional costs on the next. Labels share
+   a row, so every box sits on the same line whatever the length of its label, with any hint under it. */
+@media (min-width: 760px) {
+  .team-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    row-gap: 20px;
+  }
+  .team-grid > .field {
+    grid-column: span 2;
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+    row-gap: 4px;
+  }
+  .team-grid > .field:nth-child(n + 4) {
+    grid-column: span 3;
+  }
+  .team-grid > .field > label {
+    align-self: end;
+  }
+}
 
 /* Odds */
 .odds {
@@ -1166,6 +1190,13 @@ th.num {
    scaled down to fit, so its labels start larger. */
 .chart.compact text {
   font-size: 14px;
+}
+/* Larger text makes the chart labels larger too. */
+.easy-read .chart text {
+  font-size: 14px;
+}
+.easy-read .chart.compact text {
+  font-size: 16px;
 }
 .chart .band {
   fill: var(--chart);

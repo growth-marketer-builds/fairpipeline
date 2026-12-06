@@ -9,8 +9,8 @@ import { factSheet, type BoardContext } from './context.js';
 import { presetLevers, type Check, type Fix, type Metric, type Objection, type PersonaId } from './evidence.js';
 
 export const MODELS = [
-  { id: 'claude-opus-5-5', label: 'Claude Opus 5.5 (best read, costs more)' },
-  { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5 (cheaper and faster)' },
+  { id: 'claude-opus-5-5', label: 'Claude Opus 5.5' },
+  { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5' },
 ] as const;
 export const DEFAULT_MODEL = MODELS[0].id;
 

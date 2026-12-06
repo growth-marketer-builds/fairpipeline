@@ -157,6 +157,8 @@ function renderImport() {
     h('option', { value: 'skip', selected: targets[src] === 'skip' }, 'Leave out'),
   ];
   $('import-sources').replaceChildren(
+    // On a phone the channel picker sits off the right edge, so say the table scrolls, as the odds table does.
+    h('p', { class: 'hint scroll-hint' }, 'This table is wider than the screen. Swipe it sideways to see every column and pick where each source goes.'),
     h(
       'div',
       { class: 'table-wrap sources', tabindex: 0, role: 'region', 'aria-label': 'Sources in your file' },

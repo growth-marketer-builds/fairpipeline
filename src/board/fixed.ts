@@ -472,6 +472,18 @@ export interface CfoRead {
   hasHistory: boolean;
 }
 
+/**
+ * Puts "Riskiest:" on the first risky assumption still listed and "Also risky:" on the rest, so the list
+ * reads right after lines the board already showed are taken out. Lines without a lead are left as they are.
+ */
+export function relabelRisky<T extends { text: string }>(xs: T[]): T[] {
+  return xs.map((x, i) => {
+    const bare = x.text.replace(/^(Riskiest|Also risky): /, "");
+    if (bare === x.text) return x;
+    return { ...x, text: `${i === 0 ? "Riskiest:" : "Also risky:"} ${bare}` };
+  });
+}
+
 /** The sceptical CFO read: riskiest assumptions, the plan against history, what to fix first, and three board questions. */
 export function cfoRead(ctx: BoardContext): CfoRead {
   const say = sayFor(ctx.plan);
