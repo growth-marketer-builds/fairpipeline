@@ -69,8 +69,11 @@ export function chanceShift(from: Outcome, to: Outcome, m: (v: number) => string
 /** Whether a change is big enough to raise with the board: 3 points of chance, or 3% of the middle (P50). */
 export const matters = (from: Outcome, to: Outcome) => Math.abs(to.pHit - from.pHit) * 100 >= 3 || Math.abs(to.p50 - from.p50) >= 0.03 * Math.max(from.p50, 1);
 
-/** A signed change in points: "-31 points". */
-export const points = (d: number) => `${d > 0 ? '+' : d < 0 ? '-' : ''}${Math.abs(Math.round(d))} points`;
+/** "1 deal", "2 deals": the count with the right form of the word. Pass the plural when it is not just an added "s". */
+export const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
+
+/** A signed change in points: "-31 points", "+1 point". */
+export const points = (d: number) => `${d > 0 ? '+' : d < 0 ? '-' : ''}${plural(Math.abs(Math.round(d)), 'point')}`;
 
 /**
  * Payback: the months of gross profit the deals a channel wins take to cover the spend that won them. Deal size is

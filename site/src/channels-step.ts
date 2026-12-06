@@ -1,21 +1,33 @@
 // Step 2: the channels, with what the file says about each.
 import { channelTemplate, KIND_LABEL, planProblems } from '../../src/engine/plan.js';
-import { rate } from '../../src/engine/format.js';
+import { rate, plural } from '../../src/engine/format.js';
 import { type ChannelKind, type Lever, type Plan, type Range } from '../../src/engine/types.js';
 import { $, h } from './dom.js';
 import { LIMITS } from '../../src/engine/limits.js';
 import { checkBox, clearBadBoxes } from './boxes.js';
-import { state, nudge, plan, money, announce, setNudge, flow } from './state.js';
+import { state, nudge, currencyNote, plan, money, announce, setNudge, setCurrencyNote, flow } from './state.js';
 
 // ---------- Step 2: channels ----------
 
 export function lastYearWon(deals: { closed: Date | null; amount: number | null; outcome: string }[]): { won: number; deals: number; to: Date } | null {
   const won = deals.filter((d) => d.outcome === 'won' && d.closed && d.amount !== null && d.amount > 0);
   if (!won.length) return { won: 0, deals: 0, to: new Date() };
-  const to = new Date(Math.max(...won.map((d) => d.closed!.getTime())));
+  const to = new Date(won.reduce((a, d) => Math.max(a, d.closed!.getTime()), -Infinity));
   const from = to.getTime() - 365 * 86_400_000;
   const last = won.filter((d) => d.closed!.getTime() > from);
   return { won: last.reduce((a, d) => a + d.amount!, 0), deals: last.length, to };
+}
+
+/** After a file in another currency is compared with the plan: a note that stays on the page until it is closed. */
+function renderCurrencyNote() {
+  const box = $('currency-note');
+  box.hidden = !currencyNote;
+  if (!currencyNote) return box.replaceChildren();
+  box.replaceChildren(
+    h('h2', { id: 'currency-note-h' }, 'Your file uses another currency'),
+    h('p', {}, currencyNote),
+    h('div', { class: 'nudge-actions' }, h('button', { type: 'button', class: 'button link small', onclick: () => (setCurrencyNote(null), renderCurrencyNote()) }, 'Close this note')),
+  );
 }
 
 function renderNudge() {
@@ -24,15 +36,16 @@ function renderNudge() {
   if (!nudge) return box.replaceChildren();
   const n = nudge;
   const p = plan();
-  const tidy = n.won >= 1e6 ? Math.round(n.won / 1e5) * 1e5 : Math.round(n.won / 1e4) * 1e4;
+  // The button offers the very figure the sentence shows, so the two never disagree.
+  const tidy = Math.round(n.won);
   const when = n.to.toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
   box.replaceChildren(
     h('h2', { id: 'nudge-h' }, 'Your file cannot set two numbers'),
     h(
       'p',
       {},
-      `The target and the sales team are still the starter values: a ${money(p.target)} target and ${p.team.reps} ${p.team.reps === 1 ? 'rep' : 'reps'}. `,
-      n.deals ? `In the 12 months to ${when}, your file shows ${money(n.won)} of won new bookings across ${n.deals.toLocaleString('en-US')} ${n.deals === 1 ? 'deal' : 'deals'}.` : 'Your file has no won deals with an amount to start a target from.',
+      `The target and the sales team are still the starter values: a ${money(p.target)} target and ${plural(p.team.reps, 'rep')}. `,
+      n.deals ? `In the 12 months to ${when}, your file shows ${money(n.won)} of won new bookings across ${plural(n.deals, 'deal')}.` : 'Your file has no won deals with an amount to start a target from.',
     ),
     h(
       'div',
@@ -68,6 +81,7 @@ export function renderChannels() {
   const p = plan();
   clearBadBoxes();
   renderNudge();
+  renderCurrencyNote();
   $<HTMLInputElement>('plan-name').value = p.name;
   const box = $('channels');
   const open = new Set([...box.querySelectorAll<HTMLDetailsElement>('details.channel')].filter((d) => d.open).map((d) => d.dataset.id));

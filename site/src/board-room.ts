@@ -8,6 +8,7 @@ import { lineParts, tagOf } from '../../src/board/display.js';
 import { $, h, store } from './dom.js';
 import { State, state, aiKey, plan, money, say, announce, setAiKey, boardCtx, flow } from './state.js';
 import { BADGE } from './settings.js';
+import { friendlyAiError } from './ai-errors.js';
 
 // ---------- Step 5: board room ----------
 
@@ -39,17 +40,38 @@ export function renderBoard() {
     return true;
   };
   const dropped = verified.filter((v) => v.status === 'dropped');
+  // Repeats go first, across the whole board: of the lines that check the same number, the checked one stays over an
+  // opinion, then the first one written. Only then does a seat with nothing left fall back to the page's own lines.
+  const rank = (v: Verified) => (v.status === 'checked' ? 0 : 1);
+  const best = new Map<string, Verified>();
+  for (const v of verified) {
+    if (v.status === 'dropped') continue;
+    const k = checkKey(v.check);
+    if (!k) continue;
+    const had = best.get(k);
+    if (!had || rank(v) < rank(had)) best.set(k, v);
+  }
+  const kept = verified.filter((v) => v.status !== 'dropped' && (!checkKey(v.check) || best.get(checkKey(v.check)) === v));
+  const repeats = useAi ? verified.filter((v) => v.status !== 'dropped').length - kept.length : 0;
+  if (useAi) for (const v of kept) if (checkKey(v.check)) seen.add(checkKey(v.check));
+  // Worked out once for the whole board: `once` remembers every key it passes, so running it inside each seat would
+  // let the first seat use up every other seat's lines.
+  const pool = useAi ? kept : verified.filter((v) => v.status !== 'dropped').filter(once);
   // When the AI gave a persona nothing that survived the checks, that persona keeps the page's own challenges.
   const own = useAi ? fixedChallenges(ctx).map((o) => verify(o, ctx, say())) : [];
   const shown: Verified[] = [];
+  const aiNote = [
+    dropped.length ? `${dropped.length} line${dropped.length === 1 ? ' was' : 's were'} dropped for quoting a number not in your plan.` : 'No lines were dropped.',
+    repeats ? `${repeats} line${repeats === 1 ? '' : 's'} that repeated a number another seat had already checked ${repeats === 1 ? 'was' : 'were'} left out.` : '',
+  ].filter(Boolean).join(' ');
   $('board').replaceChildren(
-    h('p', { class: 'hint' }, useAi ? `Challenges from the AI board. ${dropped.length ? `${dropped.length} line${dropped.length === 1 ? ' was' : 's were'} dropped for quoting a number not in your plan.` : 'No lines were dropped.'}` : 'Challenges written from your numbers. Add an AI key above for sharper ones.'),
+    h('p', { class: 'hint' }, useAi ? `Challenges from the AI board. ${aiNote}` : 'Challenges written from your numbers. Add an AI key above for sharper ones.'),
     h(
       'div',
       { class: 'personas' },
       PERSONAS.map((p) => {
-        const fromAi = verified.filter((v) => v.persona === p.id && v.status !== 'dropped');
-        const mine = (fromAi.length ? fromAi : own.filter((v) => v.persona === p.id && v.status !== 'dropped')).filter(once);
+        const fromAi = pool.filter((v) => v.persona === p.id);
+        const mine = fromAi.length ? fromAi : own.filter((v) => v.persona === p.id && v.status !== 'dropped').filter(once);
         shown.push(...mine);
         return h(
           'section',
@@ -161,7 +183,7 @@ async function reply(v: Verified, text: string, box: HTMLElement, ctx: BoardCont
     if (r.status === 'dropped') box.textContent = `The reply was dropped: ${r.why}`;
     else box.replaceChildren(tagFor(r), ' ', ...lineBody(r, ctx), r.evidence ? h('span', { class: 'c-evidence' }, ` ${r.evidence}`) : '');
   } catch (e) {
-    box.textContent = (e as Error).message || 'The AI could not be reached.';
+    box.textContent = friendlyAiError(e);
   }
 }
 
@@ -249,7 +271,7 @@ export async function runAi() {
     status.textContent = 'Done. Every number the AI quoted was checked against your plan.';
     renderBoard();
   } catch (e) {
-    status.textContent = (e as Error).message || 'The AI could not be reached.';
+    status.textContent = friendlyAiError(e);
   } finally {
     btn.disabled = false;
   }

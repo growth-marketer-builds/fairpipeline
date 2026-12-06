@@ -6,7 +6,7 @@ import { planProblems } from '../../src/engine/plan.js';
 import { monthName } from '../../src/engine/format.js';
 import { type Plan } from '../../src/engine/types.js';
 import { $, h, tick } from './dom.js';
-import { TRIALS, SENS_TRIALS, state, plan, money, announce, setNudge, allScenarios, flow } from './state.js';
+import { TRIALS, SENS_TRIALS, state, plan, money, announce, setNudge, setCurrencyNote, allScenarios, flow } from './state.js';
 import { renderChannels, showProblems } from './channels-step.js';
 import { firstBadBox } from './boxes.js';
 import { snapshot } from '../../src/engine/unsaved.js';
@@ -89,6 +89,7 @@ export function setPlan(p: Plan, opts: { keepHistory?: boolean } = {}) {
   state.saved = snapshot(p, state.custom);
   if (!opts.keepHistory) {
     setNudge(null);
+    setCurrencyNote(null);
     state.history = [];
     state.targets = {};
     state.byChannel = {};

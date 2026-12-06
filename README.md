@@ -37,20 +37,6 @@ you type leaves your browser unless you choose to use your own Anthropic key for
   FairPipeline plays the year out as 4,000 possible years, with one shared market mood per possible year so a bad year hits every channel at once, and
   shows the chance of hitting the target, a bad year (P10), the middle (P50), a good year (P90) and when
   the money lands.
-
-**What "4,000 runs" means.** It means 4,000 possible years. They are not tests, scenarios or people. One
-run is one possible next year: the page picks a value for every number from your lowest, likely and
-highest (more often near the likely one), adds up what lands month by month, and notes the total. It does
-that 4,000 times. The chance you see is the share of those 4,000 years that reach the target. This way of
-working out odds is called a Monte Carlo simulation: many random possible years, then a count.
-
-**P10, P50 and P90 in plain words.** Sort the 4,000 yearly totals from worst to best. P10 is a bad year:
-1 year in 10 comes in lower than this. P50 is the middle: half the years are lower and half are higher.
-P90 is a good year: only 1 year in 10 comes in higher. More runs would barely move the answer: 40,000
-read 74% where 4,000 read 75%.
-
-**A scenario, not a forecast.** The odds say what your own ranges add up to. They do not say what will
-happen. If the ranges are too hopeful or too narrow, the odds will be too.
 - **The assumption that matters most.** Each input is held at the P10 of its range, then its P90, and
   the longest bars are the ones to check before anyone else does. What-ifs stack: budget cut, best
   channel dries up, two more reps, slower deals, smaller deals, a price rise, or your own.
@@ -59,6 +45,20 @@ happen. If the ranges are too hopeful or too narrow, the odds will be too.
   the change it implies, such as "Use your history: 115 days", with the chance before and after.
 - **One page for the meeting.** A commit number (80% of the 4,000 possible years reach it), the target and a stretch, the
   decision you need, and the questions to expect. Print it or save it as a PDF.
+
+**What "4,000 possible years" means.** They are not tests, scenarios or people. Each
+one is a possible next year: the page picks a value for every number from your lowest, likely and
+highest (more often near the likely one), adds up what lands month by month, and notes the total. It does
+that 4,000 times. The chance you see is the share of those 4,000 years that reach the target. This way of
+working out odds is called a Monte Carlo simulation: many random possible years, then a count.
+
+**P10, P50 and P90 in plain words.** Sort the 4,000 yearly totals from worst to best. P10 is a bad year:
+1 year in 10 comes in lower than this. P50 is the middle: half the years are lower and half are higher.
+P90 is a good year: only 1 year in 10 comes in higher. More possible years would barely move the answer: 40,000
+read 74% where 4,000 read 75%.
+
+**A scenario, not a forecast.** The odds say what your own ranges add up to. They do not say what will
+happen. If the ranges are too hopeful or too narrow, the odds will be too.
 
 Built in TypeScript with no framework (esbuild, Vitest, Playwright and axe). The board room can use Claude
 for sharper challenges, and the code decides which of its numbers can be shown.
@@ -104,7 +104,7 @@ contacts, send anything or connect to your CRM; you export a file and it reads t
    margin); and the market (how much a bad year moves every channel together, and how many wins a price
    rise costs).
 3. **Odds.** The chance of hitting the target, P10, P50 and P90, what each channel returns (with payback
-   when you give a margin), when the money lands as a running total against the target, how the runs
+   when you give a margin), when the money lands as a running total against the target, how the possible years
    spread around the target, and what moves the odds most. If the team cannot work the
    opportunities in more than a quarter of months, it says so first.
 4. **What-if.** Six ready-made what-ifs and your own. Each shows the chance and the middle result before
@@ -163,7 +163,7 @@ you.
 
 [The guide](docs/guide.md) walks through a plan from the first range to the board page, and
 [the results](docs/results.md) show the hand-worked plans and the second implementation side by side.
-The rules are in [docs/method.md](docs/method.md): how a run picks values, when deals land, the team
+The rules are in [docs/method.md](docs/method.md): how each possible year picks values, when deals land, the team
 limit, deals already in progress, how the what-ifs change the plan, how the board room checks each line,
 and how a CSV becomes ranges. The research behind the design is in [docs/research.md](docs/research.md).
 

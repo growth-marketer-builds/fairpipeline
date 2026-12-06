@@ -1,7 +1,7 @@
 // Step 4: the what-ifs, ready-made and your own.
 import { bestChannel } from '../../src/engine/simulate.js';
 import { customScenario, runEach, runStacked } from '../../src/engine/scenarios.js';
-import { pct, type Outcome } from '../../src/engine/format.js';
+import { pct, plural, type Outcome } from '../../src/engine/format.js';
 import { type Levers } from '../../src/engine/types.js';
 import { $, h, icon, TICK } from './dom.js';
 import { state, plan, money, allScenarios } from './state.js';
@@ -76,7 +76,7 @@ function oddsWords(from: Outcome, to: Outcome): HTMLElement {
     const m = to.p50 - from.p50;
     return h('span', {}, a ? 'Every possible year hits ' : 'No possible year hits ', h('span', { class: m < 0 ? 'down' : m > 0 ? 'up' : '' }, `(middle ${money(from.p50)} to ${money(to.p50)})`));
   }
-  return h('span', {}, `${pct(from.pHit)} to ${pct(to.pHit)} `, h('span', { class: d < 0 ? 'down' : d > 0 ? 'up' : '' }, d === 0 ? '(no change)' : `(${d > 0 ? 'up' : 'down'} ${Math.abs(d)} points)`));
+  return h('span', {}, `${pct(from.pHit)} to ${pct(to.pHit)} `, h('span', { class: d < 0 ? 'down' : d > 0 ? 'up' : '' }, d === 0 ? '(no change)' : `(${d > 0 ? 'up' : 'down'} ${plural(Math.abs(d), 'point')})`));
 }
 
 export function addCustom() {

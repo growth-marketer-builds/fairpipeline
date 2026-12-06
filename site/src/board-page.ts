@@ -1,7 +1,7 @@
 // Step 6: the one-page board summary.
 import { LEVER_LABEL } from '../../src/engine/sensitivity.js';
 import { PRESETS, worstTwo } from '../../src/engine/scenarios.js';
-import { chanceShift, monthName, pct, rate } from '../../src/engine/format.js';
+import { chanceShift, monthName, pct, plural, rate } from '../../src/engine/format.js';
 import { quantile } from '../../src/engine/random.js';
 import { type Lever, type SimResult } from '../../src/engine/types.js';
 import { fixIsValid, tryFix } from '../../src/board/evidence.js';
@@ -80,7 +80,7 @@ export function renderSheet() {
     .map((r) => h('p', { class: 'commit' }, h('span', { class: 'k' }, r.k), h('span', { class: 'v' }, money(r.v)), h('span', { class: 'w' }, r.w)));
   sheet.replaceChildren(
     h('h2', {}, p.name),
-    h('p', { class: 'sheet-sub' }, `Target ${money(p.target)} of new bookings, ${monthName(p.startMonth)} for ${p.months} months. ${p.channels.filter((c) => c.on).length} channels, ${p.team.reps} sales ${p.team.reps === 1 ? 'rep' : 'reps'}.`),
+    h('p', { class: 'sheet-sub' }, `Target ${money(p.target)} of new bookings, ${monthName(p.startMonth)} for ${plural(p.months, 'month')}. ${plural(p.channels.filter((c) => c.on).length, 'channel')}, ${plural(p.team.reps, 'sales rep')}.`),
     h(
       'div',
       { class: 'headline' },

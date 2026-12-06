@@ -448,26 +448,31 @@ export function rangeOf(values: number[]): Range | null {
 /** Sums up history per source. */
 export function summarise(deals: Deal[]): ChannelHistory[] {
   const bySource = new Map<string, Deal[]>();
-  for (const d of deals)
-    bySource.set(d.source, [...(bySource.get(d.source) ?? []), d]);
+  for (const d of deals) {
+    const list = bySource.get(d.source);
+    if (list) list.push(d);
+    else bySource.set(d.source, [d]);
+  }
   const allMonths = deals
     .filter((d) => d.created)
     .map((d) => monthKey(d.created!));
-  const first = Math.min(...allMonths);
-  const last = Math.max(...allMonths);
+  // Loops, not Math.min(...x): spreading a huge array overflows the call stack.
+  let first = Infinity;
+  let last = -Infinity;
+  for (const m of allMonths) {
+    if (m < first) first = m;
+    if (m > last) last = m;
+  }
   const span = allMonths.length ? last - first + 1 : 0;
   // Recent deals have had less time to close, and lost deals tend to go quiet sooner than won ones close,
   // so in recent months the losses show and the slow wins do not. The win rate and cycle length only use
   // deals created long enough before the file ends for nearly all of them to close: the 95th percentile of
   // that source's own won cycles, so slow channels such as partners wait longer. A source with fewer than
   // five won deals uses the 95th percentile of every won cycle in the file, or 90 days when there are too few.
-  const fileEnd = Math.max(
-    ...deals.flatMap((d) =>
-      [d.created, d.closed]
-        .filter((x): x is Date => !!x)
-        .map((x) => x.getTime()),
-    ),
-  );
+  let fileEnd = -Infinity;
+  for (const d of deals)
+    for (const x of [d.created, d.closed])
+      if (x && x.getTime() > fileEnd) fileEnd = x.getTime();
   const cyclesOf = (ds: Deal[]) =>
     ds
       .filter(
@@ -664,7 +669,7 @@ function merge(hs: ChannelHistory[]): ChannelHistory {
     deal: weighted("deal"),
     days: weighted("days"),
     oppsPerMonth: sumRange("oppsPerMonth"),
-    months: Math.max(...hs.map((h) => h.months)),
+    months: hs.reduce((a, h) => Math.max(a, h.months), -Infinity),
     recent: hs.reduce((a, h) => a + h.recent, 0),
   };
 }

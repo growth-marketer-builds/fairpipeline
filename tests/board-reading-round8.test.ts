@@ -44,7 +44,7 @@ function checkOf(l: string): Check {
   if (/58%/.test(l)) return sc('best-dries-up');
   if (/\$6\.4M/.test(l)) return { type: 'result', metric: 'p10', value: base.p10 };
   if (/\$8\.2M/.test(l)) return { type: 'result', metric: 'p50', value: base.p50 };
-  if (/\$8\.23M/.test(l)) return { type: 'result', metric: 'mean', value: base.mean };
+  if (/\$8\.22M/.test(l)) return { type: 'result', metric: 'mean', value: base.mean };
   if (/\$10\.2M/.test(l)) return { type: 'result', metric: 'p90', value: base.p90 };
   if (/75%/.test(l)) return { type: 'result', metric: 'pHit', value: Math.round(base.pHit * 100) };
   if (/Events (?:winning|won) 20%/.test(l)) return { type: 'history', channel: 'events', input: 'oppToWin', value: fileRate('events') };
@@ -97,7 +97,7 @@ In a good year (P90) you bring in $10.2M, which you can bank.
 In a good year (P90) you bring in $10.2M, and nine years in ten beat it.
 In a good year (P90) you bring in $10.2M, the plan's base case.
 In a good year (P90) you bring in $10.2M, a number you will see more often than not.
-The average result is $8.23M, so every year lands there.
+The average result is $8.22M, so every year lands there.
 With deals 30 days longer, the chance swells to 57%.
 With deals 30 days longer, the chance soars to 57%.
 With deals 30 days longer the chance is 57%, an upgrade on today.

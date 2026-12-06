@@ -4,6 +4,12 @@ There are no tagged releases yet. Everything below is unreleased.
 
 ## Unreleased
 
+- Fixes from the final review: deals already in progress are worked by the same share of the team as a steady
+  month, so a longer sales cycle never raises the total; the board room leaves out a line that repeats a number
+  another seat already checked, and says how many; the board page prints on one A4 or Letter page; a plan with
+  no spend says so instead of showing $0 per deal; a 150,000-row deals file reads in about a second; a file that
+  is not a CSV gets a plain message; AI errors read as one plain sentence; the currency note is visible; and
+  counts read "1 month", not "1 months".
 - The CFO now also checks new opportunities a month against your deals file, and offers fewer leads as the fix. On the Orrinvale example, every number set to its history reads 18%, not 75%.
 - Contributions now come in under the project licence with a sign-off.
 - Deals files can say won and lost in German, Spanish, French, Portuguese, Italian or Dutch.

@@ -8,8 +8,8 @@
 //   revenue       = wins x deal size, landing round(days to close / 30.4375) months later
 //
 // Deals already in progress: when the channels were already running, leads from earlier months that
-// had not closed by the start of the period still close in it. A longer sales cycle pushes those back too;
-// a shorter one speeds up new deals only.
+// had not closed by the start of the period still close in it, worked by the team in place at the same share as a
+// steady month. A longer sales cycle pushes those back too; a shorter one speeds up new deals only.
 //
 // The market: one draw per run is shared by every channel. With a market setting of r, each channel's
 // win rate, lead to opportunity and deal size are read at normalCdf(r x m + sqrt(1 - r^2) x own), where m
@@ -178,9 +178,16 @@ export function simulate(plan: Plan, levers: Levers = {}, opts: SimOptions = {})
     }
     let total = 0;
     for (let m = -K; m < N; m++) {
-      // The share of opportunities the team can work this month. Deals already in progress are worked.
+      // The share of opportunities the team can work this month. Before the period, the team in place works the
+      // same share of the steady flow of opportunities, so a short team never closes more deals in progress than
+      // it could have worked, and a longer cycle can never raise the total by reaching back further.
       let worked = 1;
-      if (m >= 0 && perRep > 0) {
+      if (m < 0 && perRep > 0) {
+        let opps = 0;
+        for (let i = 0; i < C; i++) opps += leads[i]! * l2o[i]!;
+        const cap = reps * perRep;
+        if (opps > cap) worked = opps > 0 ? cap / opps : 1;
+      } else if (m >= 0 && perRep > 0) {
         let opps = 0;
         for (let i = 0; i < C; i++) {
           const c = channels[i]!;
@@ -201,7 +208,7 @@ export function simulate(plan: Plan, levers: Levers = {}, opts: SimOptions = {})
         if (m < 0) {
           // Leads from before the period count only if their deal had not closed by the start.
           if (m + lagBase[i]! < 0) continue;
-          expected = leads[i]! * l2o[i]! * o2w[i]!;
+          expected = leads[i]! * l2o[i]! * worked * o2w[i]!;
           size = deal[i]!;
         } else {
           if (paused[i]![m]) continue;

@@ -160,6 +160,7 @@
         <h1 id="s2-h" tabindex="-1">Your channels</h1>
         <p class="lede">For each number, give the lowest value you think is possible, your best guess, and the highest value you think is possible. The plan never picks a number outside those two edges, so do not type a bad month or a good month here. A wide range is fine: it is honest.</p>
         <section class="panel nudge" id="import-nudge" aria-labelledby="nudge-h" hidden></section>
+        <section class="panel nudge" id="currency-note" aria-labelledby="currency-note-h" hidden></section>
         <div class="field basics">
           <label for="plan-name">Plan name</label>
           <input id="plan-name" type="text" maxlength="80" autocomplete="off" />
@@ -310,7 +311,7 @@
           <summary>Use AI for sharper challenges (optional)</summary>
           <p class="hint">With your own Anthropic key, an AI plays the board. Your plan's numbers go from this browser straight to Anthropic, nothing else. Your key stays in this tab's memory unless you tick remember. Every number the AI quotes, in digits or in common words, must match a number in your plan about the same thing, or the line is dropped and listed under "Lines we dropped". A number written some other way can slip past the check, so the tick vouches only for the number it marks.</p>
           <div class="ai-grid">
-            <div class="field"><label for="ai-key">Anthropic API key</label><input id="ai-key" type="password" autocomplete="off" spellcheck="false" aria-describedby="ai-key-hint" /><p class="hint" id="ai-key-hint">Starts with sk-ant-. Each run costs a few cents on your Anthropic account.</p></div>
+            <div class="field"><label for="ai-key">Anthropic API key</label><input id="ai-key" type="password" autocomplete="off" spellcheck="false" aria-describedby="ai-key-hint" /><p class="hint" id="ai-key-hint">Starts with sk-ant-. Each time you ask the AI board it costs a few cents on your Anthropic account.</p></div>
             <div class="field"><label for="ai-model">Model</label><select id="ai-model" aria-describedby="ai-model-hint"></select><p class="hint" id="ai-model-hint">Opus reads your plan best and costs more. Haiku is cheaper and faster.</p></div>
           </div>
           <label class="switch"><input type="checkbox" id="ai-remember" /> <span>Remember my key on this device</span></label>

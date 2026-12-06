@@ -184,6 +184,13 @@ for (const [name, viewport] of SIZES) {
     if (!sheetText.includes('The decision we need')) problems.push(`${where}: the board page has no decision`);
     if (!sheetText.includes('What could knock it off course')) problems.push(`${where}: the board page has no what-ifs`);
     if (await wide(page)) problems.push(`${where}: step 6 scrolls sideways`);
+    // The board page is "one page": it must print on one A4 sheet and one US Letter sheet, with the page's own margins.
+    await page.waitForFunction(() => !document.querySelector('#sheet')?.textContent.includes('Still working'));
+    for (const format of ['A4', 'Letter']) {
+      const pdf = await page.pdf({ format, margin: { top: '14mm', bottom: '14mm', left: '14mm', right: '14mm' }, printBackground: true });
+      const pages = (pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) ?? []).length;
+      if (pages !== 1) problems.push(`${where}: the board page prints on ${pages} ${format} pages, not 1`);
+    }
     const [d] = await Promise.all([page.waitForEvent('download'), page.click('#save-plan-2')]);
     const planPath = await d.path();
     const saved = JSON.parse(await readFile(planPath, 'utf8'));
@@ -292,6 +299,37 @@ for (const [name, viewport] of SIZES) {
   }
 }
 
+// A plan with no spend: the odds say so in words, and no bogus "per $1" figure or unformatted money shows.
+{
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const page = await ctx.newPage();
+  const where = 'zero spend';
+  page.on('pageerror', (e) => problems.push(`${where}: page error ${e.message}`));
+  page.on('console', (m) => m.type() === 'error' && problems.push(`${where}: console error ${m.text()}`));
+  await page.goto(url);
+  await page.click('#start-example');
+  await waitOdds(page);
+  await nav(page, 2);
+  await page.evaluate(() => document.querySelectorAll('details.channel').forEach((d) => (d.open = true)));
+  const boxes = page.locator('input[aria-label^="Spend per month"]');
+  for (let i = 0; i < (await boxes.count()); i++) {
+    await boxes.nth(i).fill('0');
+    await boxes.nth(i).dispatchEvent('change');
+  }
+  await page.click('#to-3');
+  await waitOdds(page);
+  await page.waitForFunction(() => document.querySelector('#odds .odds-note')?.textContent.includes('Spend across the period: $0'));
+  const note = await page.textContent('#odds .odds-note');
+  if (!note.includes('No spend in this plan, so there is no spend per won deal or bookings per $1 to show.')) problems.push(`${where}: the odds note does not say there is no spend (${note})`);
+  if (/of spend per won deal|for every \$1/.test(note)) problems.push(`${where}: the odds note still quotes spend per won deal (${note})`);
+  const cells = await page.locator('#odds .returns tbody tr td:nth-child(5)').allTextContents();
+  if (!cells.length || cells.some((c) => c !== 'No spend')) problems.push(`${where}: spend per won deal cells are ${JSON.stringify(cells)}`);
+  const panel = await page.textContent('#odds');
+  if (/\$\d{4,}\.\d\d/.test(panel) || /\$\d+\.\d{3,}/.test(panel)) problems.push(`${where}: unformatted money on the odds panel`);
+  await ctx.close();
+  console.log(`Checked ${where}.`);
+}
+
 // The AI board room once, against a stand-in reply served inside the browser: the key goes only to the
 // AI provider's address, checked lines show with their check, the opinion is greyed, the made-up number is dropped.
 {
@@ -336,6 +374,10 @@ for (const [name, viewport] of SIZES) {
   const marks = await page.locator('#board mark.num-ok').allTextContents();
   if (!marks.some((m) => m.startsWith('$32K') && m.includes('matches your plan'))) problems.push(`${where}: the checked number is not marked inside its line (${JSON.stringify(marks)})`);
   if (await page.locator('#board .tag-checked').count()) problems.push(`${where}: a whole sentence still carries a green check tag`);
+  // The investor's line checks the same Events deal size as the CFO's, so it is left out once, and the hint says so.
+  const hint = (await page.textContent('#board > p.hint')) ?? '';
+  if (!hint.includes('1 line that repeated a number another seat had already checked was left out.')) problems.push(`${where}: the hint does not say a repeat was left out ("${hint}")`);
+  if (marks.filter((m) => m.startsWith('$32K')).length !== 1) problems.push(`${where}: the $32K check shows ${marks.filter((m) => m.startsWith('$32K')).length} times`);
   if (process.env.SHOTS) await page.locator('#board .persona').first().screenshot({ path: `${process.env.SHOTS}/ai-board.png` });
   if (await page.evaluate(() => Object.keys(localStorage).some((k) => localStorage.getItem(k)?.includes('sk-ant')))) problems.push(`${where}: the key was stored without "remember" ticked`);
   await ctx.close();

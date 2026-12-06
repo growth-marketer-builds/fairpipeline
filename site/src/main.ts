@@ -11,7 +11,7 @@ import { snapshot, warnBeforeLeaving } from '../../src/engine/unsaved.js';
 import { LIMITS } from '../../src/engine/limits.js';
 import { checkBox, firstBadBox } from './boxes.js';
 import { NARROW } from './charts.js';
-import { aiKey, plan, money, announce, setAiKey, state } from './state.js';
+import { aiKey, plan, money, announce, setAiKey, setCurrencyNote, state } from './state.js';
 import { renderStepper, go, renderPlanBar, setPlan, changed, refresh } from './steps.js';
 import { renderPreview, startExample, startImport, useImport, setPending } from './start-step.js';
 import { showProblems, addChannel } from './channels-step.js';
@@ -37,7 +37,13 @@ function wire() {
       $('start-status').textContent = 'That file is over 20 MB. Export only the deals and columns you need.';
       return;
     }
-    startImport(await f.text(), f.name);
+    try {
+      $('start-status').textContent = '';
+      startImport(await f.text(), f.name);
+    } catch (err) {
+      const why = err instanceof RangeError ? 'it is too large to work through in the browser. Try a file with fewer rows or columns' : (err as Error)?.message || 'something went wrong while reading it';
+      $('start-status').textContent = `We couldn't read that file: ${why}.`.replace(/\.\.$/, '.');
+    }
   });
   $('try-example-csv').addEventListener('click', () => startImport(orrinvaleDealsCsv(), 'orrinvale-deals-2026.csv'));
   $('download-example-csv').addEventListener('click', () => download('orrinvale-deals-2026.csv', orrinvaleDealsCsv(), 'text/csv'));
@@ -133,6 +139,7 @@ function wire() {
   });
   $('p-currency').addEventListener('change', (e) => {
     plan().currency = (e.target as HTMLSelectElement).value as Plan['currency'];
+    setCurrencyNote(null);
     changed();
     renderTargetFields();
     void refresh();

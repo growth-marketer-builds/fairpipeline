@@ -1,5 +1,6 @@
 // The one-click what-ifs. Each is a set of levers, so they stack and a custom one is the same shape.
 import { simulate, SPEND_RETURN, stack, type SimOptions } from './simulate.js';
+import { plural } from './format.js';
 import type { Levers, Plan, Scenario, SimResult } from './types.js';
 
 // The budget cut's words come from the same rule the runs use: leads move with spend to the power SPEND_RETURN.
@@ -10,7 +11,7 @@ export const PRESETS: Scenario[] = [
   {
     id: 'budget-cut',
     label: 'Budget cut 20%',
-    says: `Spend falls ${CUT * 100}% on every channel. Leads from paid channels fall about ${leadsFall}%, because the dollars cut first are the ones that bought the fewest leads.`,
+    says: `Spend falls ${CUT * 100}% on every channel. Leads from paid channels fall about ${leadsFall}%, because the spend cut first is the spend that bought the fewest leads.`,
     levers: { spendPct: -CUT },
   },
   {
@@ -81,7 +82,7 @@ export function customScenario(label: string, levers: Levers): Scenario {
   if (levers.dealSizePct) bits.push(`deal size ${pct(levers.dealSizePct)}`);
   if (levers.winRatePct) bits.push(`win rate ${pct(levers.winRatePct)}`);
   if (levers.cycleDays) bits.push(`sales cycle ${levers.cycleDays > 0 ? 'longer' : 'shorter'} by ${Math.abs(levers.cycleDays)} days`);
-  if (levers.extraReps) bits.push(`${levers.extraReps > 0 ? 'add' : 'lose'} ${Math.abs(levers.extraReps)} ${Math.abs(levers.extraReps) === 1 ? 'rep' : 'reps'}`);
+  if (levers.extraReps) bits.push(`${levers.extraReps > 0 ? 'add' : 'lose'} ${plural(Math.abs(levers.extraReps), 'rep')}`);
   if (levers.priceRise) bits.push(`price ${pct(levers.priceRise)}`);
   for (const s of levers.slower ?? []) bits.push(`one channel ${s.days} days slower`);
   for (const p of levers.pause ?? []) bits.push(`${p.channel === 'best' ? 'best channel' : 'one channel'} off for ${p.months} months`);

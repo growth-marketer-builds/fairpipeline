@@ -65,8 +65,10 @@ more than a quarter of months are over the limit, the odds step says so first. E
 count from their ramp month on; reps who leave (a negative number) are gone from the first month.
 
 **Deals in progress.** When the plan says the channels were already running, leads from months before the
-start count too, as long as their deals would land inside the period. They use the plan's own values and
-are always worked; only a longer cycle (or a slower channel) moves them. A shorter cycle speeds up new
+start count too, as long as their deals would land inside the period. They use the plan's own values, and
+the team in place works the same share of them as of a steady month, so a short team never closes more of
+them than it could have worked and a longer cycle never raises the total by reaching further back. Only a
+longer cycle (or a slower channel) moves them. A shorter cycle speeds up new
 deals only: a deal already in progress keeps its own pace, so a what-if can never pile the whole pipeline
 into the first month.
 
@@ -107,7 +109,7 @@ with the same runs, and 4,000 keeps the page quick on a phone.
   how far the chance moves.
 - **The board page:** commit is the amount 80% of runs reach (P20 of the totals), stretch the amount 20%
   of runs reach (P80). The three are listed in order of size, so a target below the commit or above the
-  stretch shows where it falls, and a chance under 0.5% or over 99.5% is said as "no run" or "every run". The decision line names the assumption whose fix moves the odds most.
+  stretch shows where it falls, and a chance under 0.5% or over 99.5% is said as "No possible year reaches it" or "Every possible year reaches it". The decision line names the assumption whose fix moves the odds most.
 
 ## What-ifs
 
@@ -238,8 +240,8 @@ number alone. Within those rules, these forms get a reason of their own:
   in January", "320 leads by March", "Every month there is a 75% chance", "Your monthly spend is $1.37M",
   "$18,000 a month", "$18,000 per annum" or "$18,000 per seat" for a deal size, "320 leads across the whole
   year" (the plan's leads are per month), "$6.4M a rep", "323 deals per channel", "for each of the 11 reps",
-  "Each rep has a 75% chance", "Reps each win 323 deals", "The average deal is $8.23M", "A rep's average
-  result is $8.23M", "323 deals this quarter", "Wins per month: 323". A period said
+  "Each rep has a 75% chance", "Reps each win 323 deals", "The average deal is $8.22M", "A rep's average
+  result is $8.22M", "323 deals this quarter", "Wins per month: 323". A period said
   anywhere else in the sentence is the AI's words and does not count: "Monthly leads give a 75% chance",
   "Adding up each month gives 323 won deals", "75% chance of hitting the target in every single quarter" and
   "Losing the best channel for a quarter gives a 58% chance" keep the tick;

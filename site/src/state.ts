@@ -5,6 +5,7 @@ import { type Plan, type Scenario, type SimResult, type Swing } from '../../src/
 import { type ChannelHistory } from '../../src/csv/history.js';
 import { type Objection } from '../../src/board/evidence.js';
 import { sayFor } from '../../src/board/fixed.js';
+import { plural } from '../../src/engine/format.js';
 import { $ } from './dom.js';
 import { moneyUi } from '../../src/board/display.js';
 
@@ -14,7 +15,7 @@ export const TRIALS = 4000;
 export const margin = (b: SimResult) => {
   // Rounded up, so the margin shown is never smaller than the real one.
   const n = Math.max(1, Math.ceil(196 * Math.sqrt((b.pHit * (1 - b.pHit)) / b.trials)));
-  return n === 1 ? '1 point' : `${n} points`;
+  return plural(n, 'point');
 };
 /** The sales team's cost across the period, or 0 when no cost per rep is given. */
 export const teamCost = (p: Plan) => (p.team.costPerRep ?? 0) * p.team.reps * p.months;
@@ -51,6 +52,10 @@ export const state: State = { plan: null, step: 1, base: null, scenarios: null, 
  */
 export let nudge: { won: number; deals: number; to: Date } | null = null;
 export const setNudge = (v: typeof nudge) => { nudge = v; };
+
+/** Set when a file's amounts are in another currency than the plan: shown as a note on step 2 until closed or the currency is changed. */
+export let currencyNote: string | null = null;
+export const setCurrencyNote = (v: string | null) => { currencyNote = v; };
 
 /** The visitor's key, kept in this tab's memory. Saved to the device only if they tick remember. */
 export let aiKey = '';

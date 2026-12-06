@@ -12,7 +12,8 @@
 //   worked share          = min(1, capacity / expected opportunities that month); capacity = reps x opps per rep,
 //                           with extra reps counted from the ramp month on; no limit when opps per rep is 0
 //   deals in progress     = when already running, leads from month m < 0 count if m + base lag >= 0;
-//                           they use plan values with no what-if except the longer cycle, and are always worked
+//                           they use plan values with no what-if except the longer cycle, and the team in place works the
+//                           same share of them as of a steady month
 //   paid channels         = leads x (1 + spend change)^0.7, so spend has diminishing returns
 //   growth                = a channel's leads in month m (from 0) are x (1 + growth)^m
 //   in progress, sooner   = a shorter cycle applies to new deals only: a deal in progress keeps its own lag
@@ -185,7 +186,13 @@ function oneRun(plan, levers, values, paused, count) {
   const priceWin = values.priceWin ?? 1;
   for (let m = -K; m < N; m++) {
     let worked = 1;
-    if (m >= 0 && plan.team.oppsPerRep > 0) {
+    if (m < 0 && plan.team.oppsPerRep > 0) {
+      // Before the period the team in place works the same share of the steady flow.
+      let opps = 0;
+      for (const c of on) opps += values.get(c.id).leads * values.get(c.id).leadToOpp;
+      const cap = reps * plan.team.oppsPerRep;
+      if (opps > cap) worked = cap / opps;
+    } else if (m >= 0 && plan.team.oppsPerRep > 0) {
       let opps = 0;
       for (const c of on) {
         if (paused.get(c.id).has(m)) continue;
@@ -204,7 +211,7 @@ function oneRun(plan, levers, values, paused, count) {
       let size;
       if (m < 0) {
         if (m + baseLag < 0) continue;
-        mean = v.leads * v.leadToOpp * v.oppToWin;
+        mean = v.leads * v.leadToOpp * worked * v.oppToWin;
         size = v.deal;
       } else {
         if (paused.get(c.id).has(m)) continue;

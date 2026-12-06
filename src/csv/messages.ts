@@ -24,6 +24,18 @@ export interface ImportNotes {
   canCompare: boolean;
 }
 
+/** False when the text is mostly NUL, replacement or other control characters, as a renamed picture or zip file is. */
+export function looksLikeText(text: string): boolean {
+  const sample = text.slice(0, 20_000);
+  if (!sample) return true;
+  let bad = 0;
+  for (let i = 0; i < sample.length; i++) {
+    const c = sample.charCodeAt(i);
+    if (c === 0xfffd || (c < 32 && c !== 9 && c !== 10 && c !== 13)) bad++;
+  }
+  return bad / sample.length < 0.02;
+}
+
 /** What the confirm screen says about the rows read, skipped and repeated, and whether there is anything to use. */
 export function importNotes(read: ReadResult): ImportNotes {
   const unread = read.skipped.filter((x) => x.why === 'nothing to read in this row').length;
@@ -40,12 +52,12 @@ export function importNotes(read: ReadResult): ImportNotes {
   const dateHelp = badDate.length ? `Dates we can read look like ${DATE_EXAMPLES}.${example ? ` For example, "${example}" in row ${badDate[0]!.row} was not read.` : ''} Change those dates in your file, or pick another column.` : null;
   const rangeExample = outOfRange[0]?.why.match(/"(.*)"/)?.[1];
   const rangeHelp = outOfRange.length ? `${rows(outOfRange.length)} ${outOfRange.length === 1 ? 'was' : 'were'} left out because a date was before 1990 or more than a year after today. Those dates are usually typing mistakes.${rangeExample ? ` For example, "${rangeExample}" in row ${outOfRange[0]!.row}.` : ''} Fix them in your file if the deals are real.` : null;
-  const duplicateWarning = read.duplicates ? `${rows(read.duplicates)} ${read.duplicates === 1 ? 'is' : 'are'} an exact copy of another row. Each one is counted as a separate deal, so repeats make win rates look more certain than they are. Remove them from your file if they are not real.` : null;
+  const duplicateWarning = read.duplicates && read.deals.length ? `${rows(read.duplicates)} ${read.duplicates === 1 ? 'is' : 'are'} an exact copy of another row. Each one is counted as a separate deal, so repeats make win rates look more certain than they are. Remove them from your file if they are not real.` : null;
   const won = read.deals.filter((d) => d.outcome === 'won').length;
   const lost = read.deals.filter((d) => d.outcome === 'lost').length;
   let nothingToUse: string | null = null;
   if (!read.deals.length) nothingToUse = 'No deals could be read from this file, so there is nothing to use. Check the columns above, then try again.';
-  else if (won + lost === 0) nothingToUse = `0 won and 0 lost deals were read, so there are no win rates or deal sizes to use. We read won and lost from words such as Won, Lost, Closed Won and Closed Lost, in English only. Pick the column that holds the result, or change the words in your file.`;
+  else if (won + lost === 0) nothingToUse = `0 won and 0 lost deals were read, so there are no win rates or deal sizes to use. We read won and lost from words such as Won, Lost, Closed Won and Closed Lost, in English, German, Spanish, French, Portuguese, Italian or Dutch. Pick the column that holds the result, or change the words in your file.`;
   return { rowsNote, dateHelp, rangeHelp, duplicateWarning, nothingToUse, canFill: won + lost > 0, canCompare: read.deals.length > 0 };
 }
 

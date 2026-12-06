@@ -1,5 +1,5 @@
 // Step 3: the chance of hitting the target, and what each channel returns.
-import { currencySymbol, paybackMonths, pct } from '../../src/engine/format.js';
+import { currencySymbol, paybackMonths, pct, plural } from '../../src/engine/format.js';
 import { type Lever, type SimResult, type Swing } from '../../src/engine/types.js';
 import { $, h } from './dom.js';
 import { landingChart, movesList, spreadChart } from './charts.js';
@@ -12,7 +12,7 @@ export function renderTargetFields() {
   if (!state.targetError) $<HTMLInputElement>('p-target').value = money(p.target).replace(/^[$£€]/, '');
   $<HTMLInputElement>('p-start').value = p.startMonth;
   $<HTMLSelectElement>('p-months').value = String(p.months);
-  if (![...$<HTMLSelectElement>('p-months').options].some((o) => o.value === String(p.months))) $<HTMLSelectElement>('p-months').append(h('option', { value: String(p.months), selected: true }, `${p.months} months`));
+  if (![...$<HTMLSelectElement>('p-months').options].some((o) => o.value === String(p.months))) $<HTMLSelectElement>('p-months').append(h('option', { value: String(p.months), selected: true }, plural(p.months, 'month')));
   $<HTMLSelectElement>('p-currency').value = p.currency;
 }
 
@@ -34,22 +34,22 @@ export function renderOdds() {
         h('li', {}, h('span', { class: 'b-label' }, 'A good year'), h('span', { class: 'b-value' }, money(b.p90)), h('span', { class: 'b-what' }, 'P90: 1 possible year in 10 is higher')),
       ),
       b.overCapacity > 0.25
-        ? h('p', { class: 'odds-warn' }, h('b', {}, 'Your team is the limit. '), `In ${pct(b.overCapacity)} of months there are more opportunities than ${p.team.reps} ${p.team.reps === 1 ? 'rep' : 'reps'} can work, and an opportunity nobody works is counted as lost. Add reps on the Channels step, or try "Hire two more sales reps" on the next step.`)
+        ? h('p', { class: 'odds-warn' }, h('b', {}, 'Your team is the limit. '), `In ${pct(b.overCapacity)} of months there are more opportunities than ${plural(p.team.reps, 'rep')} can work, and an opportunity nobody works is counted as lost. Add reps on the Channels step, or try "Hire two more sales reps" on the next step.`)
         : '',
-      h('p', { class: 'odds-note' }, `Spend across the period: ${money(b.spend)}. About ${Math.round(b.wins)} won deals, so ${money(b.spend / Math.max(b.wins, 1))} of spend per won deal and ${perUnit(b.mean / Math.max(b.spend, 1))} of new bookings for every ${currencySymbol(p.currency)}1 of spend.${teamCost(p) > 0 ? ` With the sales team's ${money(teamCost(p))}, it is ${money((b.spend + teamCost(p)) / Math.max(b.wins, 1))} per won deal in all.` : ''}${b.overCapacity > 0.05 && b.overCapacity <= 0.25 ? ` In ${pct(b.overCapacity)} of months there are more opportunities than your team can work.` : ''}`),
+      h('p', { class: 'odds-note' }, `Spend across the period: ${money(b.spend)}. About ${Math.round(b.wins)} won deals${b.spend > 0 ? `, so ${money(b.spend / Math.max(b.wins, 1))} of spend per won deal and ${perUnit(b.mean / b.spend)} of new bookings for every ${currencySymbol(p.currency)}1 of spend.` : '. No spend in this plan, so there is no spend per won deal or bookings per ' + currencySymbol(p.currency) + '1 to show.'}${teamCost(p) > 0 ? ` With the sales team's ${money(teamCost(p))}, it is ${money((b.spend + teamCost(p)) / Math.max(b.wins, 1))} per won deal in all.` : ''}${b.overCapacity > 0.05 && b.overCapacity <= 0.25 ? ` In ${pct(b.overCapacity)} of months there are more opportunities than your team can work.` : ''}`),
     ),
     returnsTable(b),
   );
   $('landing').replaceChildren(landingChart(b.monthly, money, p.target));
   $('spread').replaceChildren(spreadChart(b.totals, p.target, money));
   if (state.swings) {
-    const value = (sw: Swing, v: number) => (sw.input === 'reps' ? `${v} ${v === 1 ? 'rep' : 'reps'}` : say().value(sw.input as Lever, v));
+    const value = (sw: Swing, v: number) => (sw.input === 'reps' ? plural(v, 'rep') : say().value(sw.input as Lever, v));
     $('moves').replaceChildren(movesList(state.swings, b.pHit * 100, value, 8, money));
   } else $('moves').replaceChildren(h('p', { class: 'status' }, 'Working out what moves the odds…'));
 }
 
 /** Money back per 1 of spend, such as "$5.80". */
-const perUnit = (v: number) => `${currencySymbol(plan().currency)}${v.toFixed(2)}`;
+const perUnit = (v: number) => (v >= 1000 ? money(v) : `${currencySymbol(plan().currency)}${v.toFixed(2)}`);
 
 /** Payback in words, from the engine's rule. */
 function payback(spend: number, bookings: number, gm: number): string {
@@ -87,7 +87,7 @@ function returnsTable(r: SimResult): HTMLElement {
               h('td', { class: 'num' }, money(c.mean)),
               h('td', { class: 'num' }, money(c.spend)),
               h('td', { class: 'num' }, String(Math.round(c.wins))),
-              h('td', { class: 'num' }, c.wins >= 0.5 ? money(c.spend / c.wins) : 'No wins'),
+              h('td', { class: 'num' }, c.spend <= 0 ? 'No spend' : c.wins >= 0.5 ? money(c.spend / c.wins) : 'No wins'),
               h('td', { class: 'num' }, c.spend > 0 ? perUnit(c.mean / c.spend) : 'No spend'),
               gm ? h('td', { class: 'num' }, payback(c.spend, c.mean, gm)) : '',
             ),

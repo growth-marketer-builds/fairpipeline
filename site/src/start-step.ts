@@ -1,15 +1,15 @@
 // Step 1: start from the example or import a file of past deals.
 import { simulate } from '../../src/engine/simulate.js';
-import { importNotes, thinNote } from '../../src/csv/messages.js';
+import { importNotes, looksLikeText, thinNote } from '../../src/csv/messages.js';
 import { blankPlan, KIND_LABEL } from '../../src/engine/plan.js';
-import { pct, rate, money as fmtMoney } from '../../src/engine/format.js';
+import { pct, rate, plural, money as fmtMoney } from '../../src/engine/format.js';
 import { type ChannelKind, type Plan } from '../../src/engine/types.js';
 import { ORRINVALE_PLAN } from '../../src/samples/orrinvale.js';
 import { orrinvaleDealsCsv } from '../../src/samples/deals.js';
 import { parseCsv, type DateOrder } from '../../src/csv/read.js';
 import { applyHistory, attachHistory, defaultTargets, FIELD_LABEL, guessColumns, readDeals, summarise, type Field, type Mapping } from '../../src/csv/history.js';
 import { $, h } from './dom.js';
-import { state, plan, money, announce, setNudge } from './state.js';
+import { state, plan, money, announce, setNudge, setCurrencyNote } from './state.js';
 import { go, markUnsaved, setPlan } from './steps.js';
 import { lastYearWon } from './channels-step.js';
 
@@ -50,6 +50,10 @@ export let pending: PendingImport | null = null;
 export const setPending = (v: PendingImport | null) => { pending = v; };
 
 export function startImport(text: string, name: string) {
+  if (!looksLikeText(text)) {
+    $('start-status').textContent = 'This does not look like a CSV file. Export your deals as a CSV from your CRM and choose that file.';
+    return;
+  }
   const rows = parseCsv(text, { keepBlank: true });
   const headerAt = rows.findIndex((r) => r.some((c) => c));
   if (headerAt < 0 || rows.length - headerAt < 2) {
@@ -78,7 +82,7 @@ function renderImport() {
   const openNote = openN
     ? ` ${openN.toLocaleString('en-US')} ${openN === 1 ? 'deal is' : 'deals are'} still open: ${openN === 1 ? 'it counts' : 'they count'} toward opportunities a month, not toward win rates, deal sizes or days to close. Deals already in progress are covered by the "already running" switch on the Channels step.`
     : '';
-  $('import-summary').textContent = `${p.name}: ${read.deals.length.toLocaleString('en-US')} deals read${rowsNote}.${openNote} ${
+  $('import-summary').textContent = `${p.name}: ${plural(read.deals.length, 'deal')} read${rowsNote}.${openNote} ${
     notes.nothingToUse ? '' : unsure.size || askDates ? 'Look at the items marked "Please check" below before you go on.' : 'Every column matched a known export. Have a look before you go on.'
   }`.trim();
   $('import-warnings').replaceChildren(...[notes.nothingToUse, notes.duplicateWarning, notes.dateHelp, notes.rangeHelp].filter((t): t is string => !!t).map((t) => h('p', { class: 'odds-warn', role: 'alert' }, t)));
@@ -206,6 +210,7 @@ export function useImport(fill: boolean) {
   const read = readDeals(pending.rows, pending.mapping, pending.dateOrder);
   const currency = read.currency;
   setNudge(null);
+  setCurrencyNote(null);
   if (fill && starter) setNudge(lastYearWon(read.deals));
   if (fill) {
     const r = applyHistory(base, state.history, state.targets);
@@ -229,7 +234,7 @@ export function useImport(fill: boolean) {
   } else {
     if (!state.plan) setPlan(base, { keepHistory: true });
     state.byChannel = attachHistory(plan(), state.history, state.targets);
-    if (currency && currency !== plan().currency) announce(`Your file's amounts are in ${currency} and your plan is in ${plan().currency}. Compare deal sizes with that in mind, or change the plan's currency on step 1.`);
+    if (currency && currency !== plan().currency) setCurrencyNote(`Your file's amounts are in ${currency} and your plan is in ${plan().currency}. Compare deal sizes with that in mind, or change the plan's currency on the Odds step (step 3).`);
   }
   pending = null;
   $('import').hidden = true;

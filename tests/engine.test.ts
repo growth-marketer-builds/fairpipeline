@@ -232,7 +232,7 @@ describe('what-ifs', () => {
   it('reps who leave cut capacity from the first month', () => {
     const tight = { ...ORRINVALE_PLAN, team: { reps: 5, oppsPerRep: 12, rampMonths: 3 } };
     const base2 = simulate(tight, {}, { trials: 2000 });
-    expect(simulate(tight, { extraReps: -2 }, { trials: 2000 }).pHit).toBeLessThan(base2.pHit);
+    expect(simulate(tight, { extraReps: -2 }, { trials: 2000 }).p50).toBeLessThan(base2.p50);
   });
 
   it('the best channel is the one with the most revenue on average', () => {
@@ -374,5 +374,33 @@ describe('payback', () => {
     expect(readPlan({ ...ORRINVALE_PLAN, grossMargin: 0.78 }).grossMargin).toBe(0.78);
     expect(readPlan({ ...ORRINVALE_PLAN, grossMargin: 4 }).grossMargin).toBe(1);
     expect(readPlan({ ...ORRINVALE_PLAN, grossMargin: -1 }).grossMargin).toBeUndefined();
+  });
+});
+
+describe('deals in progress and a short team', () => {
+  // Added after the final audit on 6 December 2026: deals already in progress were always worked, so with a short
+  // team a longer sales cycle reached further back and raised the total.
+  it('a longer cycle never raises the total when the team is the limit', () => {
+    const one = {
+      ...ORRINVALE_PLAN,
+      alreadyRunning: true,
+      market: 0,
+      team: { reps: 1, oppsPerRep: 5, rampMonths: 3 },
+      // Every input fixed, so the totals differ only by the cycle, not by which random draws each one used.
+      channels: [
+        {
+          ...ORRINVALE_PLAN.channels[0]!,
+          on: true,
+          leads: { low: 300, likely: 300, high: 300 },
+          leadToOpp: { low: 0.1, likely: 0.1, high: 0.1 },
+          oppToWin: { low: 0.2, likely: 0.2, high: 0.2 },
+          dealSize: { low: 20000, likely: 20000, high: 20000 },
+        },
+      ],
+    };
+    const at = (days: number) =>
+      simulate({ ...one, channels: [{ ...one.channels[0]!, daysToClose: { low: days, likely: days, high: days } }] }, {}, { trials: 200, noise: false }).mean;
+    const totals = [60, 90, 120, 150].map(at);
+    for (let i = 1; i < totals.length; i++) expect(totals[i]!).toBeLessThanOrEqual(totals[i - 1]! + 1e-6);
   });
 });

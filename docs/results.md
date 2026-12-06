@@ -40,33 +40,33 @@ points on the chance, and on P10, P50 and P90 within 3% of the middle result (P5
 | `one-price` | deals worth 10% more, 5% fewer won | 100.0% | 100.0% | $575K | $575K |
 | `one-price-loss` | price up 10% with a break-even loss: 10% fewer won | 0.0% | 0.0% | $544K | $544K |
 | `one-slower` | one channel 30 days slower acts like a longer cycle for that channel | 0.0% | 0.0% | $550K | $550K |
-| `orrinvale` |  | 73.7% | 74.0% | $8.15M | $8.13M |
-| `orrinvale-cut` |  | 62.0% | 62.3% | $7.64M | $7.65M |
+| `orrinvale` |  | 73.7% | 74.2% | $8.15M | $8.13M |
+| `orrinvale-cut` |  | 62.0% | 62.3% | $7.64M | $7.63M |
 | `orrinvale-dry` |  | 58.2% | 58.1% | $7.49M | $7.48M |
-| `orrinvale-reps` |  | 73.7% | 74.7% | $8.16M | $8.17M |
-| `orrinvale-longer` |  | 57.0% | 57.5% | $7.43M | $7.45M |
-| `orrinvale-smaller` |  | 50.0% | 49.3% | $7.20M | $7.18M |
-| `orrinvale-price` |  | 79.1% | 79.3% | $8.43M | $8.42M |
-| `orrinvale-stacked` |  | 43.6% | 43.8% | $6.98M | $6.99M |
+| `orrinvale-reps` |  | 73.7% | 73.7% | $8.16M | $8.15M |
+| `orrinvale-longer` |  | 57.0% | 57.4% | $7.43M | $7.45M |
+| `orrinvale-smaller` |  | 49.9% | 49.4% | $7.20M | $7.18M |
+| `orrinvale-price` |  | 79.1% | 79.3% | $8.43M | $8.41M |
+| `orrinvale-stacked` |  | 43.6% | 43.5% | $6.98M | $6.99M |
 | `no-limit` |  | 84.0% | 84.2% | $8.15M | $8.14M |
 | `no-limit-longer` |  | 60.6% | 60.9% | $7.44M | $7.45M |
 | `no-limit-stacked` |  | 13.1% | 13.5% | $6.29M | $6.30M |
 | `quarter` |  | 91.6% | 91.5% | $599K | $595K |
 | `quarter-longer` |  | 45.4% | 45.2% | $281K | $279K |
 | `no-limit-slower` |  | 78.8% | 79.5% | $7.95M | $7.97M |
-| `orrinvale-sooner` | a shorter cycle speeds up new deals only; deals in progress keep their pace | 86.0% | 86.6% | $8.86M | $8.90M |
+| `orrinvale-sooner` | a shorter cycle speeds up new deals only; deals in progress keep their pace | 86.0% | 86.4% | $8.86M | $8.86M |
 | `no-limit-growing` |  | 74.6% | 75.2% | $7.82M | $7.83M |
-| `orrinvale-slower` |  | 69.2% | 69.1% | $7.93M | $7.93M |
-| `tight-team` |  | 62.4% | 62.3% | $5.24M | $5.24M |
-| `tight-team-reps` |  | 94.2% | 94.2% | $6.32M | $6.32M |
-| `tight-team-lose-reps` | two reps leave at the start | 4.2% | 4.1% | $3.87M | $3.87M |
-| `orrinvale-price-rise` | the price loss is drawn per run | 72.2% | 72.6% | $8.08M | $8.09M |
-| `orrinvale-no-market` | channels move on their own | 84.0% | 84.3% | $8.14M | $8.14M |
-| `orrinvale-strong-market` | one market moves every channel together | 67.1% | 67.7% | $8.13M | $8.16M |
+| `orrinvale-slower` |  | 69.2% | 69.3% | $7.93M | $7.92M |
+| `tight-team` |  | 20.8% | 20.0% | $4.45M | $4.44M |
+| `tight-team-reps` |  | 75.3% | 75.0% | $5.53M | $5.53M |
+| `tight-team-lose-reps` | two reps leave at the start | 0.0% | 0.0% | $3.08M | $3.07M |
+| `orrinvale-price-rise` | the price loss is drawn once per possible year | 72.2% | 73.1% | $8.08M | $8.10M |
+| `orrinvale-no-market` | channels move on their own | 84.0% | 84.1% | $8.14M | $8.14M |
+| `orrinvale-strong-market` | one market moves every channel together | 67.1% | 67.5% | $8.13M | $8.13M |
 
-Why `orrinvale` reads 73.7% here and 75% in the demo: the demo runs the plan 4,000 times with its one fixed
-seed, and this table runs it 20,000 times with other seeds. The gap is the sampling margin the odds step and
-the board page show under the chance, which is under 2 points at 4,000 runs.
+Why `orrinvale` reads 73.7% here and 75% in the demo: the demo plays the plan out as 4,000 possible years with its one fixed
+seed, and this table plays out 20,000 with other seeds. The gap is the sampling margin the odds step and
+the board page show under the chance, which is under 2 points at 4,000 possible years.
 
 The same author wrote both models, so they catch coding and sampling mistakes, not a rule written down
 wrongly in the method. The hand-worked plans and the exact averages cover that.

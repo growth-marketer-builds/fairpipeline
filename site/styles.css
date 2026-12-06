@@ -1728,12 +1728,44 @@ th.num {
   .step:not([data-step='6']) {
     display: none !important;
   }
-  main {
+  main,
+  main.wrap {
     padding: 0;
   }
   .wrap {
     max-width: none;
     padding: 0;
+  }
+  /* The page is narrow enough to count as a phone, so the stacked phone layouts are undone here. */
+  .sheet .headline {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin: 8px 0;
+  }
+  .sheet .headline .commit {
+    padding: 8px 10px;
+  }
+  .sheet .headline .v {
+    font-size: 1.5rem;
+  }
+  .sheet .ask {
+    margin-bottom: 8px;
+  }
+  .sheet h3 {
+    break-after: avoid;
+    margin-top: 8px;
+  }
+  .sheet-cols {
+    margin-top: 8px;
+    gap: 14px;
+  }
+  .sheet .chart {
+    max-height: 50mm;
+    width: auto;
+    max-width: 100%;
+  }
+  .sheet .sheet-foot {
+    margin-top: 8px;
   }
   .sheet {
     margin: 0;
@@ -1769,7 +1801,6 @@ th.num {
     break-inside: avoid;
   }
   @page {
-    size: A4;
     margin: 14mm;
   }
 }
@@ -1820,6 +1851,7 @@ th.num {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 120px));
   gap: 12px;
+  align-items: end; /* a label that wraps at a narrow width must not lift its box off the line */
 }
 
 /* Board page: commit, target and stretch first, then the ask */
