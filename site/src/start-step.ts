@@ -51,12 +51,17 @@ export const setPending = (v: PendingImport | null) => { pending = v; };
 
 export function startImport(text: string, name: string) {
   if (!looksLikeText(text)) {
+    // A refused file never leaves the last file's panel open with its "Fill my plan" button.
+    pending = null;
+    $('import').hidden = true;
     $('start-status').textContent = 'This does not look like a CSV file. Export your deals as a CSV from your CRM and choose that file.';
     return;
   }
   const rows = parseCsv(text, { keepBlank: true });
   const headerAt = rows.findIndex((r) => r.some((c) => c));
   if (headerAt < 0 || rows.length - headerAt < 2) {
+    pending = null;
+    $('import').hidden = true;
     $('start-status').textContent = 'That file has no rows to read. Check it is a CSV export of deals.';
     return;
   }

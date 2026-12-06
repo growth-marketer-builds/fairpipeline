@@ -5,7 +5,7 @@ There are no tagged releases yet. Everything below is unreleased.
 ## Unreleased
 
 - Fixes from the final review: deals already in progress are worked by the same share of the team as a steady
-  month, so a longer sales cycle never raises the total; the board room leaves out a line that repeats a number
+  month, so a longer sales cycle no longer raises the total of a short team (with growth on, a small effect under half a point can remain); the board room leaves out a line that repeats a number
   another seat already checked, and says how many; the board page prints on one A4 or Letter page; a plan with
   no spend says so instead of showing $0 per deal; a 150,000-row deals file reads in about a second; a file that
   is not a CSV gets a plain message; AI errors read as one plain sentence; the currency note is visible; and

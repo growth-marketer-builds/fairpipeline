@@ -131,8 +131,11 @@ export function renderSheet() {
         ),
       ),
     ),
-    h('h3', {}, 'Assumptions (likely values per month)'),
-    p.channels.some((c) => c.on && c.growth) ? h('p', { class: 'hint' }, 'Leads show the first month, then how much they grow or shrink each month after it.') : '',
+    h(
+      'div',
+      { class: 'assumptions' },
+      h('h3', {}, 'Assumptions (likely values per month)'),
+      p.channels.some((c) => c.on && c.growth) ? h('p', { class: 'hint' }, 'Leads show the first month, then how much they grow or shrink each month after it.') : '',
     h(
       'div',
       { class: 'table-wrap', tabindex: 0, role: 'region', 'aria-label': 'Assumptions' },
@@ -148,6 +151,7 @@ export function renderSheet() {
             .map((c) => h('tr', {}, h('th', { scope: 'row' }, c.name), h('td', { class: 'num' }, money(c.spend.likely)), h('td', { class: 'num' }, `${Math.round(c.leads.likely)}${c.growth ? `, ${c.growth > 0 ? '+' : '-'}${+(Math.abs(c.growth) * 100).toFixed(1)}% a month` : ''}`), h('td', { class: 'num' }, rate(c.leadToOpp.likely)), h('td', { class: 'num' }, rate(c.oppToWin.likely)), h('td', { class: 'num' }, money(c.dealSize.likely)), h('td', { class: 'num' }, String(Math.round(c.daysToClose.likely))))),
         ),
       ),
+    ),
     ),
     h('p', { class: 'sheet-foot' }, `Made with FairPipeline on ${today}. Every result here comes from ${b.trials.toLocaleString('en-US')} possible years, each with every number picked from its low, likely and high range. The chance is the share of those years that reach the target. It shows what these assumptions add up to; it is not a forecast.`),
   );

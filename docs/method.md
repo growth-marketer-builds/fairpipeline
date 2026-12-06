@@ -28,13 +28,13 @@ more leads than the month before, starting from the plan's own numbers in the fi
 number of reps, the new opportunities one rep can work in a month, and the months before a new rep works
 a full load. Setting opportunities per rep to 0 leaves the team out.
 
-## One run
+## One possible year
 
-Each run picks one value for every input of every channel from its range, using a triangular spread: the
+Each possible year picks one value for every input of every channel from its range, using a triangular spread: the
 likely value is the most common, and nothing falls outside low and high, which are the lowest and highest values you think are possible. Those values hold for the whole
-run, the way a real year has one win rate, not a new one each month.
+possible year, the way a real year has one win rate, not a new one each month.
 
-**The market.** A bad year rarely hits one channel alone. Each run also draws one shared market value m
+**The market.** A bad year rarely hits one channel alone. Each possible year also draws one shared market value m
 from the normal curve. With the plan's market setting r (0, 0.5 by default, or 0.8), each channel's win
 rate, lead to opportunity and deal size are read at the share `Phi(r x m + sqrt(1 - r^2) x z)` of their
 range, where z is that input's own normal draw, and days to close at `Phi(-r x m + sqrt(1 - r^2) x z)`,
@@ -50,7 +50,7 @@ leads x lead-to-opportunity x worked share x min(1, win rate x win change)
 ```
 
 The number of wins that month is then drawn from a Poisson count around that average, so small channels
-are lumpier than big ones. Each win is worth the run's deal size. It lands this many months later:
+are lumpier than big ones. Each win is worth that year's deal size. It lands this many months later:
 
 ```
 lag = floor(0.5 + days to close / 30.4375)
@@ -86,13 +86,13 @@ with the same possible years, and 4,000 keeps the page quick on a phone.
 ## What the page shows
 
 - **Chance of hitting the target:** the share of possible years whose total is at or above the target.
-- **A bad year, the middle, a good year:** P10, P50 and P90 of the run totals, read between neighbours
+- **A bad year, the middle, a good year:** P10, P50 and P90 of the yearly totals, read between neighbours
   at (n - 1) x q in the sorted list.
 - **When the money lands:** a running total. The line is the P50 of what has landed by the end of each
   month, across possible years, and the band runs from the P10 to the P90 of the same running totals, so the last
   point of each matches the P10, P50 and P90 of the totals. The bars underneath are each month on its own
   (its P50). Monthly middles do not add up to exactly the middle of the totals, because a bad month and a
-  good month rarely come in the same run, which is why the line is worked out from the running totals and
+  good month rarely come in the same possible year, which is why the line is worked out from the running totals and
   not by adding up the bars. "Passes the target" is the first month the middle line is at or above it.
 - **What each channel returns:** average new bookings, spend, won deals, spend per won deal (the
   marketing cost to win a customer, before sales salaries) and new bookings per 1 of spend. When the
@@ -120,7 +120,7 @@ with the same possible years, and 4,000 keeps the page quick on a phone.
 | Hire two more sales reps | Two reps join at the start and work a full load after the ramp months |
 | Sales cycle 30 days longer | Every deal takes 30 more days, including deals in progress |
 | Deal size down 15% | Deal size x 0.85 |
-| Price up 10% | Deal size x 1.1, and win rate x (1 - loss x 0.1), where the loss is drawn per run from the plan's price loss range (by default 50% / 100% / 150%, so on average 10% dearer means about 10% fewer wins and bookings about 1% lower) |
+| Price up 10% | Deal size x 1.1, and win rate x (1 - loss x 0.1), where the loss is drawn once per possible year from the plan's price loss range (by default 50% / 100% / 150%, so on average 10% dearer means about 10% fewer wins and bookings about 1% lower) |
 | Your own | Any mix of spend, leads, deal size, win rate, days, reps and pausing a channel |
 
 What-ifs stack: shares multiply, days and reps add up. Every what-if uses the same random numbers as the
@@ -320,14 +320,14 @@ Per source, the file gives:
   year's average, not the spread of single deals.
 - **Days to close:** from won deals, the 20th, 50th and 80th percentiles when there are at least five,
   otherwise the smallest, middle and largest. This keeps the spread of single deals on purpose: the
-  simulation gives a channel one cycle per run, so the spread stands in for deals landing in different
+  simulation gives a channel one cycle per possible year, so the spread stands in for deals landing in different
   months.
 - **Opportunities per month:** the average monthly count, with plus or minus 1.28 standard errors, leaving
   out the last month in the file because it may be cut short.
 
 "Fill my plan from this history" puts those ranges into the matching channels. The win rate, deal size and
 opportunities are 80% bands, so they become the P10 and P90 of the plan's range, not its ends: the low and
-high are set wider, so one run in ten still falls below the band and one in ten above it. "Only compare with my plan"
+high are set wider, so one possible year in ten still falls below the band and one in ten above it. "Only compare with my plan"
 leaves your numbers as they are and shows the file's number beside each one.
 
 ## The second implementation

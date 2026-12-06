@@ -21,12 +21,14 @@ export function lastYearWon(deals: { closed: Date | null; amount: number | null;
 /** After a file in another currency is compared with the plan: a note that stays on the page until it is closed. */
 function renderCurrencyNote() {
   const box = $('currency-note');
+  const wasHidden = box.hidden;
   box.hidden = !currencyNote;
   if (!currencyNote) return box.replaceChildren();
+  if (wasHidden) announce(`Your file uses another currency. ${currencyNote}`);
   box.replaceChildren(
     h('h2', { id: 'currency-note-h' }, 'Your file uses another currency'),
     h('p', {}, currencyNote),
-    h('div', { class: 'nudge-actions' }, h('button', { type: 'button', class: 'button link small', onclick: () => (setCurrencyNote(null), renderCurrencyNote()) }, 'Close this note')),
+    h('div', { class: 'nudge-actions' }, h('button', { type: 'button', class: 'button link small', onclick: () => (setCurrencyNote(null), renderCurrencyNote(), $('s2-h').focus()) }, 'Close this note')),
   );
 }
 

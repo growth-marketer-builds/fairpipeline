@@ -1760,7 +1760,7 @@ th.num {
     gap: 14px;
   }
   .sheet .chart {
-    max-height: 50mm;
+    max-height: 44mm;
     width: auto;
     max-width: 100%;
   }
@@ -1797,8 +1797,15 @@ th.num {
   }
   .compare section,
   .sheet-cols > *,
+  .sheet .assumptions,
   .sheet .table-wrap {
     break-inside: avoid;
+  }
+  /* The chart key and bars keep their colours even with "background graphics" off. */
+  .sheet,
+  .sheet * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
   @page {
     margin: 14mm;

@@ -29,7 +29,11 @@ export function settings() {
   $('calm').addEventListener('change', (e) => set('calm', (e.target as HTMLInputElement).checked));
   apply();
   // The board page always prints on white, whatever the screen setting.
-  window.addEventListener('beforeprint', () => root.classList.remove('dark'));
+  // Larger text is a screen setting: the page has its own print size, so it still fits on one page.
+  window.addEventListener('beforeprint', () => {
+    root.classList.remove('dark');
+    root.classList.remove('easy-read');
+  });
   window.addEventListener('afterprint', apply);
   // The panel closes with Escape or a click elsewhere, and focus goes back to its button.
   const reading = $<HTMLDetailsElement>('reading');

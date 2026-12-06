@@ -128,7 +128,7 @@ export function verify(o: Objection, ctx: BoardContext, say: Say, allowed: Fact[
     // Every figure is one of the plan's numbers, but the words do not say which: grey, not gone. "Our low end is $6.4M
     // and our high end is $10.2M" quotes the P90 without naming it, and nothing in the line is outside the plan.
     const unknown = quotedNumbers(text).filter((q) => line.unknown.includes(q.raw));
-    // Only a figure written as the plan's own number, to the precision it was written in, counts: "$8.25M" is not $8.23M.
+    // Only a figure written as the plan's own number, to the precision it was written in, counts: "$8.25M" is not $8.22M.
     // A loss or a sign is another figure, and drops: "a $6.4M loss", "-$6.4M".
     const exact = (q: Quoted) => allowed.some((f) => SAME_UNIT(q, f) && Math.abs(q.value - f.value) <= q.halfStep + 1e-9);
     // A figure whose own clause names a plan number with another value is that number, wrong: "the chance is 70%".
@@ -197,9 +197,9 @@ const OF_RUNS = /^\s*of\s+(?:the\s+|all\s+|its\s+)?(?:[\d,]+\s+)?(?:[\w-]+\s+)?(
 /** A whole-plan result said of one seller right before the number: "Each rep has a 75% chance", "Reps each win 323". */
 const PER_HEAD_BEFORE = new RegExp(
   String.raw`\b(?:(?:each|every|any\s+one|the\s+average|a\s+typical|the\s+typical)\s+(?:single\s+)?(?:sales\s+)?(?:rep|seller|salesperson|sales\s*person|account\s+executive|AE|channel)|reps\s+each|channels\s+each)\s+(?:[a-z]+\s+){0,2}(?:a\s+|an\s+)?$` +
-    // "The average deal is $8.23M": one deal or customer said to carry the whole plan's figure.
+    // "The average deal is $8.22M": one deal or customer said to carry the whole plan's figure.
     String.raw`|\b(?:each|every|any\s+one|the\s+average|an\s+average|a\s+typical|the\s+typical)\s+(?:single\s+)?(?:deal|customer|invoice|contract)\s+(?:is\s+worth|is|was|comes\s+to|pays|brings(?:\s+in)?|worth)\s+(?:about\s+|around\s+)?$` +
-    // "A rep's average result is $8.23M".
+    // "A rep's average result is $8.22M".
     String.raw`|\b(?:a|each|every|one|any|the\s+average|a\s+typical)\s+(?:single\s+)?(?:sales\s+)?(?:rep|seller|salesperson|AE|account\s+executive)['’]s\s+(?:[a-z]+\s+){0,3}(?:a\s+|an\s+)?$`,
   'i',
 );

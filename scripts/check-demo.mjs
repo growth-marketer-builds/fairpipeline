@@ -191,6 +191,19 @@ for (const [name, viewport] of SIZES) {
       const pages = (pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) ?? []).length;
       if (pages !== 1) problems.push(`${where}: the board page prints on ${pages} ${format} pages, not 1`);
     }
+    // With "Larger text" on, the print still fits: the browser's beforeprint drops the screen setting.
+    if (name === 'desktop' && colorScheme === 'light') {
+      await page.click('#comfort').catch(async () => { await page.click('#reading > summary'); await page.click('#comfort'); });
+      await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+      for (const format of ['A4', 'Letter']) {
+        const pdf = await page.pdf({ format, margin: { top: '14mm', bottom: '14mm', left: '14mm', right: '14mm' }, printBackground: true });
+        const pages = (pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) ?? []).length;
+        if (pages !== 1) problems.push(`${where}: with larger text the board page prints on ${pages} ${format} pages, not 1`);
+      }
+      await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+      if (!(await page.evaluate(() => document.documentElement.classList.contains('easy-read')))) problems.push(`${where}: larger text did not come back after printing`);
+      await page.click('#comfort').catch(async () => { await page.click('#reading > summary'); await page.click('#comfort'); });
+    }
     const [d] = await Promise.all([page.waitForEvent('download'), page.click('#save-plan-2')]);
     const planPath = await d.path();
     const saved = JSON.parse(await readFile(planPath, 'utf8'));
@@ -376,7 +389,7 @@ for (const [name, viewport] of SIZES) {
   if (await page.locator('#board .tag-checked').count()) problems.push(`${where}: a whole sentence still carries a green check tag`);
   // The investor's line checks the same Events deal size as the CFO's, so it is left out once, and the hint says so.
   const hint = (await page.textContent('#board > p.hint')) ?? '';
-  if (!hint.includes('1 line that repeated a number another seat had already checked was left out.')) problems.push(`${where}: the hint does not say a repeat was left out ("${hint}")`);
+  if (!hint.includes('1 line that repeated a number already checked was left out.')) problems.push(`${where}: the hint does not say a repeat was left out ("${hint}")`);
   if (marks.filter((m) => m.startsWith('$32K')).length !== 1) problems.push(`${where}: the $32K check shows ${marks.filter((m) => m.startsWith('$32K')).length} times`);
   if (process.env.SHOTS) await page.locator('#board .persona').first().screenshot({ path: `${process.env.SHOTS}/ai-board.png` });
   if (await page.evaluate(() => Object.keys(localStorage).some((k) => localStorage.getItem(k)?.includes('sk-ant')))) problems.push(`${where}: the key was stored without "remember" ticked`);

@@ -173,7 +173,7 @@ These are choices the model makes to stay simple. Each one can make the odds loo
 life, so know them before you rely on the number. The rules are in [docs/method.md](docs/method.md).
 
 - Opportunities your team cannot work are lost; there is no backlog that carries into the next month.
-- Deals already open when the period starts use the plan's steady-state values, not the open deals in your file.
+- Deals already open when the period starts use the plan's steady-state values, not the open deals in your file. They are counted at the first month's lead level, so with growth on, a channel with a slower cycle can read a little higher than it should (under half a point in our tests).
 - Each simulated year draws one value per input, so a win rate or deal size holds for the whole year.
 - There is one market factor, and it moves win rate, lead to opportunity, deal size and days to close together.
 - Currency is a label only. Nothing is converted, and a file with mixed currencies is not flagged.

@@ -62,7 +62,7 @@ export function renderBoard() {
   const shown: Verified[] = [];
   const aiNote = [
     dropped.length ? `${dropped.length} line${dropped.length === 1 ? ' was' : 's were'} dropped for quoting a number not in your plan.` : 'No lines were dropped.',
-    repeats ? `${repeats} line${repeats === 1 ? '' : 's'} that repeated a number another seat had already checked ${repeats === 1 ? 'was' : 'were'} left out.` : '',
+    repeats ? `${repeats} line${repeats === 1 ? '' : 's'} that repeated a number already checked ${repeats === 1 ? 'was' : 'were'} left out.` : '',
   ].filter(Boolean).join(' ');
   $('board').replaceChildren(
     h('p', { class: 'hint' }, useAi ? `Challenges from the AI board. ${aiNote}` : 'Challenges written from your numbers. Add an AI key above for sharper ones.'),

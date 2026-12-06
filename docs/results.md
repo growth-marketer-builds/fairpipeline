@@ -78,9 +78,9 @@ sceptic on X, each scoring out of 10 and quoting the line behind every point los
 were fixed before the next. What they changed, among other things:
 
 - The board room's number check, so a true number cannot be borrowed for a different claim.
-- A shared market mood per run, so a bad year hits every channel at once.
+- A shared market mood per possible year, so a bad year hits every channel at once.
 - The running-total chart of when the money lands, and payback with a gross margin.
-- No change is ever written as "100% to 100%": at no run or every run, the middle result carries it.
+- No change is ever written as "100% to 100%": when no possible year or every possible year hits, the middle result carries it.
 - A shorter cycle speeds up new deals only, so a what-if cannot pile the pipeline into the first month.
 - For two rounds the number check read the words around a number, checked stated directions and
   comparisons against the plan, and treated conditions and ranks as opinions, using lines a sixth and a

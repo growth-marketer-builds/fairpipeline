@@ -5,12 +5,13 @@ const BY_STATUS: Record<number, string> = {
   401: 'Anthropic did not accept that key. Check it and try again.',
   403: 'That key is not allowed to use this model. Check your Anthropic account, or pick another model.',
   404: 'Anthropic does not know that model. Pick another model and try again.',
+  413: 'That plan is too big to send to the AI in one go. Remove a channel or two and try again.',
   429: 'Anthropic says there have been too many requests, or the account is out of credit. Wait a minute and try again.',
   500: 'Anthropic had a problem on its side. Try again in a moment.',
   529: 'Anthropic is very busy right now. Try again in a minute.',
 };
 const NETWORK = 'We could not reach Anthropic. Check your internet connection and try again.';
-const OTHER = 'The AI could not be reached. Try again in a moment.';
+const OTHER = 'The AI call did not work. Try again in a moment.';
 
 /** One plain sentence for any error from the AI call. */
 export function friendlyAiError(e: unknown): string {
