@@ -22,8 +22,6 @@ one-page plan to the board.
 **[Try the live demo](https://growth-marketer-builds.github.io/fairpipeline/)**. No sign-up, and nothing
 you type leaves your browser unless you choose to use your own Anthropic key for the board room.
 
-**Why it is different.** The open-source pipeline forecasters we found on GitHub in December 2026 run on made-up data, need Python or Docker, and leave P10 and P90 unexplained. FairPipeline runs in your browser, says what its odds mean in plain words, lets a CFO-style reader challenge the plan from your own deals file, and checks every number the AI board room quotes against your plan before it gets a tick.
-
 ![FairPipeline stepping through the example company: the start page, the odds of hitting $7.2M with a bad year, the middle and a good year, the running total of when the money lands passing the target in November, what moves the odds most, two what-ifs stacked with the chance before and after, a board room challenge tried with one click, and the one-page board page](docs/images/showcase.gif)
 
 - **The odds, not one number.** Give each channel a low, likely and high value. FairPipeline plays the
