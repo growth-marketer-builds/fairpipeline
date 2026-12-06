@@ -6,6 +6,8 @@ There are no tagged releases yet. Everything below is unreleased.
 
 - The CFO now also checks new opportunities a month against your deals file, and offers fewer leads as the fix. On the Orrinvale example, every number set to its history reads 18%, not 75%.
 - Contributions now come in under the project licence with a sign-off.
+- Deals files can say won and lost in German, Spanish, French, Portuguese, Italian or Dutch.
+- Billions are written $1B everywhere, the board room included, and read back by the number check.
 - The simulation engine: ranges for every input, 4,000 possible years per plan, the chance of hitting the
   target, P10, P50 and P90, the team limit, deals already in progress, and what-ifs that stack.
 - A second, independent implementation of the simulation, and tests that require the two to agree.
