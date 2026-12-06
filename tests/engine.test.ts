@@ -144,6 +144,10 @@ describe('the flow of one channel, worked by hand', () => {
     expect(r.spend).toBeCloseTo(90000, 6);
   });
 
+  it('more possible years barely move the answer: 40,000 read 74% where 4,000 read 75% (README and method page)', () => {
+    expect(Math.round(simulate(ORRINVALE_PLAN, {}).pHit * 100)).toBe(75);
+    for (const seed of [1, 2]) expect(Math.round(simulate(ORRINVALE_PLAN, {}, { trials: 40000, seed }).pHit * 100)).toBe(74);
+  });
   it('a team limit: 2 reps x 15 = 30 opportunities, with 40 coming in, works 75%', () => {
     const p = one({ team: { reps: 2, oppsPerRep: 15, rampMonths: 2 } });
     p.channels[0]!.leads = fixed(200); // 40 opportunities a month

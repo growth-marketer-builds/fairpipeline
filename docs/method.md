@@ -40,7 +40,7 @@ rate, lead to opportunity and deal size are read at the share `Phi(r x m + sqrt(
 range, where z is that input's own normal draw, and days to close at `Phi(-r x m + sqrt(1 - r^2) x z)`,
 so a bad market means lower rates, smaller deals and longer cycles everywhere at once. Each input keeps
 its own range; only how the inputs move together changes. Leads and spend are not tied to the market.
-The market draw comes from its own random stream, so a plan with the setting at 0 gives the same runs as
+The market draw comes from its own random stream, so a plan with the setting at 0 gives the same possible years as
 before it existed.
 
 For each month the channel brings leads, the month's expected wins are:
@@ -75,21 +75,21 @@ into the first month.
 **Large counts.** When a month's expected wins are above 30, the Poisson count is read from the normal
 curve and rounded, which is close enough at that size.
 
-**Totals.** A run's total is the sum of every month's landed new bookings. The engine does 4,000 runs with a
+**Totals.** A possible year's total is the sum of every month's landed new bookings. The engine plays 4,000 possible years with a
 fixed seed, so the same plan always shows the same answer. A different seed would move the chance a little:
 the page shows the 95% sampling margin under it, 1.96 x the square root of p(1 - p) / 4,000, which is under
 2 points at any chance. The seed is the number 20270101, set once when the engine was written and never
-tuned to a result. For the Orrinvale example it reads 75%; 40,000 runs with other seeds read 74%, inside
-that margin. More runs would narrow it, but "What moves the odds" reruns the plan dozens of times
-with the same runs, and 4,000 keeps the page quick on a phone.
+tuned to a result. For the Orrinvale example it reads 75%; 40,000 possible years with other seeds read 74% (a test checks both), inside
+that margin. More possible years would narrow it, but "What moves the odds" reruns the plan dozens of times
+with the same possible years, and 4,000 keeps the page quick on a phone.
 
 ## What the page shows
 
-- **Chance of hitting the target:** the share of runs whose total is at or above the target.
+- **Chance of hitting the target:** the share of possible years whose total is at or above the target.
 - **A bad year, the middle, a good year:** P10, P50 and P90 of the run totals, read between neighbours
   at (n - 1) x q in the sorted list.
 - **When the money lands:** a running total. The line is the P50 of what has landed by the end of each
-  month, across runs, and the band runs from the P10 to the P90 of the same running totals, so the last
+  month, across possible years, and the band runs from the P10 to the P90 of the same running totals, so the last
   point of each matches the P10, P50 and P90 of the totals. The bars underneath are each month on its own
   (its P50). Monthly middles do not add up to exactly the middle of the totals, because a bad month and a
   good month rarely come in the same run, which is why the line is worked out from the running totals and
@@ -104,11 +104,11 @@ with the same runs, and 4,000 keeps the page quick on a phone.
 - **What moves the odds most:** each input is held at the P10 of its range, then its P90 (not at low and
   high, which the triangular spread almost never picks), with everything else still ranging and the same
   random numbers, and the chance of hitting the target is read each time. For days to close, the P90 is
-  the worse one. The team is tried with one rep fewer and one more. This list uses the same 4,000 runs
+  the worse one. The team is tried with one rep fewer and one more. This list uses the same 4,000 possible years
   and seed as the main odds and the board room's fixes, so their numbers line up. The list is sorted by
   how far the chance moves.
-- **The board page:** commit is the amount 80% of runs reach (P20 of the totals), stretch the amount 20%
-  of runs reach (P80). The three are listed in order of size, so a target below the commit or above the
+- **The board page:** commit is the amount 80% of possible years reach (P20 of the totals), stretch the amount 20%
+  of possible years reach (P80). The three are listed in order of size, so a target below the commit or above the
   stretch shows where it falls, and a chance under 0.5% or over 99.5% is said as "No possible year reaches it" or "Every possible year reaches it". The decision line names the assumption whose fix moves the odds most.
 
 ## What-ifs
