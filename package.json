@@ -2,7 +2,7 @@
   "name": "fairpipeline",
   "version": "0.1.0",
   "description": "Plan your revenue pipeline with ranges, see the odds of hitting your target, and take a one-page plan to the board.",
-  "license": "SEE LICENSE IN LICENSE",
+  "license": "PolyForm-Shield-1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
