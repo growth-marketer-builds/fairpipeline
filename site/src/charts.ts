@@ -175,7 +175,7 @@ export function spreadChart(sorted: Float64Array, target: number, money: (v: num
   const svg = s('svg', { class: 'chart', viewBox: `0 0 ${W} ${H}`, role: 'img' });
   const below = sorted.findIndex((v) => v >= target);
   const share = below < 0 ? 0 : (n - below) / n;
-  svg.setAttribute('aria-label', `Spread of ${n.toLocaleString('en-US')} possible years from about ${money(lo)} to ${money(hi)}. ${Math.round(share * 100)}% of them reach the target of ${money(target)}.`);
+  svg.setAttribute('aria-label', `Spread of ${n.toLocaleString('en-US')} scenarios from about ${money(lo)} to ${money(hi)}. ${Math.round(share * 100)}% of them reach the target of ${money(target)}.`);
   svg.append(s('line', { class: 'axis', x1: 8, x2: W - 8, y1: y(0), y2: y(0) }));
   counts.forEach((c, i) => {
     if (!c) return;
@@ -186,7 +186,7 @@ export function spreadChart(sorted: Float64Array, target: number, money: (v: num
     const top0 = y(c);
     const d = y(0) - top0 > r ? `M${x0},${y(0)}V${top0 + r}a${r},${r} 0 0 1 ${r},-${r}h${x1 - x0 - 2 * r}a${r},${r} 0 0 1 ${r},${r}V${y(0)}Z` : `M${x0},${y(0)}H${x1}V${top0}H${x0}Z`;
     const bar = s('path', { class: mid < target ? 'bar-worse' : 'bar', d });
-    const say = `${c.toLocaleString('en-US')} possible years between ${money(minX + i * width)} and ${money(minX + (i + 1) * width)}.`;
+    const say = `${c.toLocaleString('en-US')} scenarios between ${money(minX + i * width)} and ${money(minX + (i + 1) * width)}.`;
     bar.addEventListener('mousemove', (e) => showTip(e, say));
     bar.addEventListener('mouseleave', hideTip);
     svg.append(bar);

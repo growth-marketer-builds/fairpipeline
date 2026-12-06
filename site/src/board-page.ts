@@ -61,20 +61,20 @@ export function renderSheet() {
   const what = fc && 'input' in fc && fc.input !== 'reps' && 'channel' in fc ? `${LEVER_LABEL[fc.input as Lever].toLowerCase()} in ${p.channels.find((c) => c.id === fc.channel)?.name ?? 'one channel'}` : 'hiring';
   const at = first?.fixLabel?.split(':')[1]?.split(',')[0]?.trim();
   // "0% of runs" reads like a rounding slip, so the ends are said in words.
-  const reach = (x: number) => (x < 0.005 ? 'No possible year reaches it' : x > 0.995 ? 'Every possible year reaches it' : `${pct(x)} of possible years reach it`);
+  const reach = (x: number) => (x < 0.005 ? 'No scenario reaches it' : x > 0.995 ? 'Every scenario reaches it' : `${pct(x)} of scenarios reach it`);
   const ask =
     b.pHit >= 0.95
-      ? `Agree the ${money(p.target)} target, and ask whether it is set too low: ${reach(b.pHit).toLowerCase()}, and 20% of possible years reach ${money(stretch)}.`
+      ? `Agree the ${money(p.target)} target, and ask whether it is set too low: ${reach(b.pHit).toLowerCase()}, and 20% of scenarios reach ${money(stretch)}.`
       : b.pHit >= 0.8
-        ? `Agree the ${money(p.target)} target: ${pct(b.pHit)} of possible years reach it.`
+        ? `Agree the ${money(p.target)} target: ${pct(b.pHit)} of scenarios reach it.`
         : b.pHit < 0.005
-          ? `Change the plan or the target. No possible year reaches ${money(p.target)}, and even a good year (P90) brings in ${money(b.p90)}. A commit of ${money(commit)} is reached in 80% of possible years.`
+          ? `Change the plan or the target. No scenario reaches ${money(p.target)}, and even a good year (P90) brings in ${money(b.p90)}. A commit of ${money(commit)} is reached in 80% of scenarios.`
           : `Agree a commit of ${money(commit)}, or check ${what} first${at && firstMove !== null && Math.round(firstMove * 100) !== Math.round(b.pHit * 100) ? `: if it comes in at ${at}, the chance of ${money(p.target)} ${firstMove < b.pHit ? 'falls' : 'rises'} from ${pct(b.pHit)} to ${pct(firstMove)}` : ''}.`;
   // Commit, target and stretch in order of size, so a target below the commit or above the stretch sits where it falls.
   const headline = [
-    { k: 'Commit', v: commit, w: '80% of possible years reach it' },
+    { k: 'Commit', v: commit, w: '80% of scenarios reach it' },
     { k: 'Target', v: p.target, w: `${reach(b.pHit)}${b.pHit >= 0.005 && b.pHit <= 0.995 ? `, give or take ${margin(b)}` : ''}${own ? `; ${pct(own.result.pHit)} on our own history` : ''}` },
-    { k: 'Stretch', v: stretch, w: '20% of possible years reach it' },
+    { k: 'Stretch', v: stretch, w: '20% of scenarios reach it' },
   ]
     .sort((x, y) => x.v - y.v)
     .map((r) => h('p', { class: 'commit' }, h('span', { class: 'k' }, r.k), h('span', { class: 'v' }, money(r.v)), h('span', { class: 'w' }, r.w)));
@@ -153,6 +153,6 @@ export function renderSheet() {
       ),
     ),
     ),
-    h('p', { class: 'sheet-foot' }, `Made with FairPipeline on ${today}. Every result here comes from ${b.trials.toLocaleString('en-US')} possible years, each with every number picked from its low, likely and high range. The chance is the share of those years that reach the target. It shows what these assumptions add up to; it is not a forecast.`),
+    h('p', { class: 'sheet-foot' }, `Made with FairPipeline on ${today}. Every result here comes from ${b.trials.toLocaleString('en-US')} scenarios, each with every number picked from its low, likely and high range. The chance is the share of those years that reach the target. It shows what these assumptions add up to; it is not a forecast.`),
   );
 }

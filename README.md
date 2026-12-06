@@ -2,15 +2,15 @@
 
 [![Tests](https://github.com/growth-marketer-builds/fairpipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/growth-marketer-builds/fairpipeline/actions/workflows/ci.yml) [![Licence: PolyForm Shield 1.0.0](https://img.shields.io/badge/licence-PolyForm%20Shield%201.0.0-1f3a8a)](LICENSE)
 
-See the odds of hitting your new bookings target, find the assumption that matters most, and take a
-one-page plan to the board.
+See the odds of hitting your new bookings target across 4,000 scenarios for the year, let a simulated CFO, CEO
+and Head of Sales pull the plan apart with your own deals, and take a one-page plan to the board.
 
 | | |
 | --- | --- |
 | **Who it is for** | Marketing, revenue and sales leaders who set a new bookings target and have to defend it. |
 | **The job** | Turn the plan into odds, show which assumption moves them most, and challenge the plan with your own deals file before the board does. |
 | **The proof** | Two separate simulations that tests require to agree, and the headline numbers in this README are checked by tests. |
-| **What it does not do** | It gives a scenario, not a forecast. It does not read your open pipeline stage by stage, has no seasonality, and treats currency as a label ([known simplifications](#known-simplifications)). |
+| **What it does not do** | It shows what your assumptions add up to, not a forecast. It does not read your open pipeline stage by stage, has no seasonality, and treats currency as a label ([known simplifications](#known-simplifications)). |
 
 _The company and deals in the examples are invented, so no real company's plan is shown._
 
@@ -18,13 +18,13 @@ _The company and deals in the examples are invented, so no real company's plan i
 
 1. **The plan.** Orrinvale wants $7.2M of new bookings next year from five channels. Each number gets a
    lowest possible, a likely and a highest possible value, not one guess.
-2. **The odds.** FairPipeline plays next year out as 4,000 possible years, each with every number picked
-   from its range. 75% of those 4,000 years hit $7.2M, a bad year (P10) brings $6.4M, and the middle year
+2. **The odds.** FairPipeline plays out 4,000 scenarios for next year, each with every number picked
+   from its range. 75% of those 4,000 scenarios hit $7.2M, a bad year (P10) brings $6.4M, and the middle year
    passes the target in November.
 3. **The challenge.** The CFO reads Orrinvale's own deals file: "You plan 80 days to close Partners deals.
    Your won deals took 115 days in the middle." One click runs the plan at 115 days and shows the chance
-   before and after. Set every number the file disagrees with to its history (Partners' cycle, the
-   Events win rate and new opportunities a month in four channels) and the plan reads 18%, not 75%.
+   before and after. Replace every assumption the deals file contradicts (Partners' cycle, the Events
+   win rate and new opportunities a month in four channels) and the plan reads 18%, not 75%.
 
 ![The board room for Orrinvale. The CFO's first challenge, marked From your numbers, reads: You plan 80 days to close Partners deals. Your won deals took 115 days in the middle. Below it, the check against the file and the button Use your history: 115 days, which runs the plan again and shows the chance before and after](docs/images/board-room.png)
 
@@ -34,7 +34,7 @@ you type leaves your browser unless you choose to use your own Anthropic key for
 ![FairPipeline stepping through the example company: the start page, the channels, the odds of hitting $7.2M with a bad year, the middle and a good year, the running total of when the money lands passing the target in November, what moves the odds most, two what-ifs stacked with the chance before and after, a board room challenge tried with one click, and the one-page board page](docs/images/showcase.gif)
 
 - **The odds, not one number.** Give each channel a lowest possible, likely and highest possible value.
-  FairPipeline plays the year out as 4,000 possible years, with one shared market mood per possible year so a bad year hits every channel at once, and
+  FairPipeline plays out 4,000 scenarios for the year, with one shared market mood per scenario so a bad year hits every channel at once, and
   shows the chance of hitting the target, a bad year (P10), the middle (P50), a good year (P90) and when
   the money lands.
 - **The assumption that matters most.** Each input is held at the P10 of its range, then its P90, and
@@ -43,21 +43,21 @@ you type leaves your browser unless you choose to use your own Anthropic key for
 - **A board room that has to show its working.** The CFO, the CEO, the Head of Sales, a sceptical investor
   and a buyer challenge the plan from your own numbers and your deals file, and every challenge carries
   the change it implies, such as "Use your history: 115 days", with the chance before and after.
-- **One page for the meeting.** A commit number (80% of the 4,000 possible years reach it), the target and a stretch, the
+- **One page for the meeting.** A commit number (80% of the 4,000 scenarios reach it), the target and a stretch, the
   decision you need, and the questions to expect. Print it or save it as a PDF.
 
-**What "4,000 possible years" means.** They are not tests, scenarios or people. Each
-one is a possible next year: the page picks a value for every number from your lowest, likely and
-highest (more often near the likely one), adds up what lands month by month, and notes the total. It does
-that 4,000 times. The chance you see is the share of those 4,000 years that reach the target. This way of
-working out odds is called a Monte Carlo simulation: many random possible years, then a count.
+**What "4,000 scenarios" means.** Each scenario is one way next year could go. The page picks a value for
+every number from your lowest, likely and highest (a triangular spread, so more often near the likely one), adds up what lands
+month by month, and notes the year's total. It does that 4,000 times. The chance you see is the share of
+those 4,000 scenarios that reach the target. This way of working out odds is called a Monte Carlo
+simulation: many random scenarios, then a count.
 
 **P10, P50 and P90 in plain words.** Sort the 4,000 yearly totals from worst to best. P10 is a bad year:
-1 year in 10 comes in lower than this. P50 is the middle: half the years are lower and half are higher.
-P90 is a good year: only 1 year in 10 comes in higher. More possible years would barely move the answer: 40,000
+1 scenario in 10 comes in lower than this. P50 is the middle: half are lower and half are higher.
+P90 is a good year: only 1 scenario in 10 comes in higher. More scenarios would barely move the answer: 40,000
 read 74% where 4,000 read 75%.
 
-**A scenario, not a forecast.** The odds say what your own ranges add up to. They do not say what will
+**Odds from your assumptions, not a forecast.** The odds say what your own ranges add up to. They do not say what will
 happen. If the ranges are too hopeful or too narrow, the odds will be too.
 
 Built in TypeScript with no framework (esbuild, Vitest, Playwright and axe). The board room can use Claude
@@ -77,7 +77,7 @@ competing product with it.
 Most revenue forecasting tools sit inside a paid CRM, and the free simulators we found explain little of what
 their odds mean. FairPipeline is built for the person who has to stand behind the number:
 
-- **Every number says what it means.** The chance is the share of 4,000 possible years that hit the target,
+- **Every number says what it means.** The chance is the share of 4,000 scenarios that hit the target,
   and P10, P50 and P90 are spelled out as a bad year, the middle and a good year.
 - **It names the assumption that matters most.** Each input is moved from the low end of its range to the
   high end, and the ones that swing the odds most are listed first, so you know which number to defend.
@@ -104,7 +104,7 @@ contacts, send anything or connect to your CRM; you export a file and it reads t
    margin); and the market (how much a bad year moves every channel together, and how many wins a price
    rise costs).
 3. **Odds.** The chance of hitting the target, P10, P50 and P90, what each channel returns (with payback
-   when you give a margin), when the money lands as a running total against the target, how the possible years
+   when you give a margin), when the money lands as a running total against the target, how the scenarios
    spread around the target, and what moves the odds most. If the team cannot work the
    opportunities in more than a quarter of months, it says so first.
 4. **What-if.** Six ready-made what-ifs and your own. Each shows the chance and the middle result before
@@ -163,7 +163,7 @@ you.
 
 [The guide](docs/guide.md) walks through a plan from the first range to the board page, and
 [the results](docs/results.md) show the hand-worked plans and the second implementation side by side.
-The rules are in [docs/method.md](docs/method.md): how each possible year picks values, when deals land, the team
+The rules are in [docs/method.md](docs/method.md): how each scenario picks values, when deals land, the team
 limit, deals already in progress, how the what-ifs change the plan, how the board room checks each line,
 and how a CSV becomes ranges. The research behind the design is in [docs/research.md](docs/research.md).
 
@@ -185,8 +185,8 @@ life, so know them before you rely on the number. The rules are in [docs/method.
 
 - **Ranges, not one number.** A plan with one number per input has one answer and no odds. Three numbers
   per input are quick to fill in, and the spread between them is the honest part of the plan.
-- **One market mood per possible year.** A bad year rarely hits one channel alone, so every channel shares one draw
-  per possible year. Without it the channels would cancel each other out and the odds would look safer than they
+- **One market mood per scenario.** A bad year rarely hits one channel alone, so every channel shares one draw
+  per scenario. Without it the channels would cancel each other out and the odds would look safer than they
   are.
 - **The board room has to show its working.** AI personas flatter and make numbers up, so the numbers in
   a challenge are read back and checked against your plan, and a line that quotes a number the plan does

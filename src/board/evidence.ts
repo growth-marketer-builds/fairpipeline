@@ -633,7 +633,7 @@ const HEAD_ANY: Record<string, RegExp> = {
       String.raw`|(?:hit|hits|make|makes|reach|reaches|clears?|beat|beats|land|lands|succeed|succeeds|get\s+there)\b|of\s+(?:them|those|these)\b|(?:the\s+)?runs?\b` +
       String.raw`|of\s+(?:the\s+|all\s+|those\s+|its\s+|your\s+|our\s+|these\s+)?(?:[\d,]+\s+)?(?:simulated\s+|simulation\s+|model\s+|random\s+|possible\s+|plan\s+|modell?ed\s+)?(?:runs?|simulations?|trials?|years?|outcomes?|draws|futures|cases|scenarios|tries|worlds|the\s+time)\b` +
       String.raw`|(?:to|that)\s+(?:hit|make|reach|clears?|beat|get|land|meet|pass|cross|end|finish|close)\b|in\s+(?:that|this|the)\s+(?:case|scenario|what-if)\b` +
-      String.raw`|of\s+the\s+time\b|(?:runs?|times|years|simulations|trials)\b)`,
+      String.raw`|of\s+the\s+time\b|(?:runs?|times|years|simulations|trials|scenarios)\b)`,
     'i',
   ),
   capacity: /^\s+(?:of\s+(?:the\s+|all\s+)?(?:[\d,]+\s+)?(?:simulated\s+)?(?:months?|periods?|runs?|the\s+time)\b|chance\b)/i,
@@ -869,7 +869,7 @@ const PLAIN = words(
 );
 /** Words a figure of each kind is said with. */
 const KIND_WORDS: Record<string, Set<string>> = {
-  chance: words('chance chances odds probability likelihood likely shot confidence percent cent time times trials trial success simulated possible bet wager proposition futures worlds draws ran above past beyond'),
+  chance: words('scenario scenarios chance chances odds probability likelihood likely shot confidence percent cent time times trials trial success simulated possible bet wager proposition futures worlds draws ran above past beyond'),
   capacity: words('capacity over overloaded swamped stretched maxed flat past exceeded exceeds breaks limit team sales reps opportunities opps work can handle bites runs out months time share more than there go goes'),
   money: words('bookings revenue sales arr business new customer total book books booked booking brings bring delivers deliver produces produce generates generate lands against p10 p20 p50 p80 p90 percentile room headroom'),
   p10: words('bad worst downside pessimistic low poor weak tough lean bottom end lowest tenth badly things go goes went wrong miss misses missing floor cash around live survive'),

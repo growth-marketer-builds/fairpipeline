@@ -281,7 +281,7 @@ export function fixedChallenges(ctx: BoardContext): Objection[] {
   if (base.pHit >= 0.8) {
     out.push({
       persona: "ceo",
-      text: `${p(base.pHit)} of possible years hit ${say.money(plan.target)}. That reads safe. Is the target too low? The stretch (P80) is ${say.money(stretch)}.`,
+      text: `${p(base.pHit)} of scenarios hit ${say.money(plan.target)}. That reads safe. Is the target too low? The stretch (P80) is ${say.money(stretch)}.`,
       check: odds,
       fix: { kind: "target", target: stretch },
       fixLabel: "See the odds with the stretch as the target",
@@ -289,7 +289,7 @@ export function fixedChallenges(ctx: BoardContext): Objection[] {
   } else if (base.pHit < 0.005) {
     out.push({
       persona: "ceo",
-      text: `No possible year hits ${say.money(plan.target)}. Even a good year (P90) brings in ${say.money(base.p90)}. Change the plan or commit to ${say.money(commit)} (P20).`,
+      text: `No scenario hits ${say.money(plan.target)}. Even a good year (P90) brings in ${say.money(base.p90)}. Change the plan or commit to ${say.money(commit)} (P20).`,
       check: { type: "result", metric: "p90", value: base.p90 },
       fix: { kind: "target", target: commit },
       fixLabel: "Commit to the P20 instead",
@@ -297,7 +297,7 @@ export function fixedChallenges(ctx: BoardContext): Objection[] {
   } else {
     out.push({
       persona: "ceo",
-      text: `${p(base.pHit)} of possible years hit ${say.money(plan.target)}. Would you stake the year on that, or commit to ${say.money(commit)} (P20), which most possible years reach?`,
+      text: `${p(base.pHit)} of scenarios hit ${say.money(plan.target)}. Would you stake the year on that, or commit to ${say.money(commit)} (P20), which most scenarios reach?`,
       check: odds,
       fix: { kind: "target", target: commit },
       fixLabel: "Commit to the P20 instead",
@@ -526,7 +526,7 @@ export function cfoRead(ctx: BoardContext): CfoRead {
       q: "How likely are we to hit the number?",
       a: v({
         persona: "cfo",
-        text: `${p(base.pHit)} of possible years reach ${say.money(plan.target)}. The middle result is ${say.money(base.p50)}, and in a bad year (P10) we come in under ${say.money(base.p10)}.`,
+        text: `${p(base.pHit)} of scenarios reach ${say.money(plan.target)}. The middle result is ${say.money(base.p50)}, and in a bad year (P10) we come in under ${say.money(base.p10)}.`,
         check: {
           type: "result",
           metric: "pHit",

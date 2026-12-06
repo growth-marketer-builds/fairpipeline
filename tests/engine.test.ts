@@ -144,7 +144,7 @@ describe('the flow of one channel, worked by hand', () => {
     expect(r.spend).toBeCloseTo(90000, 6);
   });
 
-  it('more possible years barely move the answer: 40,000 read 74% where 4,000 read 75% (README and method page)', () => {
+  it('more scenarios barely move the answer: 40,000 read 74% where 4,000 read 75% (README and method page)', () => {
     expect(Math.round(simulate(ORRINVALE_PLAN, {}).pHit * 100)).toBe(75);
     for (const seed of [1, 2]) expect(Math.round(simulate(ORRINVALE_PLAN, {}, { trials: 40000, seed }).pHit * 100)).toBe(74);
   });
@@ -356,8 +356,8 @@ describe('plan problems', () => {
 
 describe('saying a change in the chance', () => {
   it('names the middle when every run or no run hits before and after', () => {
-    expect(chanceShift({ pHit: 1, p50: 8e6 }, { pHit: 0.999, p50: 8.6e6 }, (v) => money(v))).toBe('every possible year still hits the target (a 100% chance), and the middle (P50) goes from $8M to $8.6M');
-    expect(chanceShift({ pHit: 0, p50: 3e6 }, { pHit: 0.001, p50: 2.5e6 }, (v) => money(v))).toMatch(/^still no possible year hits the target \(a 0% chance\)/);
+    expect(chanceShift({ pHit: 1, p50: 8e6 }, { pHit: 0.999, p50: 8.6e6 }, (v) => money(v))).toBe('every scenario still hits the target (a 100% chance), and the middle (P50) goes from $8M to $8.6M');
+    expect(chanceShift({ pHit: 0, p50: 3e6 }, { pHit: 0.001, p50: 2.5e6 }, (v) => money(v))).toMatch(/^still no scenario hits the target \(a 0% chance\)/);
     expect(chanceShift({ pHit: 0.74, p50: 8e6 }, { pHit: 0.51, p50: 7e6 }, (v) => money(v))).toBe('your chance goes from 74% to 51%');
   });
   it('raises a change only at 3 points or 3% of the middle', () => {

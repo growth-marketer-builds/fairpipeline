@@ -60,13 +60,13 @@ points on the chance, and on P10, P50 and P90 within 3% of the middle result (P5
 | `tight-team` |  | 20.8% | 20.0% | $4.45M | $4.44M |
 | `tight-team-reps` |  | 75.3% | 75.0% | $5.53M | $5.53M |
 | `tight-team-lose-reps` | two reps leave at the start | 0.0% | 0.0% | $3.08M | $3.07M |
-| `orrinvale-price-rise` | the price loss is drawn once per possible year | 72.2% | 73.1% | $8.08M | $8.10M |
+| `orrinvale-price-rise` | the price loss is drawn once per scenario | 72.2% | 73.1% | $8.08M | $8.10M |
 | `orrinvale-no-market` | channels move on their own | 84.0% | 84.1% | $8.14M | $8.14M |
 | `orrinvale-strong-market` | one market moves every channel together | 67.1% | 67.5% | $8.13M | $8.13M |
 
-Why `orrinvale` reads 73.7% here and 75% in the demo: the demo plays the plan out as 4,000 possible years with its one fixed
+Why `orrinvale` reads 73.7% here and 75% in the demo: the demo plays the plan out as 4,000 scenarios with its one fixed
 seed, and this table plays out 20,000 with other seeds. The gap is the sampling margin the odds step and
-the board page show under the chance, which is under 2 points at 4,000 possible years.
+the board page show under the chance, which is under 2 points at 4,000 scenarios.
 
 The same author wrote both models, so they catch coding and sampling mistakes, not a rule written down
 wrongly in the method. The hand-worked plans and the exact averages cover that.
@@ -78,9 +78,9 @@ sceptic on X, each scoring out of 10 and quoting the line behind every point los
 were fixed before the next. What they changed, among other things:
 
 - The board room's number check, so a true number cannot be borrowed for a different claim.
-- A shared market mood per possible year, so a bad year hits every channel at once.
+- A shared market mood per scenario, so a bad year hits every channel at once.
 - The running-total chart of when the money lands, and payback with a gross margin.
-- No change is ever written as "100% to 100%": when no possible year or every possible year hits, the middle result carries it.
+- No change is ever written as "100% to 100%": when no scenario or every scenario hits, the middle result carries it.
 - A shorter cycle speeds up new deals only, so a what-if cannot pile the pipeline into the first month.
 - For two rounds the number check read the words around a number, checked stated directions and
   comparisons against the plan, and treated conditions and ranks as opinions, using lines a sixth and a

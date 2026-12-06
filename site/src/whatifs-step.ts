@@ -74,7 +74,7 @@ function oddsWords(from: Outcome, to: Outcome): HTMLElement {
   const d = Math.round(to.pHit * 100) - a;
   if (d === 0 && (a === 0 || a === 100)) {
     const m = to.p50 - from.p50;
-    return h('span', {}, a ? 'Every possible year hits ' : 'No possible year hits ', h('span', { class: m < 0 ? 'down' : m > 0 ? 'up' : '' }, `(middle ${money(from.p50)} to ${money(to.p50)})`));
+    return h('span', {}, a ? 'Every scenario hits ' : 'No scenario hits ', h('span', { class: m < 0 ? 'down' : m > 0 ? 'up' : '' }, `(middle ${money(from.p50)} to ${money(to.p50)})`));
   }
   return h('span', {}, `${pct(from.pHit)} to ${pct(to.pHit)} `, h('span', { class: d < 0 ? 'down' : d > 0 ? 'up' : '' }, d === 0 ? '(no change)' : `(${d > 0 ? 'up' : 'down'} ${plural(Math.abs(d), 'point')})`));
 }
