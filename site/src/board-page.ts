@@ -153,6 +153,6 @@ export function renderSheet() {
       ),
     ),
     ),
-    h('p', { class: 'sheet-foot' }, `Made with FairPipeline on ${today}. Every result here comes from ${b.trials.toLocaleString('en-US')} scenarios, each with every number picked from its low, likely and high range. The chance is the share of those years that reach the target. It shows what these assumptions add up to; it is not a forecast.`),
+    h('p', { class: 'sheet-foot' }, `Made with FairPipeline on ${today}. Every result here comes from a Monte Carlo simulation: ${b.trials.toLocaleString('en-US')} scenarios, each with every number picked from its low, likely and high range. The chance is the share of those scenarios that reach the target. It shows what these assumptions add up to; it is not a forecast.`),
   );
 }

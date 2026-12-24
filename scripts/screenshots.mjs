@@ -182,69 +182,109 @@ async function boardRoom(page) {
   if (!done) console.error('The start page hero did not fit the social card.');
 }
 
-// The showcase loop for the README: the start page as the cover, then under the logo the odds, then the channels, when the money lands, what moves them, two
-// what-ifs stacked, a board room fix tried and the top of the board page. Each frame is sized to its panels; ffmpeg
-// centres them on one canvas in the page's own colour and joins them into a GIF at the page's own size.
+// The showcase loop for the README: a cover with the headline and four features on the left, and on the right the
+// real tool in a browser window, stepping through the odds with the 4,000 scenarios behind them, the channels, when the money
+// lands, what moves the odds, two what-ifs, a board room fix and the board page.
 {
   const frames = join(outDir, '.frames');
   rmSync(frames, { recursive: true, force: true });
   mkdirSync(frames, { recursive: true });
-  const { ctx, page } = await open({ width: 1280, height: 900 }, { example: false });
-  const ground = await page.evaluate(() => {
-    const [r, g, b] = getComputedStyle(document.body).backgroundColor.match(/\d+/g).map(Number);
-    return `0x${[r, g, b].map((n) => n.toString(16).padStart(2, '0')).join('')}`;
-  });
-  // The logo sits above every frame, as in the other tools' loops.
-  await page.locator('.topbar .brand').screenshot({ path: join(frames, 'brand.png') });
-  const brandH = Math.round((await page.locator('.topbar .brand').boundingBox()).height * 2) + 56;
+  const { ctx, page } = await open({ width: 1080, height: 900 });
   const held = [];
-  const frame = async (seconds, sels, drop = [], brand = true) => {
+  const frame = async (seconds, sels, drop = []) => {
     await frameOn(page, sels, drop);
     const name = `f${held.length + 1}.png`;
-    const clip = await clipShot(page, join(frames, name), sels);
-    held.push({ name, seconds, brand, w: Math.round(clip.width * 2), h: Math.round(clip.height * 2) });
+    await clipShot(page, join(frames, name), sels, 24);
+    held.push({ name, seconds });
     await reset(page);
   };
   const head = (n) => [`#s${n}-h`];
-  await page.waitForSelector('#preview', { timeout: 30000 });
-  await page.waitForTimeout(500);
-  // The cover: the real start page with its own top bar, the headline, the example's odds and the ways to start.
-  await frame(3, ['.topbar-inner', '.hero h1', '.panel.preview', '#start-h', 'ul.starts'], ['.hero .lede'], false);
-  await page.click('#start-example');
-  await page.waitForSelector('#moves ol.moves li', { timeout: 30000 });
+  const panel = (id) => `section.panel:has(#${id})`;
   await goStep(page, 3, '#moves ol.moves li');
-  await frame(3, [...head(3), '.target-grid', '#odds .odds'], ['#odds > .returns']);
+  await frame(5, [...head(3), '#odds .odds', panel('spread-h')], ['.target-grid', '#odds > .returns', panel('land-h')]);
   await goStep(page, 2, '#channels details.channel');
-  await frame(2.5, [...head(2), '#channels details.channel:first-child'], ['.step[data-step="2"] .lede', '.field.basics', '#channels details.channel:not(:first-child)']);
+  await frame(3, [...head(2), '#channels details.channel:first-child'], ['.step[data-step="2"] .lede', '.field.basics', '#channels details.channel:not(:first-child)']);
   await goStep(page, 3, '#moves ol.moves li');
-  await frame(2.5, ['#land-h', '#landing'].map((s) => `section.panel:has(${s})`));
-  await frame(2.5, ['section.panel:has(#moves-h)']);
+  await frame(3.5, [panel('land-h')]);
+  await frame(3.5, [panel('moves-h')]);
   await page.click('#to-4');
   await page.waitForSelector('#whatifs .whatif-odds');
   for (const n of [0, 3]) await page.click(`#whatifs .whatif >> nth=${n}`);
   await page.waitForSelector('#stack-result .stack-card');
   await page.waitForTimeout(300);
-  await frame(3, [...head(4), '.step[data-step="4"] .lede', '#stack-result', '#whatifs']);
+  await frame(3.5, [...head(4), '.step[data-step="4"] .lede', '#stack-result', '#whatifs']);
   await page.click('#to-5');
   await page.waitForSelector('#board .persona');
   await page.click('#board .c-tools button >> nth=0');
   await page.waitForSelector('#board .fix-result:not([hidden])');
-  await frame(3, BOARD.filter((sel) => !sel.includes('step-of')), BOARD_DROP);
+  await frame(3.5, BOARD.filter((sel) => !sel.includes('step-of')), BOARD_DROP);
   await goStep(page, 6, '#sheet .sheet-cols');
-  await frame(3, [...head(6), '#sheet'], ['.step[data-step="6"] div.no-print > :not(h1)', '#sheet > .sheet-cols.top ~ *']);
+  await frame(3.5, [...head(6), '#sheet'], ['.step[data-step="6"] div.no-print > :not(h1)', '#sheet > .sheet-cols.top ~ *']);
+  const brand = await page.evaluate(() => document.querySelector('.topbar .brand').innerHTML);
   await ctx.close();
-  const W = Math.max(...held.map((f) => f.w)) + 2;
-  const H = Math.max(...held.map((f) => f.h + (f.brand ? brandH : 0))) + 2;
-  const even = (n) => n + ((4 - (n % 4)) % 4);
+
+  const FEATURES = [
+    ['The odds, not one number', 'A Monte Carlo simulation plays out 4,000 scenarios for your year.'],
+    ['Your plan against your history', 'Load your deals and see the odds on your own track record.'],
+    ['A board room that shows its working', 'A simulated CFO, CEO, CRO, investor and buyer each challenge a number.'],
+    ['One page for the meeting', 'A commit number, the target and a stretch, ready to print.'],
+  ];
+  const BANDS = [
+    ['Reads deals from', ['HubSpot', 'Salesforce', 'Pipedrive', 'Close', 'any spreadsheet (CSV)']],
+    ['Shows you', ['Your chance', 'Bad year (P10)', 'The middle (P50)', 'Good year (P90)', 'The month you pass it', 'What moves the odds', 'What-ifs']],
+  ];
+  const cover = await browser.newContext({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1, colorScheme: 'light', bypassCSP: true });
+  const poster = await cover.newPage();
+  await poster.goto(url);
+  await poster.evaluate(
+    ([brandHtml, features, bands]) => {
+      document.body.innerHTML = `<div id="poster"><div class="p-block"></div>
+        <div class="p-left"><div class="brand">${brandHtml}</div><h1>See the odds of hitting your new bookings target.</h1>
+        <ul>${features.map(([t, d]) => `<li><span class="p-tick"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><b>${t}</b><p>${d}</p></li>`).join('')}</ul></div>
+        <div class="p-window"><div class="p-bar"><i></i><i></i><i></i><span>growth-marketer-builds.github.io/fairpipeline</span></div><div class="p-view"><img alt=""></div></div>
+        <div class="p-band">${bands.map(([l, c]) => `<div><b>${l}</b>${c.map((x) => `<span>${x}</span>`).join('')}</div>`).join('')}</div></div>`;
+      const style = document.createElement('style');
+      style.textContent = `
+        body { margin: 0; background: #f5f4ef; overflow: hidden; }
+        #poster { position: relative; width: 1600px; height: 1000px; overflow: hidden; color: #1f2130; font-family: Lexend, sans-serif; }
+        .p-block { position: absolute; left: 700px; top: 0; right: 0; height: 800px; background: #2e3a87; }
+        .p-left { position: absolute; left: 80px; top: 94px; width: 556px; }
+        .p-left .brand { font-size: 25px; display: flex; align-items: center; gap: 12px; }
+        .p-left .brand svg, .p-left .brand img { width: 42px; height: 42px; }
+        .p-left h1 { font: 500 58px/1.02 Newsreader, serif; letter-spacing: -0.01em; margin: 24px 0 34px; max-width: 460px; }
+        .p-left ul { list-style: none; margin: 0; padding: 0; }
+        .p-left li { position: relative; padding-left: 42px; margin: 0 0 18px; }
+        .p-left li b { font-size: 20px; font-weight: 600; line-height: 26px; }
+        .p-left li p { font-size: 17.5px; line-height: 24px; margin: 1px 0 0; color: #43465a; max-width: 500px; }
+        .p-tick { position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 7px; background: #2e3a87; }
+        .p-tick svg { width: 28px; height: 28px; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transform: scale(.62); }
+        .p-window { position: absolute; left: 662px; top: 40px; width: 890px; height: 720px; background: #f5f4ef; border-radius: 16px; overflow: hidden; box-shadow: 0 18px 50px rgb(10 14 50 / .35); }
+        .p-bar { height: 44px; background: #ebeae3; display: flex; align-items: center; gap: 8px; padding: 0 16px; }
+        .p-bar i { width: 12px; height: 12px; border-radius: 50%; background: #77756d; }
+        .p-bar span { flex: 1; margin-left: 10px; background: #fff; border-radius: 7px; font-size: 15px; line-height: 28px; padding: 0 14px; color: #43465a; }
+        .p-view { height: 676px; display: flex; justify-content: center; align-items: flex-start; }
+        .p-view img { max-width: 890px; max-height: 676px; display: block; }
+        .p-band { position: absolute; left: 0; right: 0; bottom: 0; height: 200px; background: #fffefb; border-top: 1px solid #dddbd2; padding: 24px 80px; box-sizing: border-box; }
+        .p-band div { display: flex; align-items: center; gap: 12px; height: 52px; }
+        .p-band b { width: 178px; font-size: 17.5px; font-weight: 600; }
+        .p-band span { border: 1px solid #dddbd2; border-radius: 20px; padding: 0 14px; font-size: 16.5px; line-height: 35px; font-weight: 500; white-space: nowrap; }`;
+      document.head.append(style);
+    },
+    [brand, FEATURES, BANDS],
+  );
+  await poster.evaluate(() => document.fonts.ready);
   for (const f of held) {
-    // The page colour is read from the frame's own corner, which is always padding.
-    const out = join(frames, `g-${f.name}`);
-    if (!f.brand) execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', join(frames, f.name), '-vf', `pad=${even(W)}:${even(H)}:(ow-iw)/2:0:color=${ground},scale=${even(W) / 2}:-1:flags=lanczos`, out]);
-    else execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', join(frames, f.name), '-i', join(frames, 'brand.png'), '-filter_complex', `[0]pad=${even(W)}:${even(H) - brandH}:(ow-iw)/2:0:color=${ground}[f];[1]pad=${even(W)}:${brandH}:48:40:color=${ground}[b];[b][f]vstack,scale=${even(W) / 2}:-1:flags=lanczos`, out]);
+    await poster.evaluate(async (src) => {
+      const img = document.querySelector('.p-view img');
+      img.src = src;
+      await img.decode();
+    }, `data:image/png;base64,${(await readFile(join(frames, f.name))).toString('base64')}`);
+    await poster.screenshot({ path: join(frames, `g-${f.name}`) });
   }
+  await cover.close();
   const list = [...held.map((f) => `file 'g-${f.name}'\nduration ${f.seconds}`), `file 'g-${held.at(-1).name}'`].join('\n');
   writeFileSync(join(frames, 'list.txt'), `${list}\n`);
-  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', join(frames, 'list.txt'), '-vf', 'split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=none', '-loop', '0', join(outDir, 'showcase.gif')]);
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', join(frames, 'list.txt'), '-vf', 'scale=1200:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=none', '-loop', '0', join(outDir, 'showcase.gif')]);
   rmSync(frames, { recursive: true, force: true });
 }
 await browser.close();

@@ -30,6 +30,9 @@ a full load. Setting opportunities per rep to 0 leaves the team out.
 
 ## One scenario
 
+FairPipeline is a Monte Carlo simulation: it draws random values from your ranges, plays the year out, and
+repeats that 4,000 times. The chance is a count, not a formula. This section is one of those 4,000 scenarios.
+
 Each scenario picks one value for every input of every channel from its range, using a triangular spread: the
 likely value is the most common, and nothing falls outside low and high, which are the lowest and highest values you think are possible. Those values hold for the whole
 scenario, the way a real year has one win rate, not a new one each month.

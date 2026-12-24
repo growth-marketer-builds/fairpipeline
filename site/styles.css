@@ -1057,6 +1057,10 @@ th.num {
   margin: 6px 0 0;
   font-weight: 700;
 }
+#spread {
+  margin-top: 12px;
+}
+
 .odds-runs {
   margin: 4px 0 0;
   font-size: 0.9375rem;

@@ -199,7 +199,7 @@ export function spreadChart(sorted: Float64Array, target: number, money: (v: num
   // The end bars also hold the few runs past the edges, so their labels say so.
   const edge = (v: number) => (v === minX && (sorted[0] ?? v) < minX ? `${money(v)} and below` : v === maxX && (sorted[n - 1] ?? v) > maxX ? `${money(v)} and above` : money(v));
   for (const v of [minX, (minX + maxX) / 2, maxX]) svg.append(s('text', { x: x(v), y: H - 8, 'text-anchor': v === minX ? 'start' : v === maxX ? 'end' : 'middle' }, edge(v)));
-  const key = h('ul', { class: 'chart-key' }, h('li', {}, h('i', { class: 'key-worse' }), 'Years that miss the target'), h('li', {}, h('i', { class: 'key-plan' }), 'Years that hit it'), h('li', {}, h('i', { class: 'key-target' }), 'Your target'));
+  const key = h('ul', { class: 'chart-key' }, h('li', {}, h('i', { class: 'key-worse' }), 'Scenarios that miss the target'), h('li', {}, h('i', { class: 'key-plan' }), 'Scenarios that hit it'), h('li', {}, h('i', { class: 'key-target' }), 'Your target'));
   return h('div', {}, svg, key);
 }
 

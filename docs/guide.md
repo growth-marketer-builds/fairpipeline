@@ -49,8 +49,9 @@ Open deals in the file count toward opportunities a month, not win rates, deal s
 ## Reading the odds
 
 - **The chance of hitting the target** is the share of 4,000 scenarios that reach it. Each scenario is one
-  way next year could go: every number picked from its range, the bookings added up month by month, so
-  4,000 ways the same plan could play out. Under the big number,
+  way next year could go: every number picked from its range, the bookings added up month by month. Playing
+  out thousands of them and counting is a Monte Carlo simulation, and it is there because win rates, deal
+  sizes and sales cycles all move at once, which a plan with one number per line can't show. Under the big number,
   the page says how far a fresh set of random draws could move it: under 2 points.
 - **A bad year, the middle and a good year** are the P10, P50 and P90 of those scenarios. Line the 4,000
   totals up from worst to best: P10 is the one a tenth of the way up, so 1 scenario in 10 is lower; P50 is

@@ -2,12 +2,14 @@
 
 [![Tests](https://github.com/growth-marketer-builds/fairpipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/growth-marketer-builds/fairpipeline/actions/workflows/ci.yml) [![Licence: PolyForm Shield 1.0.0](https://img.shields.io/badge/licence-PolyForm%20Shield%201.0.0-1f3a8a)](LICENSE)
 
-See the odds of hitting your new bookings target across 4,000 scenarios for the year, let a simulated CFO, CEO
-and CRO pull the plan apart with your own deals, and take a one-page plan to the board.
+**How likely are you to hit your new bookings target?** FairPipeline puts your plan through a Monte Carlo
+simulation: it plays out 4,000 scenarios for your year from your own numbers and counts how many get there.
+Then a simulated CFO, CEO and CRO pull the plan apart before the real ones do, and you walk in with a one-page
+plan for the board.
 
 | | |
 | --- | --- |
-| **Who it is for** | CMOs, CROs, CFOs and founders who set a new bookings target and have to defend it. |
+| **Who it is for** | CMOs, CROs, CFOs, CEOs and founders who set a new bookings target and have to defend it. |
 | **The job** | Turn the plan into odds, show which assumption moves them most, and challenge the plan with your own deals file before the board does. |
 | **The proof** | Two separate simulations that tests require to agree, and the headline numbers in this README are checked by tests. |
 | **What it does not do** | It shows what your assumptions add up to, not a forecast. It does not read your open pipeline stage by stage, has no seasonality, and treats currency as a label ([known simplifications](#known-simplifications)). |
@@ -18,8 +20,8 @@ _The company and deals in the examples are invented, so no real company's plan i
 
 1. **The plan.** Orrinvale wants $7.2M of new bookings next year from five channels. Each number gets a
    lowest possible, a likely and a highest possible value, not one guess.
-2. **The odds.** FairPipeline plays out 4,000 scenarios for next year, each with every number picked
-   from its range. 75% of those 4,000 scenarios hit $7.2M, a bad year (P10) brings $6.4M, and the middle year
+2. **The odds.** A Monte Carlo simulation plays out 4,000 scenarios for next year, each with every number
+   picked from its range. 75% of those 4,000 scenarios hit $7.2M, a bad year (P10) brings $6.4M, and the middle year
    passes the target in November.
 3. **The challenge.** The CFO reads Orrinvale's own deals file: "You plan 80 days to close Partners deals.
    Your won deals took 115 days in the middle." One click runs the plan at 115 days and shows the chance
@@ -31,10 +33,23 @@ _The company and deals in the examples are invented, so no real company's plan i
 **[Try the live demo](https://growth-marketer-builds.github.io/fairpipeline/)**. No sign-up, and nothing
 you type leaves your browser unless you choose to use your own Anthropic key for the board room.
 
-![FairPipeline's cover: the headline, four features (the odds not one number, your plan against your history, a board room that shows its working, one page for the meeting) and the real tool stepping through an example company: the 75% chance of hitting its target with a bad year, the middle and a good year, its channels, when the money lands, what moves the odds most, two what-ifs, a board room challenge and the board page. Along the bottom, the CRMs it reads deals from and what it shows](docs/images/showcase.gif)
+**Why Monte Carlo, and why 4,000.** A plan with one number per line gives one answer, and it hides how easily
+you could miss. In a real year, win rates, deal sizes and sales cycles all move at once. So FairPipeline picks
+a value for each one from your range (more often near the likely one), adds up what lands month by month, and
+does that 4,000 times. Your chance is the share of those scenarios that hit the target.
+
+That is a Monte Carlo simulation. It was [first conceived at Los Alamos in
+1946](https://www.lanl.gov/media/publications/actinide-research-quarterly/1123-hitting-the-jackpot-the-birth-of-the-monte-carlo-method),
+[global banking rules](https://www.bis.org/committees/bcbs/basel-framework/standard/mar/33/inforce/2023-01-01/published/2020-06-05)
+allow it for measuring a bank's market risk, and the US Government Accountability Office covers it in [its guide to
+costing government programs](https://gaoinnovations.gov/cost-guide/conducting-a-cost-risk-and-uncertainty-analysis.html).
+FairPipeline points it at the number you take to your board. It stops at 4,000 because more would barely move
+the answer: for Orrinvale, 40,000 scenarios read 74% where 4,000 read 75%. And 4,000 stays quick on a phone.
+
+![FairPipeline's cover: the headline, four features (the odds not one number, your plan against your history, a board room that shows its working, one page for the meeting) and the real tool stepping through an example company: the 75% chance of hitting its target with a bad year, the middle and a good year, a bar chart of the 4,000 Monte Carlo scenarios behind it, its channels, when the money lands, what moves the odds most, two what-ifs, a board room challenge and the board page. Along the bottom, the CRMs it reads deals from and what it shows](docs/images/showcase.gif)
 
 - **The odds, not one number.** Give each channel a lowest possible, likely and highest possible value.
-  FairPipeline plays out 4,000 scenarios for the year, with one shared market mood per scenario so a bad year hits every channel at once, and
+  The simulation gives each scenario one shared market mood, so a bad year hits every channel at once, and
   shows the chance of hitting the target, a bad year (P10), the middle (P50), a good year (P90) and when
   the money lands.
 - **The assumption that matters most.** Each input is held at the P10 of its range, then its P90, and
@@ -46,19 +61,9 @@ you type leaves your browser unless you choose to use your own Anthropic key for
 - **One page for the meeting.** A commit number (80% of the 4,000 scenarios reach it), the target and a stretch, the
   decision you need, and the questions to expect. Print it or save it as a PDF.
 
-**What "4,000 scenarios" means.** Each scenario is one way next year could go. The page picks a value for
-every number from your lowest, likely and highest (a triangular spread, so more often near the likely one), adds up what lands
-month by month, and notes the year's total. It does that 4,000 times. The chance you see is the share of
-those 4,000 scenarios that reach the target. This way of working out odds is called a Monte Carlo
-simulation: many random scenarios, then a count.
-
 **P10, P50 and P90 in plain words.** Sort the 4,000 yearly totals from worst to best. P10 is a bad year:
 1 scenario in 10 comes in lower than this. P50 is the middle: half are lower and half are higher.
-P90 is a good year: only 1 scenario in 10 comes in higher. More scenarios would barely move the answer: 40,000
-read 74% where 4,000 read 75%.
-
-**Odds from your assumptions, not a forecast.** The odds say what your own ranges add up to. They do not say what will
-happen. If the ranges are too hopeful or too narrow, the odds will be too.
+P90 is a good year: only 1 scenario in 10 comes in higher.
 
 Built in TypeScript with no framework (esbuild, Vitest, Playwright and axe). The board room can use Claude
 for sharper challenges, and the code decides which of its numbers can be shown.
@@ -85,12 +90,20 @@ their odds mean. FairPipeline is built for the person who has to stand behind th
   your past disagree, such as days to close, then runs the plan again on your history with one click.
 - **The AI has to show its working.** When Claude writes the board room's challenges, the code checks every
   number it quotes against your plan, and only a number that matches gets a tick.
-- **Free, with no sign-up.** It runs in your browser, so your plan stays on your machine.
+- **Free, with no sign-up.** It runs in your browser, and your plan stays there unless you use your own Anthropic key.
 
 ## Who it is for
 
-Marketing leads, founders and revenue teams who plan next year's pipeline in a spreadsheet and get asked
-"how sure are you?". It plans the pipeline you already have channels for.
+Anyone who plans next year's pipeline in a spreadsheet and gets asked "how sure are you?". It plans the
+pipeline you already have channels for.
+
+| Your seat | What you walk in with |
+| --- | --- |
+| **CMO** | The channel number that moves your odds most, so you know which one to defend |
+| **CRO** | Whether your reps can work the opportunities, and what two more reps or a slower cycle do to the odds |
+| **CFO** | A commit number that 80% of scenarios reach, and the spend behind every won deal |
+| **CEO or founder** | One page with the target, the commit, the stretch and the questions to expect |
+| **Investor or board member** | What the odds become when the company's own deals history replaces the plan |
 
 It is not a lead generation tool, an account-based marketing tool or an outreach CRM. It does not find
 contacts, send anything or connect to your CRM; you export a file and it reads that file in your browser.
@@ -160,7 +173,7 @@ you.
 
 [The guide](docs/guide.md) walks through a plan from the first range to the board page, and
 [the results](docs/results.md) show the hand-worked plans and the second implementation side by side.
-The rules are in [docs/method.md](docs/method.md): how each scenario picks values, when deals land, the team
+The rules are in [docs/method.md](docs/method.md): how the Monte Carlo simulation picks values, when deals land, the team
 limit, deals already in progress, how the what-ifs change the plan, how the board room checks each line,
 and how a CSV becomes ranges. The research behind the design is in [docs/research.md](docs/research.md).
 

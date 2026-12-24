@@ -4,6 +4,8 @@ There are no tagged releases yet. Everything below is unreleased.
 
 ## Unreleased
 
+- The Monte Carlo simulation behind the odds is named and explained on the start page, the odds step, the board
+  page and the README, with the reason for using it.
 - Fixes from the final review: deals already in progress are worked by the same share of the team as a steady
   month, so a longer sales cycle no longer raises the total of a short team (with growth on, a small effect under half a point can remain); the board room leaves out a line that repeats a number
   another seat already checked, and says how many; the board page prints on one A4 or Letter page; a plan with
@@ -14,10 +16,10 @@ There are no tagged releases yet. Everything below is unreleased.
 - Contributions now come in under the project licence with a sign-off.
 - Deals files can say won and lost in German, Spanish, French, Portuguese, Italian or Dutch.
 - Billions are written $1B everywhere, the board room included, and read back by the number check.
-- The simulation engine: ranges for every input, 4,000 possible years per plan, the chance of hitting the
+- The simulation engine: ranges for every input, a Monte Carlo simulation of 4,000 scenarios per plan, the chance of hitting the
   target, P10, P50 and P90, the team limit, deals already in progress, and what-ifs that stack.
 - A second, independent implementation of the simulation, and tests that require the two to agree.
-- One shared market mood per run, so a bad year hits every channel at once.
+- One shared market mood per scenario, so a bad year hits every channel at once.
 - CSV import for deals files, with a confirm screen, and a plan-against-history check in the board room.
 - The board room: five personas and a sceptical CFO read, with every number in a line checked against the
   plan, and a tick on the checked number only.

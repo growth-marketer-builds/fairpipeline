@@ -25,7 +25,7 @@ export function renderOdds() {
     h(
       'div',
       { class: 'odds' },
-      h('div', {}, h('p', { class: 'odds-big' }, pct(b.pHit)), h('p', { class: 'odds-label' }, `chance of hitting ${money(p.target)}`), h('p', { class: 'odds-runs' }, `${b.trials.toLocaleString('en-US')} scenarios for your year, each with numbers picked from your ranges. Run it again and the chance would usually move by less than ${margin(b)}.`)),
+      h('div', {}, h('p', { class: 'odds-big' }, pct(b.pHit)), h('p', { class: 'odds-label' }, `chance of hitting ${money(p.target)}`), h('p', { class: 'odds-runs' }, `From a Monte Carlo simulation: ${b.trials.toLocaleString('en-US')} scenarios for your year, each with numbers picked from your ranges. A fresh ${b.trials.toLocaleString('en-US')} would usually move the chance by less than ${margin(b)}.`)),
       h(
         'ul',
         { class: 'bands' },
